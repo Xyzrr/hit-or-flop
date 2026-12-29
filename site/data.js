@@ -35,7 +35,7 @@ const Data = (() => {
   async function send(me, guesses) {
     for (const [i, x] of guesses.entries()) {
       try { await server.mutation(api.guesses.save, { player: me, app: x.app, reviews: x.reviews }); }
-      catch (e) { if (!(e instanceof convex.ConvexError || e?.data !== undefined)) return guesses.slice(i); } // refused for good, so skip it
+      catch (e) { if (e?.data === undefined) return guesses.slice(i); } // with data, Convex refused it for good, so skip it
     }
     return [];
   }
