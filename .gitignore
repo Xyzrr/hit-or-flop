@@ -1,3 +1,19 @@
+# Hit or flop: game data. games.js, seed/ and added/ contain the answers.
+/games.js
+/pages.js
+/seed/
+/added/
+
+# Hit or flop: local Convex database, which can also contain the answers
+.convex/
+
+# Hit or flop: written by build.mjs
+/site/config.js
+/site/convex.js
+
+.DS_Store
+.vercel/
+
 # Logs
 logs
 *.log

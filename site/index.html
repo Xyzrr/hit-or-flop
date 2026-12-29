@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Hit or flop</title>
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%2366c0f4' d='M1 10h4v5H1zM6 6h4v9H6z'/><path fill='%23a4d007' d='M11 1h4v14h-4z'/></svg>">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><div class="wide"><h1>Hit or flop</h1><p id="progress"></p><p id="score"></p></div></header>
+<div id="page">
+<div id="bar" class="wide"><button id="menu" aria-expanded="false" aria-controls="side">Browse games</button>
+<label><input type="checkbox" id="free">Free demos only</label>
+<button id="gear" aria-expanded="false" aria-controls="settings">Settings</button>
+<div id="settings" hidden><div id="filter" role="group" aria-label="Which games"></div>
+<label><input type="checkbox" id="mac">Runs on Mac</label><button id="reset">Clear guesses</button></div>
+<div id="side" hidden><input id="find" type="search" placeholder="search the list" aria-label="Find a game" autocomplete="off"><div id="list"></div></div></div>
+<main class="wide">
+<p id="empty" hidden>No games match these filters. Turn one off to see more.</p>
+<article id="game" hidden>
+<div id="crumbs"><span id="place"></span><nav aria-label="Move between games"><button id="prev">Previous</button><button id="next">Next</button><button id="skip">Next unguessed</button></nav></div>
+<h2 id="name"></h2>
+<div id="top">
+<div id="media"><div id="screen"><video id="v" controls playsinline preload="none"></video><a id="still" target="_blank" rel="noreferrer" hidden><img alt=""></a></div>
+<p id="verr" hidden>The trailer didn't load. The screenshots still work.</p><div id="strip"></div>
+<section id="demobox" class="buy"><h3 id="demoname"></h3><p id="demonote"></p><div class="price"><span>Free</span><a id="demo" class="green">Install Demo</a></div></section></div>
+<div id="glance"><img id="art" alt=""><p id="pitch"></p>
+<section id="panel" aria-label="Your guess">
+<div id="stage" role="group" aria-label="Which guess"><button id="before">Before playing</button><button id="played">After playing</button></div>
+<p id="big" tabindex="-1" hidden></p><div id="clues"></div>
+<div class="ask"><b id="q1">How many reviews?</b><span id="countSays"></span></div><div id="count" class="scale" role="group" aria-labelledby="q1"></div>
+<div class="ask"><b id="q2">How many are positive?</b><span id="rateSays"></span></div><div id="rate" class="scale" role="group" aria-labelledby="q2"></div>
+<div id="guess"><input id="why" aria-label="Your reasoning" placeholder="Why?" autocomplete="off"><button id="reveal" class="blue"></button></div>
+<p id="tip"></p><p id="oops" role="alert" hidden></p></section>
+<dl id="facts"></dl><div id="tags"></div></div></div>
+<div id="below"><div id="left">
+<section class="buy"><h3 id="buyname"></h3><p id="buynote"></p><div class="price"><span id="cost"></span><a id="buy" class="green" target="_blank" rel="noreferrer">View on Steam</a></div></section>
+<section id="ans" hidden><h3 class="head">Customer reviews</h3><p id="after"></p>
+<div id="stats"></div>
+<p id="rough">Copies and revenue are rough estimates: 30 to 50 copies per review, at 60% of full price, before Steam's cut.</p>
+<div id="langs">Reviews by language<div id="langBar"></div><div id="langKey"></div></div><p id="mine"></p></section>
+<section id="more"><h3 class="head">About this game</h3><p id="about"></p></section></div>
+<ul id="features" aria-label="Features"></ul></div>
+</article></main>
+<footer class="wide">Not affiliated with Valve or Steam. Review counts collected December 29, 2026.</footer></div>
+<script src="hls.min.js"></script><script src="convex.js"></script><script src="config.js"></script><script src="app.js"></script>
+</body></html>

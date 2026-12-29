@@ -1,0 +1,17 @@
+{
+  "name": "hit-or-flop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node fetch.mjs",
+    "seed": "node seed.mjs",
+    "dev": "convex dev",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "convex": "^1.52.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}
