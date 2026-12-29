@@ -34,7 +34,11 @@ nav{display:flex;gap:4px}nav button{min-height:30px;padding:0 14px;border-radius
 nav button:hover:enabled{color:var(--white);background:linear-gradient(-60deg,#417a9b,#67c1f5)}nav button:disabled{opacity:.4}
 h2#name{font-size:26px;line-height:1.25;color:var(--white);margin:4px 0 14px;overflow-wrap:anywhere;text-shadow:0 1px 3px #0008}
 #top{display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:16px;background:rgba(0,0,0,.4);padding:0}
-#media{padding:0}#screen{aspect-ratio:16/9;background:#000}video,#still,#still img{display:block;width:100%;height:100%;object-fit:contain}
+#media{padding:0}#screen{position:relative;aspect-ratio:16/9;background:#000}video,#still,#still img{display:block;width:100%;height:100%;object-fit:contain}
+#play{position:absolute;inset:0;width:100%;height:100%;background:#000 center/contain no-repeat}#play:focus-visible{outline-offset:-3px}
+#play:before{content:'';position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;background:#000b;box-shadow:0 0 0 3px #fff}
+#play:after{content:'';position:absolute;inset:0;margin:auto;left:8px;width:0;height:0;border:17px solid transparent;border-left:27px solid #fff;border-right:0}
+#play:hover:before{background:#1a9fff}
 #verr{padding:8px}#strip{display:flex;gap:5px;overflow-x:auto;padding:6px 0 8px;scrollbar-color:#2a475e #0003}
 #strip button{position:relative;flex:0 0 116px;height:65px;border:2px solid transparent;background:#000}#strip button[aria-current]{border-color:var(--white)}
 #strip img{display:block;width:100%;height:100%;object-fit:cover}#strip button:not([aria-current]):hover img{opacity:.8}

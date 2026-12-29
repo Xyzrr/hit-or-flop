@@ -45,23 +45,37 @@ function unguessed() {
   return [...LIST.slice(i + 1), ...LIST.slice(0, Math.max(i, 0))].find(x => fits(x) && missing(S.guesses[x.id]));
 }
 
+// Until you press Play there's only a poster and our own button. A video that is attached but
+// not loading makes Chrome's controls show a spinner that never ends.
 function trailer(p) {
-  const v = $('v'), bad = () => { $('verr').hidden = false; };
-  v.pause(); hls?.destroy(); hls = null; v.onplay = v.onerror = null;
+  const v = $('v');
+  v.pause(); hls?.destroy(); hls = null; v.onerror = null;
   v.removeAttribute('src'); v.load();
+  v.controls = false;
   $('verr').hidden = true;
-  if (!p.video) return;
-  v.poster = p.poster;
+  if (p.video) v.poster = p.poster; else v.removeAttribute('poster');
+  $('play').hidden = !p.video;
+  // Chrome doesn't bring a video's own poster back after a failed start.
+  $('play').style.backgroundImage = p.poster ? `url("${p.poster}")` : '';
+  $('play').onclick = () => startTrailer(p);
+}
+function startTrailer(p) {
+  const v = $('v');
+  // Back to the poster, so Play can try again.
+  const bad = () => { trailer(p); $('verr').hidden = false; $('play').hidden = !$('still').hidden; };
+  $('verr').hidden = $('play').hidden = true;
+  // From here the browser's own controls show buffering.
+  v.controls = true;
   if (self.Hls?.isSupported()) {
-    // Nothing but the playlist downloads until you press play.
-    const h = hls = new Hls({ autoStartLoad: false });
-    h.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) bad(); });
-    h.loadSource(p.video); h.attachMedia(v);
-    v.onplay = () => h.startLoad();
+    hls = new Hls();
+    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) bad(); });
+    hls.loadSource(p.video); hls.attachMedia(v);
   } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-    v.src = p.video;
     v.onerror = () => { if (v.getAttribute('src')) bad(); };
-  } else bad();
+    v.src = p.video;
+  } else return bad();
+  v.play().catch(() => { /* paused or closed before it could start */ });
+  v.focus({ preventScroll: true });
 }
 
 const fetchPage = async id => PAGES[id] ??= await server.query(api.games.page, { app: id });
@@ -117,6 +131,7 @@ function show(i, full) {
   [...$('strip').children].forEach((b, n) => { b.ariaCurrent = n === i ? 'true' : null; });
   $('v').hidden = !!full;
   $('still').hidden = !full;
+  $('play').hidden = !!full || $('v').controls;
   if (!full) return;
   $('v').pause();
   $('still').href = $('still').firstChild.src = full;
