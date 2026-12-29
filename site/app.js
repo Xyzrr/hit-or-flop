@@ -49,7 +49,7 @@ function unguessed() {
 // not loading makes Chrome's controls show a spinner that never ends.
 function trailer(p) {
   const v = $('v');
-  v.pause(); hls?.destroy(); hls = null; v.onerror = null;
+  v.pause(); hls?.destroy(); hls = null; v.onerror = v.onwaiting = null;
   v.removeAttribute('src'); v.load();
   v.controls = false;
   $('verr').hidden = true;
@@ -59,20 +59,33 @@ function trailer(p) {
   $('play').style.backgroundImage = p.poster ? `url("${p.poster}")` : '';
   $('play').onclick = () => startTrailer(p);
 }
-function startTrailer(p) {
+function startTrailer(p, at = 0) {
   const v = $('v');
-  // Back to the poster, so Play can try again.
-  const bad = () => { trailer(p); $('verr').hidden = false; $('play').hidden = !$('still').hidden; };
+  // Back to the poster, so Play can try again from the same place.
+  const bad = () => {
+    const from = v.currentTime || at;
+    trailer(p);
+    $('play').onclick = () => startTrailer(p, from);
+    $('verr').hidden = false;
+    $('play').hidden = !$('still').hidden;
+  };
+  const buffered = () => {
+    for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime && v.currentTime < v.buffered.end(i) - .5) return true;
+    return false;
+  };
+  // If loading fails partway through, play what has already arrived first. Seeking can also fire "waiting".
+  const failed = () => { if (v.error || !buffered()) bad(); else v.onwaiting = failed; };
   $('verr').hidden = $('play').hidden = true;
   // From here the browser's own controls show buffering.
   v.controls = true;
   if (self.Hls?.isSupported()) {
-    hls = new Hls();
-    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) bad(); });
+    hls = new Hls({ startPosition: at || -1 });
+    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) failed(); });
     hls.loadSource(p.video); hls.attachMedia(v);
   } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
     v.onerror = () => { if (v.getAttribute('src')) bad(); };
     v.src = p.video;
+    if (at) v.currentTime = at;
   } else return bad();
   v.play().catch(() => { /* paused or closed before it could start */ });
   v.focus({ preventScroll: true });
