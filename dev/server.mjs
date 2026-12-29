@@ -1,0 +1,99 @@
+// The local preview. It serves site/ and answers the site's Convex calls itself, from a saved copy of days that have started.
+// The browser never learns the live database's address, so nothing done here can reach it. Guesses "saved" here go nowhere.
+import { createServer } from 'node:http';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, watch } from 'node:fs';
+import { extname, normalize } from 'node:path';
+
+const root = new URL('../', import.meta.url), at = f => new URL(f, root);
+const LIVE = 'https://astute-puffin-984.convex.cloud', FIRST = '2026-12-29'; // the first daily
+const COPY = at('.preview/games.json'); // has answers, so it stays out of Git
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.txt': 'text/plain' };
+const nextDay = (day, n = 1) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+
+// ---- the saved games: { days: { day: daily.get's answer }, pages: { app: ... }, guesses: { app: ... } } ----
+const copy = existsSync(COPY) ? JSON.parse(readFileSync(COPY, 'utf8')) : { days: {}, pages: {}, guesses: {} };
+async function live(path, args) {
+  const r = await fetch(LIVE + '/api/query', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path, args, format: 'json' }), signal: AbortSignal.timeout(20000) });
+  const body = await r.json();
+  if (body.status !== 'success') throw new Error(`${path}: ${body.errorMessage}`);
+  return body.value;
+}
+// Reads any started days we don't have yet from the live database. It only ever reads.
+let asked = 0, asking = null;
+function refresh() {
+  if (Date.now() - asked < 36e5) return asking;
+  asked = Date.now();
+  return asking = (async () => {
+    for (let day = FIRST; ; day = nextDay(day)) {
+      if (copy.days[day]) continue;
+      const found = await live('daily:get', { day });
+      if (!found) break;
+      await Promise.all(found.games.map(async ({ app }) => {
+        copy.pages[app] = await live('games:page', { app });
+        copy.guesses[app] = await live('guesses:histogram', { app, player: 'preview' });
+      }));
+      copy.days[day] = found;
+      mkdirSync(at('.preview/'), { recursive: true });
+      writeFileSync(COPY, JSON.stringify(copy));
+    }
+  })().catch(e => console.log('Couldn’t read new days from the live site:', e.message));
+}
+
+// exact: the asked day's own games. Otherwise the newest day before it, so playing here doesn't spoil today's games on the live site.
+async function dayFor(day, exact) {
+  const have = () => Object.keys(copy.days).sort();
+  const wanted = () => exact ? copy.days[day] && day : have().findLast(d => d < day);
+  if (exact ? !wanted() : wanted() !== nextDay(day, -1)) await refresh();
+  const from = wanted() ?? (exact ? null : have()[0]);
+  return from ? { ...copy.days[from], day } : null;
+}
+
+// The real review counts of a day's six games, for check.mjs.
+export const dayCounts = async day => (await dayFor(day, true)).games.map(g => copy.pages[g.app].answer.n);
+
+export async function start({ port = 5190, exact = false, reload = false } = {}) {
+  const saved = [], open = new Set();
+  const answers = {
+    'daily:get': ({ day }) => dayFor(day, exact),
+    'games:page': ({ app }) => copy.pages[app] ?? null,
+    'guesses:histogram': ({ app }) => copy.guesses[app] ?? null,
+    'guesses:save': guess => { saved.push(guess); return null; },
+  };
+  const files = { '/convex.js': 'node_modules/convex/dist/browser.bundle.js', '/dev/states.js': 'dev/states.js', '/dev': 'dev/states.html' };
+  const server = createServer(async (req, res) => {
+    const send = (code, type, body) => res.writeHead(code, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store' }).end(body);
+    try {
+      const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+      if (req.method === 'POST') {
+        let body = '';
+        for await (const part of req) body += part;
+        const call = JSON.parse(body), args = Array.isArray(call.args) ? call.args[0] : call.args;
+        if (!answers[call.path]) return send(200, 'application/json', JSON.stringify({ status: 'error', errorMessage: 'Not in the preview: ' + call.path, logLines: [] }));
+        return send(200, 'application/json', JSON.stringify({ status: 'success', value: await answers[call.path](args), logLines: [] }));
+      }
+      if (path === '/dev/reload') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(':\n\n');
+        open.add(res);
+        return req.on('close', () => open.delete(res));
+      }
+      if (path === '/config.js') return send(200, 'text/javascript', 'const CONVEX_URL = location.origin;\n');
+      const file = files[path] ?? 'site' + (path === '/' ? '/index.html' : path);
+      if (file.includes('..') || !existsSync(at(file))) return send(404, 'text/plain', 'Not found');
+      let body = readFileSync(at(file));
+      if (path === '/' || path === '/index.html') body = String(body).replace('<script src="hls.min.js">', `<script src="/dev/states.js"${reload ? ' data-reload' : ''}></script>$&`);
+      send(200, TYPES[extname(file)] ?? 'application/octet-stream', body);
+    } catch (e) { console.log(req.url, e.message); if (!res.headersSent) send(500, 'text/plain', e.message); else res.end(); }
+  });
+  if (reload) {
+    let soon;
+    const changed = (_, file) => { clearTimeout(soon); soon = setTimeout(() => { for (const r of open) r.write(`data: ${file}\n\n`); }, 80); };
+    for (const dir of ['site/', 'dev/']) watch(at(dir), changed);
+  }
+  await new Promise((ok, no) => server.once('error', no).listen(port, '127.0.0.1', ok));
+  return { url: `http://127.0.0.1:${server.address().port}/`, saved, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
+if (process.argv[1] === new URL(import.meta.url).pathname) {
+  const { url } = await start({ port: +(process.env.PORT ?? 5190), reload: true });
+  console.log(`Preview: ${url}\nShortcuts to any screen: ${url}dev`);
+}

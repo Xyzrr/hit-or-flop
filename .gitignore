@@ -7,6 +7,9 @@
 # Hit or flop: local Convex database, which can also contain the answers
 .convex/
 
+# Flopcast: the preview's copy of played days, which contains the answers
+/.preview/
+
 # Hit or flop: written by build.mjs
 /site/config.js
 /site/convex.js
