@@ -1,21 +1,21 @@
-// The scale, the six tiers and the dare code. Same limits and points as the kaiju version, so the two compare fairly.
+// The scale, the six tiers and the dare code.
 const Rules=(()=>{
 const TOP=250000,CALLED=3; // a launch counts as "called" from tier 3 up: within 2.5x
-// [closest-within ratio, bonus in dollars, name, share symbol], farthest first. Index = tier 0..5.
-const TIERS=[[Infinity,0,'Way off','⬛'],[15,2,'Not close','🟦'],[5,3,'In the area','🟥'],[2.5,5,'Good call','🟧'],[1.5,7,'Great call','🟨'],[1.15,10,'Called it','🟩']];
+// [closest-within ratio, points, name, share symbol], farthest first. Index = tier 0..5.
+const TIERS=[[Infinity,0,'Way off','⬛'],[15,15,'Not close','🟦'],[5,30,'In the area','🟥'],[2.5,50,'Good call','🟧'],[1.5,75,'Great call','🟨'],[1.15,100,'Called it','🟩']];
 const STOPS=[5];for(let d=10;d<TOP;d*=10)for(const m of[1,1.2,1.5,2,2.5,3,4,5,6,8])if(d*m<=TOP)STOPS.push(Math.round(d*m));
 const num=n=>n.toLocaleString('en-US');
-// Height on the building, 0 at the pavement. Under 10 reviews is the lobby; above that every tenfold is the same climb.
-const LOBBY=.12,DEC=Math.log10(TOP/10)/.88;
-const height=v=>v<10?LOBBY*v/10:LOBBY+Math.log10(v/10)/DEC;
-const valueAt=h=>h<LOBBY?h/LOBBY*10:10*10**((h-LOBBY)*DEC);
+// Place on the scale, 0 to 1. The first stretch is for under 10 reviews; above that every tenfold is the same distance.
+const START=.12,DEC=Math.log10(TOP/10)/.88;
+const height=v=>v<10?START*v/10:START+Math.log10(v/10)/DEC;
+const valueAt=h=>h<START?h/START*10:10*10**((h-START)*DEC);
 const nearest=h=>STOPS.reduce((a,b)=>Math.abs(height(b)-h)<Math.abs(height(a)-h)?b:a);
 const off=(a,b)=>{a=Math.max(a,10);b=Math.max(b,10);return Math.max(a,b)/Math.min(a,b)};
 const CLOSE=3,JACKPOT=100; // 3 reviews out always counts as called, so tiny games aren't harsher. Exact hits only pay off from 100 real reviews.
 function outcome(guess,count){const ratio=off(guess,count),d=guess-count,near=Math.abs(d)<=CLOSE,exact=d===0,low=d<0;
   const tier=near?5:TIERS.findLastIndex(([max])=>ratio<=max+1e-9),x=ratio<10?ratio.toFixed(1).replace('.0',''):num(Math.round(ratio)),side=low?'low':'high';
   const how=exact?'Exactly right, to the review.':Math.min(guess,count)<10&&Math.abs(d)>9?`${num(Math.abs(d))} reviews too ${side}.`:Math.abs(d)<10?`Only ${Math.abs(d)} review${Math.abs(d)===1?'':'s'} too ${side}.`:ratio<=1.15?`Within 15%, a touch ${side}.`:`${x} times too ${side}.`;
-  return{guess,count,ratio,tier,low,exact,jackpot:exact&&count>=JACKPOT,how,up:TIERS[tier][1],name:TIERS[tier][2]}}
+  return{guess,count,ratio,tier,low,exact,jackpot:exact&&count>=JACKPOT,how,pts:TIERS[tier][1],name:TIERS[tier][2]}}
 // A dare link holds the six forecasts, scrambled so they can't be read at a glance. No game names or counts.
 const BITS=117n,M=1n<<BITS,A=(0x5bd1e995c6a4a7935bd1e995n<<16n)|0x9e37n,B=0x1f83d9abfb41bd6bn,N=BigInt(TOP+1);
 const INV=(()=>{let x=1n;for(let i=0;i<8;i++)x=((x*(2n-A*x))%M+M)%M;return x})();
@@ -23,5 +23,5 @@ const encode=(day,g,name)=>{let n=0n;for(const v of g)n=n*N+BigInt(v);return`dar
 function decode(hash){const m=/^#?dare-(\d{1,4})-([a-z0-9]{1,24})(?:-([A-Za-z0-9]{1,14}))?$/.exec(hash);if(!m)return null;
   let n=0n;for(const c of m[2])n=n*36n+BigInt(parseInt(c,36));if(n>=M)return null;n=(((n-B)*INV)%M+M)%M;if(n>=N**6n)return null;
   const g=[];for(let i=0;i<6;i++){g.unshift(Number(n%N));n/=N}return{day:+m[1],name:m[3]||'',guesses:g}}
-return{TOP,TIERS,STOPS,CALLED,LOBBY,num,height,valueAt,nearest,outcome,encode,decode};
+return{TOP,TIERS,STOPS,CALLED,START,num,height,valueAt,nearest,outcome,encode,decode};
 })();

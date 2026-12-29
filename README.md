@@ -1,6 +1,6 @@
 # Flopcast
 
-Guess how many Steam reviews a game got. Six games a day, the same for everyone. Each launch plays out as a party with one guest per review, and the closer your guess, the more floors you climb.
+Guess how many Steam reviews a game got. Six games a day, the same for everyone. Each launch plays out as a party with one guest for each review, and the closer your guess, the more points you get: up to 100 a game, 600 a day.
 
 - `site/` is the website: plain files, hosted anywhere once built.
 - `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:list` and `guesses:reveal` are there for tabs still open on older versions.
@@ -9,10 +9,11 @@ Guess how many Steam reviews a game got. Six games a day, the same for everyone.
 |---|---|
 | `index.html`, `style.css` | The page and its styles |
 | `data.js` | Loads today's games and sends guesses |
-| `app.js` | Screens, forecast, launch night, results, dares, saved career |
-| `rules.js` | The scale, the six tiers and their floors, dare codes |
+| `app.js` | Start screen, forecast, launch night, results, recap, dares, saved progress |
+| `rules.js` | The scale, the six tiers and their points, dare codes |
 | `steam.js`, `about.js` | The Steam page, its trailer and its full description |
 | `world.js`, `sound.js` | The drawings and the sounds, all made in code |
+| `crowd.js` | The big crowds, in WebGL: one drawn person per review, up to 250,000 |
 
 Progress is saved in the browser under `flopcast`. Progress from before Flopcast stays under `hit-or-flop-site`, and only its player id is reused.
 
@@ -50,7 +51,7 @@ The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because
 
 `covers` are for games whose Steam header hints at what happened after launch, such as an update banner. Each line is `{ app, replace }`, and the site shows that screenshot instead, with the game's name on the venue's screen.
 
-`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `app.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. Guests walk in from the left: one by one up to 40, then a crowd that thickens with the number. A game without one still works, but its launch night plays as one beat with no label.
+`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `app.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. Guests walk in from the left. A game without one still works, but its launch night plays as one beat with no label.
 
 `ai` guesses are marked `source: "ai"` and drop out of a game's chart once it has 30 human ones. `npx convex run guesses:removeAi` takes them out.
 

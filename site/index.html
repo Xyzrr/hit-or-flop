@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Flopcast</title>
-<meta name="description" content="Six Steam games a day. Guess how many reviews each one got, and climb.">
-<meta property="og:title" content="Flopcast"><meta property="og:description" content="Six Steam games a day. Guess how many reviews each one got, and climb.">
+<meta name="description" content="Six Steam games a day. Guess how many reviews each one got.">
+<meta property="og:title" content="Flopcast"><meta property="og:description" content="Six Steam games a day. Guess how many reviews each one got.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%2366c0f4' d='M1 10h4v5H1zM6 6h4v9H6z'/><path fill='%23a4d007' d='M11 1h4v14h-4z'/></svg>">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600;700;800&family=Yeseva+One&display=swap">
 <link rel="stylesheet" href="style.css"></head>
 <body class="home">
-<canvas id="world" aria-hidden="true"></canvas>
-<div id="actor" aria-hidden="true"><div id="boss"></div></div><div id="sign" aria-hidden="true"><b id="signNum"></b><span>reviews</span><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z"/></svg></div>
-<header id="bar"><div id="job"><strong id="title"></strong></div><button id="mute" class="icon"></button></header>
+<canvas id="world" aria-hidden="true"></canvas><canvas id="crowd" aria-hidden="true"></canvas>
+<div id="actor" aria-hidden="true"><div id="walrus"></div></div><div id="sign" aria-hidden="true"><b id="signNum"></b><span>reviews</span><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z"/></svg></div>
+<header id="bar"><p id="total"><b id="sum">0</b> / 600</p><button id="mute" class="icon"></button></header>
 
 <main id="home"><h1 id="hTitle">Flopcast</h1><p id="hText"></p><button id="start" class="go"></button><p id="hNote"></p></main>
 
-<section id="file" aria-label="The file" tabindex="-1"><div id="tab"></div><div id="folder"><div id="page"></div></div><div id="ink" aria-hidden="true"><b></b><span>reviews</span></div></section>
+<section id="file" aria-label="The game" tabindex="-1"><div id="tab"></div><div id="folder"><div id="page"></div></div><div id="ink" aria-hidden="true"><b></b><span>reviews</span></div></section>
 <h2 id="ask">How many reviews will it get?</h2>
 <div id="lane"><input id="range" type="range" aria-label="Your forecast: how many Steam reviews"><div id="ticks" aria-hidden="true"></div><i id="knob" aria-hidden="true"></i><div id="grab"></div></div>
 <div id="commit"><button id="less" class="icon" aria-label="One review fewer">−</button><button id="go" class="go" disabled>Launch</button><button id="more" class="icon" aria-label="One review more">+</button></div>
@@ -27,5 +27,5 @@
 <div id="report" hidden></div>
 <dialog id="exact"><form method="dialog"><label for="exactIn">Your forecast</label><input id="exactIn" inputmode="numeric" autocomplete="off" maxlength="7"><button class="go">OK</button></form></dialog>
 <canvas id="fx" aria-hidden="true"></canvas>
-<script src="hls.min.js"></script><script src="convex.js"></script><script src="config.js"></script><script src="data.js"></script><script src="about.js"></script><script src="rules.js"></script><script src="steam.js"></script><script src="sound.js"></script><script src="world.js"></script><script src="app.js"></script>
+<script src="hls.min.js"></script><script src="convex.js"></script><script src="config.js"></script><script src="data.js"></script><script src="about.js"></script><script src="rules.js"></script><script src="steam.js"></script><script src="sound.js"></script><script src="crowd.js"></script><script src="world.js"></script><script src="app.js"></script>
 </body></html>

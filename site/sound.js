@@ -20,14 +20,13 @@ doors:()=>go(t=>{bell(t,1047,.28,.9);nz(t+.18,'bandpass',500,240,2,.34,.35,.08);
 motorOn:()=>go(t=>{Snd.motorOff();const n=ac.createBufferSource(),l=ac.createBiquadFilter(),g=ac.createGain(),n2=ac.createBiquadFilter();n.buffer=noise;n.loop=true;l.type='bandpass';l.Q.value=.9;l.frequency.value=480;n2.type='lowpass';n2.frequency.value=1500;g.gain.value=.0001;n.connect(l).connect(n2).connect(g).connect(out);n.start();motor={g,n,l}}),
 motor:v=>{if(motor&&ac){const t=ac.currentTime;motor.g.gain.setTargetAtTime(.05+v*.5,t,.09);motor.l.frequency.setTargetAtTime(420+v*620+Math.sin(t*9)*60,t,.08)}},
 motorOff:()=>{if(motor&&ac){const m=motor,t=ac.currentTime;motor=null;m.g.gain.setTargetAtTime(.0001,t,.12);m.n.stop(t+.9)}},
-floor:p=>go(t=>{osc(t,'square',420+p*900,420+p*900,.035,.075);osc(t,'triangle',840+p*1800,840+p*1800,.05,.1)}),
+count:p=>go(t=>{osc(t,'square',420+p*900,420+p*900,.035,.075);osc(t,'triangle',840+p*1800,840+p*1800,.05,.1)}),
 hush:()=>go(t=>{nz(t,'highpass',5200,2600,.6,.32,.16,.05);osc(t,'sine',190,120,.3,.12,.03)}),
 surge:()=>go(t=>{clap(t,9,.3,.14);nz(t,'bandpass',500,1500,1,.35,.35,.05)}),
 walk:n=>go(t=>{const m=Math.min(34,3+Math.round(Math.log2(n+1)*2.4));for(let i=0;i<m;i++)nz(t+.25+i/m*1.05+Math.random()*.05,'lowpass',340+Math.random()*160,140,1,.05,.1+.3*i/m)}),
 cricket:()=>go(t=>{for(const k of[0,.42])for(let i=0;i<3;i++)osc(t+k+i*.055,'sine',4300,4250,.025,.05)}),
 bell:()=>go(t=>bell(t,880,.22,.9)),
 burst:()=>go(t=>{nz(t,'lowpass',2200,90,.7,.6,1.1);osc(t,'sine',120,34,.5,1);for(let i=0;i<7;i++)nz(t+.1+Math.random()*.5,'bandpass',500+Math.random()*900,300,4,.06,.4);clap(t+.1,14,.6,.12)}),
-lift:()=>go(t=>{for(let i=0;i<3;i++)osc(t+i*.28,'triangle',392*[1,1.25,1.5][i],392*[1,1.25,1.5][i],.2,.22);nz(t,'bandpass',300,700,2,1,.2,.2)}),
 ding:()=>go(t=>{bell(t,1175,.36);bell(t+.18,1568,.36)}),
 heart:v=>go(t=>{osc(t,'sine',72,40,.13,v);osc(t+.17,'sine',62,36,.15,v*.8)}),
 whoosh:()=>go(t=>{nz(t,'bandpass',500,2600,1.1,.4,.5,.07);osc(t+.05,'sine',420,1000,.28,.09,.05)}),
@@ -39,6 +38,5 @@ land:[
 ()=>go(t=>{bell(t,988,.34);[523,659,784].forEach((f,i)=>osc(t+.22+i*.13,'triangle',f,f,.24,.32));coin(t+.75);clap(t+.5,14,.9,.12)}),
 ()=>go(t=>{bell(t,1175,.36);[392,523,659].forEach((f,i)=>brass(t+.2+i*.13,f,.14,.13));brass(t+.62,784,.7,.15);brass(t+.62,523,.7,.11);clap(t+.6,50,1.6,.16);coin(t+1.2)}),
 ()=>go(t=>{for(let i=0;i<3;i++)bell(t+i*.2,1319,.36,1);osc(t+.55,'sine',90,30,.7,1);[523,523,523,698,784].forEach((f,i)=>brass(t+[.65,.8,.95,1.1,1.45][i],f,[.1,.1,.1,.3,.3][i],.15));for(const f of[523,659,784,1047])brass(t+1.8,f,1.7,.11);for(let i=0;i<9;i++)nz(t+.8+i*.33,'lowpass',2200,120,.7,.4,.4);clap(t+.8,170,3.4,.2);for(let i=0;i<8;i++)coin(t+1.9+i*.16)})],
-promo:()=>go(t=>{[392,494,587,784].forEach((f,i)=>brass(t+i*.12,f,i===3?.7:.1,.13));clap(t+.4,24,1,.12)}),
 _ctx(c,o){ac=c;out=o;noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}};
 })();
