@@ -18,6 +18,7 @@ export default defineSchema({
     shots: v.array(v.array(v.string())), video: v.union(v.null(), v.string()),
     poster: v.union(v.null(), v.string()), bg: v.union(v.null(), v.string()),
     marketing: v.string(), earlier: v.string(),
+    html: v.optional(v.string()), // the full description, from clean.mjs. Older rows have only the plain text in about.
   }).index("by_app", ["app"]),
 
   // The daily: the same six games for everyone. state is set by daily.tick: none until the day starts, then open, then over.
@@ -34,6 +35,13 @@ export default defineSchema({
     app: v.string(), n: v.number(), pct: v.union(v.null(), v.number()), after: v.string(),
     langs: v.array(v.object({ name: v.string(), share: v.number() })),
     play: v.union(v.null(), v.number()), week: v.union(v.null(), v.number()), now: v.union(v.null(), v.number()),
+  }).index("by_app", ["app"]),
+
+  // Steam's own review history: new reviews, positive and negative, for each week or month since the first one.
+  // Not every game has one yet. The totals can be a few reviews off answers.n, which is the count that's scored.
+  histories: defineTable({
+    app: v.string(), by: v.union(v.literal("week"), v.literal("month")), from: v.string(), end: v.string(), // YYYY-MM-DD
+    up: v.array(v.number()), down: v.array(v.number()),
   }).index("by_app", ["app"]),
 
   // reviews is the number guessed, and count the range it falls in. Older guesses have only the range,

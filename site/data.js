@@ -1,0 +1,43 @@
+// Today's six games, and the guesses sent back. Everything comes from Convex.
+// A game's answer comes with its page, and the site shows it once you've guessed.
+const Data = (() => {
+  const server = new convex.ConvexHttpClient(CONVEX_URL), api = convex.anyApi;
+  const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  // Everyone's day starts at their own midnight.
+  const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
+  // People who played before Flopcast keep their player id. Their old guesses stay under this key, untouched.
+  function player() { try { return JSON.parse(localStorage['hit-or-flop-site']).player || uuid(); } catch { return uuid(); } }
+
+  async function game(g, me) {
+    const [p, guesses] = await Promise.all([
+      server.query(api.games.page, { app: g.app }),
+      server.query(api.guesses.histogram, { app: g.app, player: me }).catch(() => null), // the game works without the chart
+    ]);
+    if (!p?.answer) throw new Error('No page or answer for ' + g.app);
+    const { n, pct, play, week, now } = p.answer;
+    return {
+      id: g.app, name: g.name, art: g.art, count: n,
+      // A price of 0 means free only if Steam also lists the game as Free To Play. Otherwise the price is unknown.
+      price: g.price ? '$' + g.price.toFixed(2) : p.genres.includes('Free To Play') ? 'Free To Play' : null,
+      memo: p.marketing || (p.earlier && 'Earlier games: ' + p.earlier),
+      pitch: p.pitch, about: p.about, html: p.html, dev: p.dev, pub: p.pub, out: p.out, genres: p.genres, features: p.features,
+      shots: p.shots, video: p.video, poster: p.poster,
+      facts: { pct, play, week, now, guesses, history: p.history },
+    };
+  }
+  // { day, number, games }, or an error if today can't be played.
+  async function load(me) {
+    const found = await server.query(api.daily.get, { day: today() });
+    if (found?.games.length !== 6) throw new Error('No games for ' + today());
+    return { day: found.day, number: found.number, games: await Promise.all(found.games.map(g => game(g, me))) };
+  }
+  // Sends guesses, oldest first, and returns the ones to try again later. The first guess for a game counts, so repeats are harmless.
+  async function send(me, guesses) {
+    for (const [i, x] of guesses.entries()) {
+      try { await server.mutation(api.guesses.save, { player: me, app: x.app, reviews: x.reviews }); }
+      catch (e) { if (!(e instanceof convex.ConvexError || e?.data !== undefined)) return guesses.slice(i); } // refused for good, so skip it
+    }
+    return [];
+  }
+  return { today, player, load, send };
+})();

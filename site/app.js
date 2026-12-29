@@ -1,652 +1,218 @@
-// The Steam extension's guessing game as a page of its own.
-// Games and answers live in Convex. A game's answer comes with its page and shows once you've guessed.
-const $ = id => document.getElementById(id);
-// Guesses saved before the slider hold one of these ranges: lowest value, label.
-const RANGES = [[0, '<10'], [10, '10–29'], [30, '30–99'], [100, '100–299'], [300, '300–999'], [1000, '1k–3k'], [3000, '3k+']];
-const FILTERS = { all: ['All', () => true], solo: ['Single-player', g => g.solo], coop: ['Co-op', g => g.coop] };
-const NO_FILTERS = { free: false, mac: false, filter: 'all' };
-const OS = /Mac/.test(navigator.platform) ? 'mac' : /Linux/.test(navigator.platform) ? 'linux' : 'windows';
-const OS_NAME = { windows: 'Windows', mac: 'Mac', linux: 'Linux' };
-const num = n => n.toLocaleString('en-US');
-const short = n => { const v = +n.toPrecision(2); return v >= 1e6 ? v / 1e6 + 'M' : v >= 1e3 ? v / 1e3 + 'k' : num(v); };
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+{
+const {TIERS,STOPS,CALLED,TOP,num,height,valueAt,nearest,outcome,encode,decode}=Rules,$=i=>document.getElementById(i),B=document.body.classList,V=World.S;
+const PAGE='https://www.flopcast.io/',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rnd=(a,b)=>a+Math.random()*(b-a),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const h=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
 
-// Where the slider stops: 0, 5, then round numbers in even ratios up to just above the biggest game.
-const STOPS = [0, 5];
-for (let ten = 10; ten <= 1e5; ten *= 10) for (const x of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (ten * x % 5 === 0 && ten * x <= 250000) STOPS.push(ten * x);
-// How far along the slider a number sits, from 0 to 1.
-const along = n => {
-  const i = Math.min(STOPS.findLastIndex(x => n >= x), STOPS.length - 2), [a, b] = [STOPS[i], STOPS[i + 1]];
-  return Math.min(1, (i + (a < 10 ? (n - a) / (b - a) : Math.log(n / a) / Math.log(b / a))) / (STOPS.length - 1));
-};
+// ---- what's remembered: today's forecasts, floors from earlier days, streak, exact hits ----
+// day: the day g belongs to. got: the floors from g, so a new day can add them to base without yesterday's games. unsent: guesses not in Convex yet.
+const KEY='flopcast',today=()=>Date.parse(DAY.day)/864e5;
+let S={player:'',day:'',g:[],got:0,base:0,streak:0,last:0,exact:[],unsent:[]};try{const o=JSON.parse(localStorage[KEY]||'null');if(o&&Array.isArray(o.g))S={...S,...o}}catch{}
+S.player||=Data.player();
+const save=()=>{try{localStorage[KEY]=JSON.stringify(S)}catch{}};
+// The career: better guesses take you up more floors. Each job starts on its own floor.
+const JOBS=[[0,'Unpaid intern'],[5,'Paid intern'],[12,'Assistant guesser'],[25,'Junior forecaster'],[45,'Forecaster'],[80,'Senior forecaster'],[140,'Head of hunches'],[240,'Director of guesses'],[400,'The oracle'],[700,'The boss']];
+const TOPF=700,jobAt=e=>JOBS.findLastIndex(r=>e>=r[0]),a_=t=>/^the /i.test(t)?t.toLowerCase():(/^[aeiou]/i.test(t)?'an ':'a ')+t.toLowerCase(),fl=n=>`${num(n)} floor${n===1?'':'s'}`,at=n=>n?`Floor ${num(n)}`:'Basement';World.S.jobs=JOBS;
 
-// guesses[id] = { n, done, when, unsent }
-// n: reviews guessed, and until it's submitted (done), where the slider was left.
-// Older saves have count, a range, instead of n, and may have a second guess (played). Anything else in them is ignored.
-// when: the time it was submitted, for the streak. Older saves don't have it.
-// unsent: submitted, but not stored in Convex yet.
-const KEY = 'hit-or-flop-site';
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-// answers[id] = the answers revealed so far, which the score needs for every game.
-const S = { filter: 'all', free: true, mac: false, guesses: {}, answers: {}, ...load() };
-S.player ??= crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
-const server = new convex.ConvexHttpClient(CONVEX_URL), api = convex.anyApi;
-if (!FILTERS[S.filter]) S.filter = 'all';
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private window: guesses last until it closes */ } };
+// ---- today's six games: { day, number, games }, and what's shown about each after its launch ----
+let DAY=null,GAMES=[],FACTS={},sending=false;
+async function send(){if(sending||!S.unsent.length)return;sending=true;const n=S.unsent.length,left=await Data.send(S.player,S.unsent.slice(0,n));S.unsent=[...left,...S.unsent.slice(n)];sending=false;save();if(!left.length&&S.unsent.length)send()}
 
-let LIST = [];
-// Today's six, the same for everyone: { day, number, games }. They're kept out of LIST until the day is over everywhere.
-let DAY;
-let daily = true; // the daily, or free play
-const PAGES = {};
-const picked = x => x?.n != null || x?.count != null;
-const hasDemo = g => !!g.demo;
-// With both switches on, the demo itself has to run on Mac.
-const fits = (g, s = S) => daily || FILTERS[s.filter][1](g) && (!s.free || hasDemo(g))
-  && (!s.mac || (s.free ? !!g.demo?.includes('mac') : g.mac));
-const pool = () => daily ? DAY.games : LIST;
-const games = () => pool().filter(g => fits(g));
+// ---- the round being played ----
+let run=null,rival=null,game=null,sheet=null,guess=null,out=null,mode='home',token=0,startedAt=0,W=0,HH=0,ph=false;
+const isDone=()=>S.g.length>=6,result=g=>g.map((v,i)=>outcome(v,GAMES[i].count)),climbed=o=>o.reduce((a,b)=>a+b.up,0),called=o=>o.filter(x=>x.tier>=CALLED).length;
+// The floor you're on. Until the lift has taken you up it leaves the last launch out, so nothing on screen gives the ending away.
+const floorNow=(less=0)=>Math.min(TOPF,S.base+climbed(result(less?S.g.slice(0,-less):S.g)));
+const setMode=m=>{mode=m;B.remove('home','reading','launching','landed','reporting','riding','peek','away','stamped');B.add({read:'reading',launch:'launching',result:'landed',report:'reporting',home:'home',ride:'riding'}[m]);B.toggle('night',m==='launch'||m==='result'||m==='ride')};
 
-let g, hls;
-const all = () => S.guesses[g.id] ?? {};
-function unguessed() {
-  const from = pool(), i = from.indexOf(g);
-  return [...from.slice(i + 1), ...from.slice(0, Math.max(i, 0))].find(x => fits(x) && !S.guesses[x.id]?.done);
-}
-// Where Next game leads after an answer: the next unguessed game, or simply the next one once all are guessed.
-// The daily ends with the score instead.
-const nextGame = () => unguessed() ?? (daily ? undefined : LIST.slice(LIST.indexOf(g) + 1).find(x => fits(x)));
+// ---- layout: one camera for each screen. The scale runs from C.lx for C.lw pixels, on the desk and on launch night alike ----
+function camera(){const M=510,up=(s,n=4)=>Math.max(0,V.car-n)*World.FL*s; // up: how far the building has slid down, to keep your floor in view
+  // The lift ride: close up on your floor, and it follows the lift.
+  if(mode==='ride'){const t=ph?$('home').offsetHeight:0,z=V.zoom||1,s=(ph?(W-24)/250:clamp(Math.min(W*.46/250,HH/330),1.5,3.2))*z,mid=ph?62+(HH-t-62)*.6:HH*.6;return{g:mid+World.FL*s*(V.car-1)+World.FL*s*.3,lx:W+400,lw:900,ps:28,bx:ph?(W-250*s)/2:W-250*(s+s/z)/2-Math.max(24,W*.04),bs:s,n:1,up:0,vx:W*2,vw:400,vh:200}}
+  if(mode==='home'){if(ph){const t=$('home').offsetHeight,s=clamp((HH-t-34-66)/(M+56),.35,1.1),g=HH-t-34-50*s+up(s);return{g,lx:W+60,lw:300,ps:18,bx:(W-250*s)/2,bs:s,n:0,up:0,vx:W*2,vw:400,vh:200}}
+    const g=HH-Math.min(96,HH*.13),s=clamp((g-76)/M,.5,1.45);return{g:g+up(s),lx:W*.72+130*s+26,lw:900,ps:28,bx:Math.min(W-250*s-30,W*.72-125*s),bs:s,n:0,up:0,vx:W*2,vw:400,vh:200}}
+  if(mode==='read'){if(ph)return{g:HH-146-SAFE,lx:28,lw:W-56,ps:13,vx:W/2,vw:W-90,vh:86,bx:-400,bs:.4,n:0,up:0};const g=HH<700?262:322;return{g,lx:W-330,lw:292,ps:15,vx:W-184,vw:296,vh:g-122,bx:-700,bs:.9,n:0,up:0}}
+  if(mode==='report'){const g=HH-70,s=clamp((g-76)/M,.4,1.2);return{g:g+up(s),lx:W+400,lw:600,ps:20,bx:W>=1040?Math.max(24,(W-1130)/2):-600,bs:s,n:0,up:0,vx:W*2,vw:400,vh:200}}
+  if(ph){const g=mode==='launch'?HH*.74:Math.max(250,HH-$('panel').offsetHeight-44);return{g,lx:20,lw:W-46,ps:21,vx:(W+shaft())/2,vw:W-32-shaft(),vh:g-(mode==='launch'?290:128),bx:-600,bs:.5,n:1,up:0}}
+  const g=HH*.82,L=shaft()+Math.min((W-shaft())*.4,560);return{g,lx:0,lw:W,ps:clamp(HH*.042,24,42),vx:L+(W-L)/2,vw:W-L-60,vh:Math.min(g-150,(W-L)*.62),bx:-900,bs:1,n:1,up:0}}
+let SAFE=0;
+// How wide the lift shaft at the left edge is. On phones it's only there on launch night, so it never squeezes the forecast.
+const shaft=()=>ph?(mode==='launch'||mode==='result'?50:0):['read','launch','result'].includes(mode)?(W>=1200?104:54):0;
+function layout(ms=0){W=innerWidth;HH=innerHeight;ph=W<700;World.size();const m=$('memo');if(ph!==(m.parentNode===$('folder')))ph?$('folder').prepend(m):document.body.insertBefore(m,$('panel'));boxes();World.go(camera(),calm?0:ms);actors()}
+function boxes(){const sw=shaft();V.strip=sw?{x:ph?6:10,w:sw-(ph?8:12),top:ph?62:66,bot:ph?camera().g:HH-16}:null;const p=$('panel').style,ho=$('home').style,f=$('file').style,r=$('report').style,c=$('commit').style,l=$('lane').style,g=camera();
+  if(ph){ho.left=ho.right='18px';ho.top='';ho.bottom='18px';ho.width='';ho.translate='';f.left=f.right='8px';f.width='';f.top='62px';f.bottom=HH-g.g+132+'px';r.left=r.right=r.bottom='0';r.width='';r.top='56px'}
+  else{const hx=Math.max(28,W*.075);ho.left=hx+'px';ho.right=ho.bottom='';ho.top='50%';ho.translate='0 -50%';ho.width=Math.min(620,camera().bx-hx-14)+'px';f.left=20+shaft()+'px';f.right='';f.width=W-384-shaft()+'px';f.top='66px';f.bottom='16px';const rx=W>=1040?g.bx+250*g.bs+44:Math.max(20,(W-720)/2);r.left=rx+'px';r.right='auto';r.width=Math.min(720,W-rx-24)+'px';r.top='64px';r.bottom='20px'}
+  if(mode==='read'){const top=ph?122:g.vh+44;l.left=g.lx-16+'px';l.width=g.lw+32+'px';l.top=g.g-top+'px';l.height=top+62+'px';c.left=(ph?12:W-344)+'px';c.width=(ph?W-24:320)+'px';c.top=g.g+(ph?74:78)+'px';const m=$('memo').style;if(ph)m.left=m.width=m.top='';else{m.left=W-344+'px';m.width='320px';m.top=g.g+154+'px'}}
+  if(mode==='launch'||mode==='result'){if(ph){p.left=p.right='0';p.width='';p.translate='';if(mode==='launch'){p.top='74px';p.bottom=''}else{p.top='';p.bottom='0'}}
+    else{p.left=26+shaft()+'px';p.width=Math.min((W-shaft())*.4,560)-50+'px';p.right=p.bottom='';p.top=mode==='launch'?HH*.2+'px':'50%';p.translate=mode==='launch'?'':'0 -52%'}}}
+// The boss and the number over the door sit on top of the canvas, so they follow the venue.
+function actors(){const C=World.C,on=['read','launch','result'].includes(mode),b=World.venue();$('actor').hidden=$('sign').hidden=!on;if(!on)return;
+  const big=mode!=='read',set=V.cap!=null,bh=C.ps*(big?4.3:3.6),x=set?clamp(b.x-bh*(big?.72:.5),big?shaft():2,W):C.vx-bh/2,y=big&&V.cap!=null?C.g+C.ps*.5:C.g+2;$('actor').style.cssText=`width:${bh}px;height:${bh}px;transform:translate(${x}px,${y-bh*.965}px)`;
+  const s=$('sign'),sw=s.offsetWidth,sh=s.offsetHeight;s.style.transform=`translate(${clamp((set?b.x+b.w/2:C.vx)-sw/2,4,W-sw-4)}px,${set?b.top-sh-3-C.up:C.g-bh-sh-4}px)`;
+  $('knob').style.left=16+(guess==null?.46:height(guess))*C.lw+'px'}
+World.onpaint=actors;
 
-// Until you press Play there's only a poster and our own button. A video that is attached but
-// not loading makes Chrome's controls show a spinner that never ends.
-function trailer(p) {
-  const v = $('v');
-  v.pause(); hls?.destroy(); hls = null; v.onerror = v.onwaiting = null;
-  v.removeAttribute('src'); v.load();
-  v.controls = false;
-  $('verr').hidden = true;
-  if (p.video) v.poster = p.poster; else v.removeAttribute('poster');
-  $('play').hidden = !p.video;
-  // Chrome doesn't bring a video's own poster back after a failed start.
-  $('play').style.backgroundImage = p.poster ? `url("${p.poster}")` : '';
-  $('play').onclick = () => startTrailer(p);
-}
-function startTrailer(p, at = 0) {
-  const v = $('v');
-  // Back to the poster, so Play can try again from the same place.
-  const bad = () => {
-    const from = v.currentTime || at;
-    trailer(p);
-    $('play').onclick = () => startTrailer(p, from);
-    $('verr').hidden = false;
-    $('play').hidden = !$('still').hidden;
-  };
-  const buffered = () => {
-    for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime && v.currentTime < v.buffered.end(i) - .5) return true;
-    return false;
-  };
-  // If loading fails partway through, play what has already arrived first. Seeking can also fire "waiting".
-  const failed = () => { if (v.error || !buffered()) bad(); else v.onwaiting = failed; };
-  $('verr').hidden = $('play').hidden = true;
-  // From here the browser's own controls show buffering.
-  v.controls = true;
-  if (self.Hls?.isSupported()) {
-    hls = new Hls({ startPosition: at || -1 });
-    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) failed(); });
-    hls.loadSource(p.video); hls.attachMedia(v);
-  } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-    v.onerror = () => { if (v.getAttribute('src')) bad(); };
-    v.src = p.video;
-    if (at) v.currentTime = at;
-  } else return bad();
-  v.play().catch(() => { /* paused or closed before it could start */ });
-  v.focus({ preventScroll: true });
-}
+// ---- the bar: your job, the way to the next one, and today's six ----
+// The floor to show while a launch is running or landing: where you were before it.
+const before=()=>floorNow(1);
+function bar(e=mode==='launch'||mode==='result'?before():floorNow()){$('title').textContent=JOBS[jobAt(e)][1];if(mode!=='ride')V.you=V.car=e}
+const icon=()=>{$('mute').ariaLabel=Snd.muted?'Turn sound on':'Mute';$('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3 9.5v5h4l5 4v-13l-5 4z"/>${Snd.muted?'<path d="m16 9 5 6m0-6-5 6"/>':'<path d="M16 9q2 3 0 6m3-9q4 6 0 12"/>'}</svg>`};
+$('mute').onclick=e=>{e.stopPropagation();Snd.wake();Snd.mute();icon()};
+const reset=()=>{World.cars.length=0;Object.assign(V,{cap:null,count:0,party:false,moving:false,flame:false,wave:false,weed:null,riding:false,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();World.pose();World.look(0);$('report').hidden=true;$('panel').style.visibility='';$('jack').className='';$('actor').className=''};
 
-const fetchPage = async id => PAGES[id] ??= await server.query(api.games.page, { app: id });
-async function open(game) {
-  g = game;
-  const was = daily;
-  let p;
-  try { p = await fetchPage(game.id); } catch { p = null; }
-  // Another game was opened while this one loaded, or the daily was left.
-  if (g !== game || daily !== was) return;
-  if (!p) return fail();
-  $('results').hidden = true;
-  if (!daily) S.at = g.id;
-  save();
-  // The daily has no address per game, so a copied link doesn't skip ahead or give a game away.
-  history.replaceState(null, '', daily ? location.pathname + location.search : '#' + g.id);
-  document.title = g.name + ' · Hit or flop';
-  browse(false);
-  $('said').textContent = '';
-  $('oops').hidden = true;
-  trailer(p);
-  $('name').textContent = g.name;
-  $('steam').href = `https://store.steampowered.com/app/${g.id}/`;
-  $('steam').ariaLabel = `View on Steam: ${g.name} (opens in a new tab)`;
-  $('pitch').textContent = p.pitch;
-  $('about').textContent = p.about;
-  $('more').hidden = !p.about;
-  $('art').src = g.art;
-  $('page').style.setProperty('--art', p.bg ? `url("${p.bg}")` : 'none');
-  const views = [...p.video ? [[p.poster, null]] : [], ...p.shots];
-  $('strip').replaceChildren(...views.map(([small, full], i) => el('button', {
-    className: full ? '' : 'film', ariaLabel: full ? `Screenshot ${i + !p.video}` : 'Trailer', onclick: () => show(i, full)
-  }, el('img', { src: small, alt: '' }))));
-  if (views.length) show(0, views[0][1]);
-  $('marketing').textContent = p.marketing;
-  $('earlier').textContent = p.earlier && 'Earlier games: ' + p.earlier;
-  $('notes').hidden = !p.marketing && !p.earlier;
-  $('facts').replaceChildren(...[['Release date', p.out], ['Developer', p.dev], ['Publisher', p.pub]]
-    .filter(x => x[1]).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
-  $('tags').replaceChildren(...p.genres.map(x => el('span', {}, x)));
-  $('features').replaceChildren(...p.features.map(x => el('li', {}, x)));
-  $('features').hidden = !p.features.length;
-  // Steam opens its own install window, so the store page and its reviews never appear.
-  $('demobox').hidden = !p.demo;
-  $('demo').href = 'steam://install/' + p.demo;
-  $('demo').ariaLabel = `Download ${g.name} Demo`;
-  $('demoname').textContent = `Download ${g.name} Demo`;
-  $('demonote').replaceChildren(...demoNote(g.demo ?? ['windows']));
-  icons('demoos', g.demo ?? ['windows']);
-  // A price of 0 means free only if Steam also lists the game as Free To Play. Otherwise the price is unknown.
-  const cost = g.price ? '$' + g.price.toFixed(2) : p.genres.includes('Free To Play') ? 'Free to Play' : '', verb = g.price ? 'Buy' : 'Play';
-  $('buyname').textContent = `${verb} ${g.name}`;
-  $('cost').textContent = cost;
-  $('cost').hidden = !cost;
-  $('buy').textContent = `${verb} on Steam`;
-  $('buy').href = $('steam').href;
-  $('buy').ariaLabel = `${verb} on Steam: ${g.name} (opens in a new tab)`;
-  icons('buyos', p.os);
-  draw();
-  scrollTo(0, 0);
-  // Have the next game ready.
-  const next = nextGame();
-  if (next) fetchPage(next.id).then(p => { if (p) new Image().src = p.poster ?? ''; }).catch(() => {});
-}
+// ---- home ----
+const untilMidnight=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),t=Math.max(1,Math.round((m-n)/6e4));return t>=60?`${Math.floor(t/60)}h ${t%60}m`:`${t}m`};
+function home(){token++;setMode('home');run=null;guess=null;out=null;reset();
+  const o=result(S.g),e=floorNow(),j=jobAt(e),d=rival&&result(rival.guesses),nm=rival?.name||'A friend',fresh=!S.g.length&&!S.base;V.star=S.exact.length>0;$('home').classList.toggle('dare',!!d);
+  $('hTitle').textContent=d?`${nm} climbed ${fl(climbed(d))}.`:'Flopcast';
+  $('hText').textContent=d?'Guess how many Steam reviews the same six games got.':isDone()?`+${fl(climbed(o))} today`:fresh?'You’re the new intern at a game publisher. Guess how many Steam reviews each launch will get.':'';
+  $('start').textContent=d&&isDone()?'See who won':d?'Take the dare':isDone()?'See your day':S.g.length?'Keep going':'Start';
+  $('hNote').textContent=isDone()&&!d?`Next shift in ${untilMidnight()}`:'';V.wave=true;V.desk=false;bar();layout();World.live(!calm)}
+$('start').onclick=()=>{if(!DAY)return boot();if(mode==='ride'){token++;return ride.next?.()}Snd.wake();Snd.start();if(isDone()){run={g:S.g,i:6};return report()}run={g:[...S.g],i:S.g.length};load()};
 
-// Steam shows its own logo for Linux.
-function icons(id, systems) {
-  $(id).ariaLabel = 'Runs on ' + systems.map(x => OS_NAME[x]).join(', ');
-  $(id).innerHTML = systems.map(x => `<svg><use href="#${OS_NAME[x] ? x : 'windows'}"/></svg>`).join('');
-}
-function demoNote(runs) {
-  if (/Android|iPhone|iPad/.test(navigator.userAgent)) return ['Open this page on a computer with Steam to get the demo.'];
-  return [runs.includes(OS) ? '' : `Runs on ${runs.map(x => OS_NAME[x]).join(' and ')} only. `, 'Don\'t have Steam? ',
-    el('a', { href: 'https://store.steampowered.com/about/', target: '_blank', rel: 'noreferrer' }, 'Get it here')];
-}
+// ---- the desk: read the file, make the forecast ----
+function load(i=run.i){token++;game=GAMES[i];guess=null;out=null;reset();setMode('read');V.desk=true;World.live(false);sheet=SteamPage.mount($('page'),game);$('folder').scrollTop=0;$('memoText').textContent=game.memo;$('memo').hidden=!game.memo;$('tab').textContent=`${i+1} of 6`;
+  $('commit').className='';$('sign').className='ask';$('signNum').textContent='?';$('go').disabled=true;$('lane').className='idle';$('range').min=0;$('range').max=STOPS.length-1;$('range').value=STOPS.indexOf(300);$('range').setAttribute('aria-valuetext','Not set');bar();layout();
+  if(!calm){$('file').animate([{transform:'translateY(60px)',opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.2,.9,.3,1)'});Snd.paper()}
+  const nx=GAMES[i+1];if(nx)for(const s of[nx.art,nx.video?nx.poster:nx.shots[0]?.[1]])if(s)new Image().src=s}
+function aim(v,quiet){if(mode!=='read')return;v=clamp(Math.round(v),0,TOP);if(v===guess)return;guess=v;V.cap=v;$('sign').className='set';$('signNum').textContent=num(v);$('go').disabled=false;$('lane').className='';$('commit').className='set';
+  $('range').value=STOPS.indexOf(nearest(height(v)));$('range').setAttribute('aria-valuetext',num(v)+' reviews');World.paint();if(!quiet){Snd.wake();Snd.tick(height(v))}}
+const nudge=d=>aim((guess??300)+d);
+for(const[id,d]of[['less',-1],['more',1]]){let t=0,n=0;const stop=()=>clearTimeout(t),rep=()=>{nudge(d*(n++>25?Math.max(1,Math.round(guess*.01)):1));t=setTimeout(rep,n===1?380:55)};$(id).onpointerdown=e=>{n=0;rep();e.preventDefault()};for(const ev of['pointerup','pointerleave','pointercancel'])$(id).addEventListener(ev,stop);$(id).onclick=e=>{if(e.detail===0)nudge(d)}}
+{let drag=null,tap=false;const g=$('grab'),C=World.C;for(const[v,l]of[[10,'10'],[100,'100'],[1000,'1k'],[10000,'10k'],[100000,'100k']]){const e=h('span','',l);e.style.left=height(v)*100+'%';$('ticks').append(e)}
+const hit=(e,id)=>{const b=$(id).getBoundingClientRect();return e.clientX>b.left-6&&e.clientX<b.right+6&&e.clientY>b.top-6&&e.clientY<b.bottom+6},to=e=>aim(nearest(clamp((e.clientX-drag.off-C.lx)/C.lw,0,1)));
+g.onpointerdown=e=>{if(mode!=='read')return;g.setPointerCapture(e.pointerId);const x=C.lx+(guess==null?.46:height(guess))*C.lw,track=e.clientY>C.g+12&&!hit(e,'knob');drag={off:track?0:e.clientX-x,x:e.clientX,moved:track,sign:hit(e,'sign')};if(track)to(e);$('range').focus({preventScroll:true});e.preventDefault()};
+g.onpointermove=e=>{if(!drag)return;if(!drag.moved&&Math.abs(e.clientX-drag.x)>4)drag.moved=true;if(drag.moved)to(e)};
+g.onpointerup=()=>{tap=!!(drag&&drag.sign&&!drag.moved&&guess!=null);if(drag&&!drag.moved&&guess==null)aim(300);drag=null};g.onclick=()=>{if(tap)exact();tap=false};g.onpointercancel=()=>drag=null}
+$('range').oninput=e=>aim(STOPS[+e.target.value]);
+function exact(){$('exactIn').value=guess??'';$('exact').showModal();$('exactIn').select()}
+$('exactIn').oninput=e=>e.target.value=e.target.value.replace(/\D/g,'');
+$('exact').onclose=()=>{const v=$('exactIn').value;if(v!=='')aim(+v)};
+$('exact').onclick=e=>{if(e.target===$('exact'))$('exact').close()};
+$('go').onclick=e=>{e.stopPropagation();commit()};
 
-function show(i, full) {
-  [...$('strip').children].forEach((b, n) => { b.ariaCurrent = n === i ? 'true' : null; });
-  $('v').hidden = !!full;
-  $('still').hidden = !full;
-  $('play').hidden = !!full || $('v').controls;
-  if (!full) return;
-  $('v').pause();
-  $('still').href = $('still').firstChild.src = full;
-  $('still').firstChild.alt = $('strip').children[i].ariaLabel;
-}
-function filters(on) { $('filters').hidden = !on; $('change').ariaExpanded = String(on); }
-function browse(on) {
-  if (on) filters(false);
-  $('side').hidden = !on;
-  $('menu').ariaExpanded = String(on);
-  if (on) { $('list').querySelector('[aria-current]')?.scrollIntoView({ block: 'center' }); $('find').focus({ preventScroll: true }); }
-}
-// The lowest and highest number a guess covers. They differ only for an old range.
-const span = x => x.n != null ? [x.n, x.n] : [RANGES[x.count][0], (RANGES[x.count + 1]?.[0] ?? Infinity) - 1];
-const amount = x => x.n != null ? num(x.n) : RANGES[x.count][1];
-// How many times too high (above 1) or too low (below 1). Everything under 10 reviews counts the same.
-function off(x, n) {
-  const [low, high] = span(x).map(y => Math.max(y, 10)), real = Math.max(n, 10);
-  return low > real ? low / real : high < real ? high / real : 1;
-}
-const times = x => Math.max(x, 1 / x);
-const correct = (x, n) => times(off(x, n)) <= 1.25;
-const points = (x, n) => correct(x, n) ? 100 : Math.round(100 / times(off(x, n)));
-function verdict(x, n) {
-  if (correct(x, n)) return 'Correct';
-  const by = off(x, n), way = by > 1 ? 'too high' : 'too low', t = times(by);
-  // "Times" says little next to a handful of reviews, and an old range has no exact number to compare.
-  if (x.n == null) return way[0].toUpperCase() + way.slice(1);
-  return Math.min(x.n, n) < 10 ? `${num(Math.abs(x.n - n))} ${way}` : `${t < 10 ? +t.toFixed(1) : num(Math.round(t))}x ${way}`;
-}
+// ---- launch night ----
+async function commit(){if(mode!=='read'||guess==null||B.contains('stamped'))return;Snd.wake();const my=++token;out=outcome(guess,game.count);startedAt=performance.now();
+  sheet.stop();run.g.push(guess);S.g=[...run.g];S.got=climbed(result(S.g));S.unsent.push({app:game.id,reviews:guess});if(isDone()){const t=today();S.streak=S.last===t-1?S.streak+1:1;S.last=t}if(out.jackpot)S.exact.push({n:out.count,day:today()});save();send();
+  document.activeElement?.blur();$('ink').firstChild.textContent=num(guess);$('commit').className='';$('sr').textContent='Launch night.';
+  if(calm){land();return}
+  B.add('stamped');Snd.stamp();$('file').classList.add('jolt');await wait(680);$('file').classList.remove('jolt');if(my!==token)return;
+  setMode('launch');V.desk=false;B.add('stamped');void $('file').offsetWidth;B.add('away');World.pose('meh');World.look(1);V.count=0;when('');mood(null);setCount(0);bar();boxes();World.live(true);World.go(camera(),1000);await wait(1150);if(my!==token)return;
+  Snd.doors();await wait(560);if(my!==token)return;climb(my)}
+const setCount=v=>{V.count=v;const t=num(v);$('count').textContent=t;$('big').style.setProperty('--len',Math.max(3,t.length));$('unit').textContent=v===1?'review':'reviews'},mood=p=>{V.pct=p==null?1:p/100;const e=$('mood');e.hidden=p==null;if(p!=null)e.lastChild.textContent=p+'%'},when=t=>{const e=$('when');e.textContent=t;e.className='';void e.offsetWidth;e.className='pop'};
+// The guests arrive the way the reviews really did: each step is a real week or month from Steam's review history.
+// The history can be a few reviews off our count, so it's scaled to end on the exact number. How long each step takes on screen is ours.
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const past=id=>{const H=FACTS[id]?.history;if(!H||!H.up?.length)return null;const n=H.up.map((x,i)=>x+(H.down[i]||0)),sum=n.reduce((a,b)=>a+b,0);return sum?{...H,n,sum}:null};
+function history(id,count){const H=past(id);if(!H)return guessPace(count);
+  const {sum}=H,pct=FACTS[id].pct,t0=Date.parse(H.from),last=Date.parse(H.end),big=Math.max(1,...H.n.slice(1)),off=pct==null?0:pct-H.up.reduce((a,b)=>a+b,0)/sum*100;let c=0,u=0;
+  const steps=H.n.map((n,i)=>{const a=c;c+=n;u+=H.up[i];const good=pct!=null&&c>=10?Math.round(Math.max(0,Math.min(100,u/c*100+off*c/sum))):null; // like Steam, no rating under 10 reviews
+    const from=Math.round(a/sum*count),to=Math.round(c/sum*count),d=new Date(t0);let label;
+    if(H.by==='month'){d.setUTCMonth(d.getUTCMonth()+i);label=`${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`}
+    else{d.setUTCDate(d.getUTCDate()+i*7);const e=new Date(Math.min(last,+d+6*864e5)),m=MON[d.getUTCMonth()],m2=MON[e.getUTCMonth()];label=`${m} ${d.getUTCDate()}${+e===+d?'':'–'+(m2===m?'':m2+' ')+e.getUTCDate()}, ${e.getUTCFullYear()}`}
+    return{label,pct:good,from,to,n,bus:n>2&&(i===0||(n>H.n[i-1]*1.5&&n>=sum*.02)),w:n?.3+Math.sqrt(n/big):0}});
+  // quiet stretches go by together, a little longer when they're longer
+  for(let i=0;i<steps.length;){if(steps[i].n){i++;continue}let j=i;while(j<steps.length&&!steps[j].n)j++;for(let k=i;k<j;k++)steps[k].w=Math.min(1.3,.4*(j-i)**.5)/(j-i);i=j}
+  const W=steps.slice(1).reduce((a,x)=>a+x.w,0)||1;steps.forEach((x,i)=>x.ms=i?x.w/W*Math.min(3.8,W*1.2):0);return steps}
+// Without a history there are no dates and no percent, only a few pauses on the way up.
+function guessPace(count){const e=height(count),cuts=[];for(let x=rnd(.12,.3);x<e-.05;x+=rnd(.14,.3))cuts.push(Math.min(count,Math.floor(valueAt(x))));cuts.push(count);let a=0;return cuts.map((to,i)=>{const s={label:'',pct:null,from:a,to,n:Math.max(1,to-a),bus:to>a,ms:i?rnd(300,900)/1000:0};a=to;return s})}
+function climb(my){const steps=history(game.id,out.count),mark=height(guess);let i=-1,p=0,s=0,h0=0,h1=0,dur=0,wait=0,last=performance.now(),beat=0,step=0,near=false,over=false,ended=0;Snd.motorOn();
+  const begin=()=>{const x=steps[++i],was=V.moving;V.flow=Math.min(9,x.to-x.from);p=0;h0=height(x.from);h1=height(x.to);dur=x.ms+(h1-h0)*2.7;wait=x.bus&&x.to>x.from?.6:0;const slow=dur>.3||i===0;if(slow)when(x.label);else{$('when').textContent=x.label;$('when').className=''}if(i===0)mood(null);
+    if(wait){World.drive(true);Snd.bus()}else if(!x.n&&was){Snd.hush();if(dur>.25)Snd.cricket()}if(x.n&&slow&&i)Snd.bell()};begin();
+  const frame=t=>{if(my!==token){Snd.motorOff();return}const dt=Math.min(.034,(t-last)/1000);last=t;let v=0;
+    if(ended){V.moving=false;if((ended-=dt)<=0){Snd.motorOff();return out.jackpot?jackpot(my):land()}}
+    else if(wait>0){V.moving=false;if((wait-=dt)<=0){Snd.brake();Snd.surge()}}
+    else{let q=dt/Math.max(.02,dur);const d=mark-s,rise=h1-h0;if(rise>0&&d>-.004&&d<.022)q=Math.min(q,.07*dt/rise);if(rise>0&&p>.85&&rise>.05)q*=.45;p=Math.min(1,p+q);const s1=h0+rise*p;v=(s1-s)/dt;s=s1;V.moving=rise>0;if(p>=.5||h1===h0)mood(steps[i].pct);if(p>=1){if(i===steps.length-1){ended=1.1;Snd.hush()}else begin()}}
+    const x=steps[i],val=ended?out.count:s>=h1-1e-9&&p>=1?x.to:Math.max(V.count,Math.min(x.to,Math.floor(valueAt(s)+1e-6)));if(val!==V.count)setCount(val);if(s*26>step+1){step=Math.floor(s*26);Snd.floor(s)}Snd.motor(Math.min(1,v/.36));
+    const d=mark-s,ov=val-guess;
+    if(!V.burst&&ov>6&&outcome(guess,val).tier<4)burst();
+    else if(!over&&ov>0){over=true;World.pose('shock');Snd.whoosh()}
+    else if(!over&&d<.07&&!near){near=true;World.pose('worry','panic')}else if(!over&&d<.25&&!near&&$('boss').className!=='worry')World.pose('worry');
+    if(Math.abs(d)<.1&&!V.burst&&t-beat>(Math.abs(d)<.04?430:620)){beat=t;Snd.heart(.55)}
+    requestAnimationFrame(frame)};requestAnimationFrame(frame)}
+function burst(){V.burst=true;V.shake=16;Snd.burst();World.pose('shock');const b=World.venue();World.smoke(b.x+b.w,World.C.g-b.h*.35,26);World.smoke(b.x,World.C.g-b.h*.35,14);$('actor').classList.add('spun')}
+// The result, on the same scale as the slider: where everyone's guesses fell, the real count, your handle where you left it, and the gap between.
+const BARS=[0,15,30,60,120,250,500,1000,2000,4000,8000,15000,30000,60000,120000,250000];
+function gap(o,rv){const e=$('how'),pc=v=>height(v)*100,a=pc(o.guess),b=pc(o.count),G=FACTS[game.id]?.guesses,bars=G?.bars||[],top=Math.max(4,...bars),all=bars.reduce((x,y)=>x+y,0),add=(tag,c,css,t)=>{const x=h(tag,c,t);Object.assign(x.style,css);e.append(x);return x};e.innerHTML='';
+  bars.forEach((n,i)=>{if(n)add('s','',{left:pc(BARS[i])+'%',width:`calc(${pc(BARS[i+1])-pc(BARS[i])}% - 2px)`,height:n/top*40+'px'})});if(all)add('small','',{},`${num(all)} guess${all===1?'':'es'}`);
+  add('u','',{left:Math.min(a,b)+'%',width:Math.abs(a-b)+'%'});add('i','real',{left:b+'%'});
+  const mark=(c,p,t)=>{const m=add('i',c,{left:p+'%'}),l=h('span','',t);l.style.translate=`-${clamp(p,0,100)}% 0`;m.append(l)};if(rv)mark('pal',pc(rv.guess),`${(rival.name||'Friend').slice(0,10)} ${num(rv.guess)}`);mark('mine',a,`You ${num(o.guess)}`);e.ariaLabel=`You said ${num(o.guess)}. ${o.how}`}
+// The numbers behind the launch. Sales use the site's rule of thumb: 30 to 50 copies for each review, sold at 60% of full price on average, before Steam's cut.
+function stats(g,n){const F=FACTS[g.id]||{},H=past(g.id),e=$('stats'),price=parseFloat(String(g.price).replace(/[^0-9.]/g,''))||0,short=v=>v>=1e6?+(v/1e6).toPrecision(2)+'M':v>=1e3?+(v/1e3).toPrecision(2)+'k':num(+v.toPrecision(2)),range=(a,b,u='')=>`~${u}${short(a)}–${u}${short(b)}`,L=[[range(n*30,n*50),'copies sold']];
+  if(price)L.push([range(n*18*price,n*30*price,'$'),'revenue']);const wk=F.week??(H?.by==='week'&&g.out&&H.from===new Date(Date.parse(g.out+' UTC')||0).toISOString().slice(0,10)?Math.round(H.n[0]/H.sum*100):null);if(wk!=null)L.push([wk+'%','in week one']);if(F.play!=null)L.push([F.play<1?Math.round(F.play*60)+' min':F.play+' hrs','typical playtime']);if(F.now!=null)L.push([num(F.now),'playing now']);
+  e.innerHTML='';for(const[v,l]of L){const d=h('div');d.append(h('b','',v),h('span','',l));e.append(d)}
+  const c=$('past');c.innerHTML='';if(!H)return;const m=Math.max(...H.n),st=history(g.id,n),y=t=>t.replace(/–.*?,/,',');const bars=h('div','bars');H.n.forEach((x,i)=>{const b=h('i');b.style.height=x?Math.max(2,x/m*38)+'px':'0';b.style.setProperty('--up',x?H.up[i]/x*100+'%':'0%');bars.append(b)});const k=h('div','ends');k.append(h('span','',y(st[0].label)),h('span','',`reviews per ${H.by}`),h('span','',y(st.at(-1).label)));c.append(bars,k);bars.ariaHidden='true'}
+const POSE=[o=>o.low?['shock']:['sulk'],o=>o.low?['shock']:['sulk'],()=>['meh'],()=>['glad'],()=>['joy'],()=>['joy']];
+function land(){const my=++token,o=out,first=mode!=='result',i=run.i;Snd.motorOff();setMode('result');$('jack').className='';V.flame=false;V.moving=false;World.C.up=0;sheet.reveal();
+  setCount(o.count);V.cap=o.guess;if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;World.cars.length=0;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.up}`;
+  const rv=rival?outcome(rival.guesses[i],o.count):null;gap(o,rv);mood(FACTS[game.id]?.pct??null);stats(game,o.count);
+  $('next').textContent=run.g.length>=6?'See your day':'Next game';$('steam').href=SteamPage.url(game);
+  V.party=o.tier>=4;World.pose(...POSE[o.tier](o));World.look(o.low?1:0);
+  bar();boxes();World.go(camera(),ph&&!calm&&first?450:0);World.live(!calm);
+  $('sr').textContent=`${num(o.count)} reviews. You forecast ${num(o.guess)}. ${o.how} ${o.name}, ${o.up?'up '+fl(o.up):'no floors up'}.`;$('next').focus({preventScroll:true});
+  if(!first)return;rise(before(),o.up,my);if(calm)return;if(!o.jackpot)Snd.land[o.tier]();if(o.tier<2&&!o.low){const go=t0=>{const t=performance.now()-t0;if(my!==token||t>5200){V.weed=null;return}V.weed=W+30-(W+80)*t/5200;requestAnimationFrame(()=>go(t0))};go(performance.now()+700)}
+  setTimeout(()=>{if(my!==token)return;const b=$('boss').getBoundingClientRect(),n=[1,3,8,18,44,130][o.tier];if(o.tier===5){World.works(W/2,80);World.money(n,W/2,-20,W)}else if(o.tier>2)World.money(n,b.left+b.width/2,Math.max(20,b.top-190),300)},o.jackpot?100:350)}
+// The exact review count, on a game with 100 or more. The whole party takes off.
+async function jackpot(my){World.pose('shock');V.party=true;await wait(500);if(my!==token)return;Snd.heart(.9);await wait(700);if(my!==token)return;
+  setCount(out.count);V.flame=true;Snd.land[5]();Snd.whoosh();const C=World.C,gx=C.vx,b0=C.vx;for(let i=0;i<9;i++)setTimeout(()=>my===token&&World.smoke(gx,C.g,16),i*130);
+  const anim=(ms,f)=>new Promise(res=>{const t0=performance.now(),go=()=>{if(my!==token)return res();const k=Math.min(1,(performance.now()-t0)/ms);f(k);k<1?requestAnimationFrame(go):res()};go()});
+  await anim(1250,k=>{C.vx=b0+(Math.random()-.5)*7;C.up=2});if(my!==token)return;C.vx=b0;World.pose('joy');await anim(1500,k=>C.up=2+HH*1.5*k**3);if(my!==token)return;
+  $('panel').style.visibility='hidden';$('jack').firstChild.textContent=num(out.count);$('jack').className='on';World.works(W/2,HH*.16);await wait(3000);$('panel').style.visibility='';if(my!==token)return;
+  $('jack').className='';await anim(1000,k=>C.up=HH*1.5*(1-k)**2);if(my!==token)return;C.up=0;Snd.stamp();World.smoke(gx,C.g,30);land()}
+const skip=()=>{if(mode==='launch'&&performance.now()-startedAt>900){$('panel').style.visibility='';land()}};
+addEventListener('pointerdown',e=>{if(!e.target.closest?.('#mute'))skip()});
+const onward=()=>{run.i++;load()};
+$('next').onclick=()=>{if(mode!=='result')return;Snd.wake();run.g.length>=6?ride(S.base,floorNow(),report):onward()};
 
-// The slider and its number. Redrawn on every move, so the rest of the page stays put.
-function drawSlider() {
-  const { n, count } = all(), has = n != null;
-  // An old range starts from its middle, but isn't a guess until the slider moves.
-  const at = STOPS.indexOf(n ?? [5, 20, 60, 200, 600, 2000, 10000, 1200][count ?? 7]);
-  $('slider').value = at;
-  $('slider').ariaValueText = has ? `about ${num(n)} reviews` : 'no guess yet';
-  $('slide').dataset.picked = has;
-  $('slide').style.setProperty('--at', at / (STOPS.length - 1));
-  $('now').replaceChildren(...has ? [el('b', {}, num(n)), ' reviews'] : [count == null ? 'Drag to guess' : `Drag from ${RANGES[count][1]}`]);
-  $('acts').firstChild.disabled = !has;
-}
-function slide() {
-  const n = STOPS[$('slider').value];
-  if (all().n === n) return;
-  S.guesses[g.id] = { ...all(), n };
-  drawSlider();
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('now').firstChild.animate([{ transform: 'scale(1.07)' }, {}], 110);
-}
-$('slider').max = STOPS.length - 1;
-$('slider').oninput = slide;
-// Pressing the track right where the slider already is counts as a guess too.
-$('slider').onpointerup = $('slider').onchange = () => { slide(); save(); drawList(); };
-for (const x of document.querySelectorAll('.ticks')) x.append(...[0, 100, 1000, 10000, 250000].map(n => {
-  const t = el('span', {}, short(n));
-  t.style.setProperty('--at', along(n));
-  return t;
-}));
+// ---- the lift goes up beside the result, further the closer you were. Nothing waits for it ----
+async function rise(a,d,my){const b=Math.min(TOPF,a+d),ja=jobAt(a),jb=jobAt(b),end=()=>{V.riding=false;V.you=V.car=b;bar(b);if(jb>ja){$('job').className='pop';if(!calm){const q=$('job').getBoundingClientRect();World.money(26,q.left+q.width/2,q.bottom+30,q.width)}$('sr').textContent+=` Promoted to ${JOBS[jb][1].toLowerCase()}.`}};
+  $('job').className='';if(calm)return end();$('pay').textContent='+0';await wait(450);if(my!==token)return;V.riding=true;
+  if(!d){V.jolt=9;Snd.floor(.05);await wait(700);if(my===token)V.riding=false;return}
+  const ms=500+d*85,t0=performance.now();let last=a;await new Promise(res=>{const go=()=>{if(my!==token)return res();const k=Math.min(1,(performance.now()-t0)/ms),e=1-(1-k)**2.2,f=Math.floor(a+(b-a)*e+1e-6);V.car=a+(b-a)*e;if(f!==last){Snd.floor(.2+.7*(f-a)/d);last=f;$('pay').textContent='+'+(f-a);bar(f);V.car=a+(b-a)*e}k<1?requestAnimationFrame(go):res()};go()});if(my!==token)return;
+  $('pay').textContent='+'+d;end();if(jb>ja)Snd.promo();else Snd.ding()}
 
-// The answer and the guess on the slider's own scale.
-function drawScale(n, x) {
-  const mark = (className, from, to = from) => {
-    const m = el('i', { className });
-    m.style.setProperty('--at', along(from));
-    m.style.setProperty('--to', along(to));
-    return m;
-  };
-  $('track').replaceChildren(mark(x.n == null ? 'mine range' : 'mine', ...span(x).map(y => Math.min(y, STOPS.at(-1)))), mark('right', n));
-}
+// ---- the end of the shift: one big ride through the whole day's climb ----
+async function ride(a,b,next){const my=++token,d=b-a;reset();setMode('ride');$('home').classList.remove('dare');ride.next=next;$('start').textContent='See your day';$('hText').textContent=$('hNote').textContent='';
+  const done=()=>{const j=jobAt(b);V.riding=false;V.you=V.car=b;V.zoom=1;V.wave=d>0;Object.assign(World.C,camera());bar(b);$('hTitle').textContent='+'+fl(d);$('sr').textContent=`Up ${fl(d)} today, to ${at(b).toLowerCase()}. ${JOBS[j][1]}.`};
+  $('hTitle').textContent='+0 floors';V.you=V.car=a;V.zoom=1;layout();World.live(!calm);bar(a);$('start').focus({preventScroll:true});if(calm)return done();
+  await wait(350);if(my!==token)return;V.riding=true;Snd.lift();
+  if(!d){await wait(700);if(my!==token)return;V.shake=9;Snd.floor(.05);await wait(500)}
+  else{const ms=1300+Math.min(60,d)*42,t0=performance.now();let last=a;await new Promise(res=>{const go=()=>{if(my!==token)return res();const k=Math.min(1,(performance.now()-t0)/ms),e=k<.5?2*k*k:1-(-2*k+2)**2/2,f=Math.floor(a+d*e+1e-6);V.car=a+d*e;V.you=f;V.zoom=1-Math.min(.45,d*.04)*Math.sin(Math.PI*k);Object.assign(World.C,camera());
+    if(f!==last){Snd.floor(.2+.7*(f-a)/d);if(jobAt(f)>jobAt(last))Snd.ding();last=f;$('hTitle').textContent='+'+fl(f-a);bar(f)}k<1?requestAnimationFrame(go):res()};go()})}
+  if(my!==token)return;done();Snd.promo();if(d)World.works(World.C.bx+125*World.C.bs,HH*.25);await wait(2600);if(my===token)next()}
 
-// Where each histogram bar starts: every third stop of the slider. Keep in step with BARS in convex/guesses.ts.
-const BARS = STOPS.filter((_, i) => i % 3 === 0 && i < STOPS.length - 1);
-// Every guess for this game, on the same scale. It loads in the background. Without it the scale still stands.
-async function histogram() {
-  const game = g, { n } = all();
-  $('scale').dataset.guesses = 'none';
-  let got;
-  try { got = await server.query(api.guesses.histogram, { app: game.id, player: S.player }); } catch { return; }
-  if (g !== game || !all().done) return;
-  const bars = [...got.bars];
-  if (!bars.some(x => x)) { $('scale').dataset.guesses = 'mine'; return; }
-  // The server leaves this player out, so their guess counts once whether or not it has been saved yet.
-  if (n != null) bars[BARS.findLastIndex(x => n >= x)]++;
-  // A handful of guesses shouldn't fill the chart.
-  const most = Math.max(...bars), top = Math.max(most, 4), total = bars.reduce((a, b) => a + b), i = bars.indexOf(most);
-  $('bars').replaceChildren(...bars.map(x => { const b = el('i'); b.style.setProperty('--tall', x / top); return b; }));
-  $('barsSaid').textContent = `${num(total)} guesses in all. The most common ${i < BARS.length - 1 ? `were from ${num(BARS[i])} to ${num(BARS[i + 1] - 1)}` : `were ${num(BARS[i])} or more`} reviews.`;
-  $('scale').dataset.guesses = 'some';
-}
+addEventListener('keydown',e=>{if($('exact').open||e.metaKey||e.ctrlKey||e.altKey)return;const k=e.key;
+  if(mode==='launch'){if([' ','Enter','Escape'].includes(k)&&!e.repeat){e.preventDefault();skip()}return}
+  if(mode!=='read')return;const inPage=$('folder').contains(e.target)&&e.target!==$('folder'),R=$('range'),free=e.target===R||e.target===document.body;
+  if(k==='Enter'&&free&&!e.repeat){e.preventDefault();commit()}
+  else if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(k)&&(e.target===R||(e.target===document.body&&/t$/.test(k)))){e.preventDefault();aim(guess==null?300:STOPS[clamp(STOPS.indexOf(nearest(height(guess)))+(k==='ArrowUp'||k==='ArrowRight'?1:-1),0,STOPS.length-1)])}
+  else if(/^\d$/.test(k)&&!inPage&&guess!=null){e.preventDefault();exact();$('exactIn').value=k}});
 
-function drawPanel(r) {
-  const x = all(), done = !!r;
-  $('panel').dataset.at = done ? 'done' : 'guess';
-  for (const id of ['verdict', 'scale', 'ans']) $(id).hidden = !done;
-  $('slide').hidden = done;
-  if (!done) {
-    $('ask').textContent = 'How many Steam reviews?';
-    $('acts').replaceChildren(el('button', { className: 'btn', onclick: submit }, 'Submit'));
-    return drawSlider();
-  }
-  const hit = correct(x, r.n), how = verdict(x, r.n), unit = r.n === 1 ? 'review' : 'reviews';
-  const rating = r.pct == null ? 'Too few for a rating' : r.pct + '% positive';
-  const said = `You guessed ${amount(x)}. ` + (x.n === r.n ? 'Spot on!' : hit ? x.n == null ? 'Correct!' : Math.max(x.n, r.n) <= Math.min(x.n, r.n) * 1.25 ? 'Correct, within 25%!' : 'Correct, close enough!' : `That's ${how[0].toLowerCase() + how.slice(1)}.`);
-  const worth = `${points(x, r.n)} of 100 points`;
-  $('panel').dataset.hit = hit;
-  // Screen readers get the result once. The parts that move are for the eyes only.
-  $('ask').replaceChildren(el('span', { className: 'sr' }, `${num(r.n)} ${unit}. ${rating}. ${said} ${worth}.`),
-    el('span', { id: 'big', ariaHidden: 'true' }, num(r.n)), el('span', { id: 'unit', ariaHidden: 'true' }, unit), el('span', { id: 'pct', ariaHidden: 'true' }, rating));
-  $('verdict').firstChild.textContent = said;
-  $('worth').textContent = worth;
-  drawScale(r.n, x);
-  $('second').hidden = !picked(x.played);
-  if (picked(x.played)) $('second').textContent = `Second guess: ${amount(x.played)}. ${verdict(x.played, r.n)}.`;
-  const next = nextGame();
-  // The second click of a double-click on Submit lands here, and mustn't skip the answer.
-  $('acts').replaceChildren(next ? el('button', { className: 'btn', onclick: e => { if (e.detail < 2) open(next); } }, 'Next game')
-    : daily ? el('button', { className: 'btn', onclick: e => { if (e.detail < 2) results(); } }, 'See your score')
-    : el('p', {}, 'That was the last game in this list.'));
-  answer(r);
-}
-function atPanel() {
-  $('ask').focus({ preventScroll: true });
-  const { top } = $('panel').getBoundingClientRect();
-  if (top < 0 || top > innerHeight / 2) $('panel').scrollIntoView({ block: 'start' });
-}
+// ---- the end of the shift ----
+function report(){const my=++token;reset();setMode('report');guess=null;
+  const g=run.g,o=result(g),sum=climbed(o),n=called(o),R0=$('report'),them=rival&&result(rival.guesses),nm=rival?.name||'Your friend';R0.innerHTML='';R0.hidden=false;R0.scrollTop=0;
+  if(them){const t=climbed(them),win=sum>t,tie=sum===t;R0.append(h('h1','',tie?'A dead heat.':win?'You win.':`${nm} wins.`));const d=h('div','duel');for(const[who,v,w]of[['You',sum,win],['and',null],[nm,t,!win&&!tie]]){if(v==null){d.append(h('span','','to'));continue}const c=h('div',w?'win':'');c.append(h('b','',v),h('span','',who));d.append(c)}R0.append(d)}
+  else R0.append(h('h1','',`+${fl(sum)}`));
+  GAMES.forEach((G,i)=>{const r=h('div','row'),im=new Image(),t=h('div'),x=o[i];im.src=G.art;im.alt='';const q=h('small','nums');q.append(h('b','',num(x.count)),h('i','',num(x.guess)));q.ariaLabel=`${num(x.count)} reviews. You said ${num(x.guess)}.`;t.append(h('b','',G.name),q);if(x.jackpot)t.append(h('small','star','★ Exact'));const e=h('em','','+'+x.up);if(them)e.append(h('span','their',`${nm.slice(0,12)} +${them[i].up}`));r.append(im,t,e);R0.append(r)});
+  // the dare
+  const box=h('div','dareBox'),jack=o.some(x=>x.jackpot);const open=h('button','go',them?'Challenge back':'Challenge a friend');box.append(open);R0.append(box);
+  open.onclick=()=>{open.remove();const l=h('label','','Your name'),inp=h('input'),pre=h('p','note'),copy=h('button','go','Copy the dare');inp.id='dareName';inp.maxLength=14;inp.placeholder='Optional';inp.autocomplete='given-name';l.append(inp);
+    const nmv=()=>inp.value.normalize('NFD').replace(/[^A-Za-z0-9]/g,'').slice(0,14),code=()=>encode(DAY.number,g,nmv()),text=()=>`Flopcast: +${fl(sum)}. Beat that.\n${o.map(x=>TIERS[x.tier][3]).join('')}${jack?'\n★ Exact hit':''}\n${PAGE}#${code()}`,draw=()=>pre.textContent=text();inp.oninput=draw;draw();
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(text());copy.textContent='Copied. Now go and gloat.'}catch{const r=document.createRange();r.selectNodeContents(pre);getSelection().removeAllRanges();getSelection().addRange(r);copy.textContent='Selected. Press copy.'}};
+    box.append(l,pre,copy);inp.focus()};
+  if(S.exact.length)R0.append(h('p','star',`★ ${S.exact.length} exact hit${S.exact.length>1?'s':''}`));
+  const f=h('div','foot');f.append(h('b','',`Next shift in ${untilMidnight()}`),h('p','','Not affiliated with Valve or Steam.'));R0.append(f);
+  bar();V.wave=true;layout();World.live(!calm&&W>=1040);$('sr').textContent=`You went up ${fl(sum)}. You called ${n} of 6 launches.`}
+// A dare is for one day's six games, so on any other day the link just opens the game.
+const fromHash=()=>{const d=decode(location.hash);if(d)rival=d.day===DAY.number?d:null;return!!d};
 
-// The game whose histogram is up, so changing a filter doesn't load it again.
-let shown;
-function drawGame() {
-  drawPanel(all().done ? S.answers[g.id] : null);
-  if (all().done && shown !== g.id + S.player) { shown = g.id + S.player; histogram(); }
-  jump();
-
-  const i = LIST.indexOf(g);
-  const link = (id, to) => { $(id).disabled = !to; $(id).onclick = () => open(to); };
-  link('prev', LIST.slice(0, i).findLast(x => fits(x)));
-  link('next', LIST.slice(i + 1).find(x => fits(x)));
-  const skip = unguessed();
-  $('skip').hidden = !skip;
-  $('skip').onclick = () => open(skip);
+// ---- starting up, and starting a new day ----
+async function boot(){setMode('home');reset();const b=$('start');$('hTitle').textContent='Flopcast';$('hText').textContent=$('hNote').textContent='';b.hidden=true;V.you=V.car=Math.min(TOPF,S.base+S.got);$('title').textContent=JOBS[jobAt(V.car)][1];layout();
+  try{const d=await Data.load(S.player);GAMES=d.games;FACTS=Object.fromEntries(GAMES.map(g=>[g.id,g.facts]));DAY=d}catch(e){console.error(e);b.textContent='Try again';b.hidden=false;$('hText').textContent='Couldn’t load today’s games.';layout();return}
+  if(S.day!==DAY.day){S.base=Math.min(TOPF,S.base+S.got);S.g=[];S.got=0;S.day=DAY.day;save()}
+  b.hidden=false;fromHash();home();send()}
+// A page left open past midnight moves on to the new day, but never in the middle of a shift.
+const newDay=()=>{if(DAY&&(mode==='home'||mode==='report')&&Data.today()!==DAY.day)location.reload()};
+addEventListener('visibilitychange',()=>{if(!document.hidden)newDay()});setInterval(newDay,3e4);
+icon();boot();addEventListener('hashchange',()=>{if(DAY&&fromHash())home()});let rz;addEventListener('resize',()=>{if($('exact').open)return;clearTimeout(rz);rz=setTimeout(layout,60)});document.fonts?.ready.then(()=>layout());
 }
-// On a phone the guess can start below the first screen, so a button leads to it until it's in view.
-let seen = true;
-function jump() {
-  $('jump').hidden = seen || !!all().done || $('game').hidden;
-}
-new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (g) jump(); }, { rootMargin: '0px 0px -120px' }).observe($('panel'));
-$('jump').onclick = () => { $('panel').scrollIntoView({ block: 'start' }); $('ask').focus({ preventScroll: true }); };
-
-function answer(r) {
-  $('after').textContent = r.after;
-  $('after').hidden = !r.after;
-  // Rough rules of thumb: 30 to 50 copies per review, sold at 60% of full price on average. Before Steam's cut.
-  const copies = [r.n * 30, r.n * 50], money = copies.map(c => c * g.price * .6);
-  const range = ([a, b], unit = '') => r.n ? `${unit}${short(a)}–${unit}${short(b)}` : unit + '0';
-  const stats = [['Copies sold', '~' + range(copies)], ...g.price ? [['Revenue', '~' + range(money, '$')]] : []];
-  if (r.play != null) stats.push(['Typical playtime', r.play < 1 ? `${Math.round(r.play * 60)} min` : `${r.play < 10 ? r.play : Math.round(r.play)} hours`]);
-  if (r.week != null) stats.push(['Reviews in week one', r.week + '%']);
-  if (r.now != null) stats.push(['Playing on Dec 29', num(r.now)]);
-  $('stats').replaceChildren(...stats.flatMap(([label, value]) => [el('dt', {}, label), el('dd', {}, value)]));
-  $('langs').hidden = !r.langs.length;
-  $('langBar').replaceChildren(...r.langs.map(({ share }) => { const part = el('i'); part.style.width = share + '%'; return part; }));
-  $('langKey').replaceChildren(...r.langs.map(({ name, share }) => el('span', {}, el('i'), `${name} ${share}%`)));
-}
-
-// Up to 100 points a game: the points are 100 divided by how many times off the guess was, and within 25% gets them all.
-// Worked out from every game guessed. The streak is correct games in a row.
-function score() {
-  const all = Object.entries(S.guesses).filter(([id, x]) => (!daily || DAY.games.some(y => y.id === id)) && x.done && picked(x) && S.answers[id]).map(([id, x]) => ({ when: x.when, got: points(x, S.answers[id].n) }));
-  const timed = all.filter(x => x.when).sort((a, b) => b.when - a.when), miss = timed.findIndex(x => x.got < 100);
-  return { total: all.reduce((sum, x) => sum + x.got, 0), streak: miss < 0 ? timed.length : miss };
-}
-
-// "3 of 8 correct", plus which way you lean once there are a few misses.
-function tally(pairs) {
-  if (!pairs.length) return '';
-  const misses = pairs.filter(([x, n]) => !correct(x, n)).map(([x, n]) => off(x, n)), high = misses.filter(x => x > 1).length, low = misses.length - high;
-  return `${pairs.length - misses.length} of ${pairs.length} correct` + (misses.length >= 3 && high !== low ? `, often too ${high > low ? 'high' : 'low'}` : '');
-}
-function row(x) {
-  const kind = hasDemo(x) ? (OS !== 'windows' && x.demo?.includes(OS) ? OS_NAME[OS] : 'Windows') + ' demo' : x.price ? '$' + x.price.toFixed(2) : '';
-  const b = el('button', { onclick: () => open(x) }, el('img', { src: x.art, alt: '', loading: 'lazy' }),
-    el('span', {}, el('b', {}, x.name), el('small', {}, S.guesses[x.id]?.done ? 'Guessed' : kind)));
-  if (x === g) b.ariaCurrent = 'true';
-  return b;
-}
-function drawList() {
-  const words = $('find').value.trim().toLowerCase(), found = games().filter(x => x.name.toLowerCase().includes(words)), top = $('list').scrollTop;
-  $('list').replaceChildren(...found.map(row));
-  if (!found.length) $('list').append(el('p', { className: 'soft' }, 'No games match.'));
-  $('list').scrollTop = top;
-}
-// Every active filter, always in the same order.
-function drawFilters() {
-  const on = [S.free && 'Free demos', S.mac && 'Mac', S.filter !== 'all' && FILTERS[S.filter][0]].filter(Boolean);
-  $('active').textContent = on.join(', ') || 'All games';
-  $('change').ariaLabel = `Change filters. Now showing: ${$('active').textContent}`;
-  $('free').checked = S.free;
-  $('mac').checked = S.mac;
-  $('filter').replaceChildren(...Object.entries(FILTERS).map(([key, [label]]) => el('button', {
-    ariaPressed: String(key === S.filter),
-    onclick: () => { set({ filter: key }); $('filter').querySelector('[aria-pressed=true]').focus(); }
-  }, `${label} ${LIST.filter(x => fits(x, { ...S, filter: key })).length}`)));
-}
-function empty(text, clear) {
-  $('empty').hidden = false;
-  $('empty').firstChild.textContent = text;
-  $('clear').hidden = !clear;
-}
-function draw() {
-  if (daily) return drawDaily();
-  const now = games();
-  drawFilters();
-  if (now.length) $('empty').hidden = true;
-  else empty('No games match these filters.', true);
-  $('game').hidden = !now.length;
-  if (now.length && PAGES[g.id]) drawGame();
-  drawList();
-  drawBar(now);
-}
-// Progress, points and streak.
-function drawBar(now) {
-  const G = S.guesses;
-  const done = now.filter(x => G[x.id]?.done);
-  $('progress').textContent = `Game ${now.indexOf(g) + 1} of ${now.length}, ${done.length} guessed`;
-  $('tally').textContent = tally(done.map(x => [G[x.id], S.answers[x.id].n]));
-  $('reset').hidden = !Object.keys(G).length;
-  const { total, streak } = score();
-  $('points').textContent = num(total) + ' points';
-  $('streak').textContent = streak > 1 ? `${streak} in a row` : '';
-}
-function set(part) {
-  Object.assign(S, part);
-  save();
-  drawFilters();
-  // A filter can hide the game you're on. Move to one that fits.
-  const now = games();
-  if (now.length && !fits(g)) open(now.find(x => !S.guesses[x.id]?.done) ?? now[0]);
-  else draw();
-}
-
-$('free').onchange = e => set({ free: e.target.checked });
-$('mac').onchange = e => set({ mac: e.target.checked });
-// Enter opens the first match.
-$('find').onkeydown = e => { if (e.key === 'Enter' && $('find').value.trim()) $('list').querySelector('button')?.click(); };
-$('find').oninput = () => { drawList(); $('list').scrollTop = 0; };
-// Phones have no room for these in the bar, so they sit at the top of the games panel.
-const phone = matchMedia('(max-width: 560px)'), nav = document.querySelector('nav');
-const placeNav = () => phone.matches ? $('side').prepend(nav) : $('score').before(nav);
-phone.addEventListener('change', placeNav);
-placeNav();
-$('menu').onclick = () => browse($('side').hidden);
-$('change').onclick = () => { browse(false); filters($('filters').hidden); };
-$('clear').onclick = () => { set(NO_FILTERS); $('change').focus(); };
-document.addEventListener('click', e => { if (!e.composedPath().some(x => x.className === 'menu')) { browse(false); filters(false); } });
-$('bar').onkeydown = e => {
-  if (e.key !== 'Escape') return;
-  if (!$('side').hidden) { browse(false); $('menu').focus(); }
-  if (!$('filters').hidden) { filters(false); $('change').focus(); }
-};
-// One guess per game: submitting it shows the answer, which came with the page.
-function submit() {
-  const { answer } = PAGES[g.id], { n } = all();
-  if (n == null) return;
-  if (!answer) {
-    $('oops').textContent = 'This game\'s answer isn\'t available. Your guess is saved in this browser.';
-    $('oops').hidden = false;
-    return;
-  }
-  const before = score().total;
-  S.answers[g.id] = answer;
-  S.guesses[g.id] = { n, done: true, when: Date.now(), unsent: true };
-  save();
-  send(g.id);
-  draw();
-  atPanel();
-  // The result is read out once, and the next game is one press away.
-  $('said').textContent = $('ask').querySelector('.sr').textContent;
-  $('acts').querySelector('button')?.focus({ preventScroll: true });
-  celebrate(answer.n, before);
-}
-// A beat, the count rolls up while its marker runs along the scale, the rating lands, then the verdict and the points.
-// About 1.5 seconds, 2 for a correct guess. Any click or key ends it.
-function celebrate(n, before) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const big = $('big'), total = $('points').textContent, start = performance.now(), panel = $('panel');
-  let frame, landed;
-  const land = () => { if (landed) return; landed = true; $('points').textContent = total; if (score().total > before) $('score').classList.add('pop'); };
-  const roll = now => {
-    const t = Math.min(1, Math.max(0, now - start - 150) / 650);
-    big.textContent = num(Math.round(n * (1 - (1 - t) ** 4)));
-    if (now - start > 1100) land();
-    if (!landed) frame = requestAnimationFrame(roll);
-  };
-  const end = () => {
-    cancelAnimationFrame(frame);
-    clearTimeout(timer);
-    big.textContent = num(n);
-    land();
-    panel.classList.remove('reveal');
-    for (const x of ['pointerdown', 'keydown']) removeEventListener(x, end, true);
-  };
-  const timer = setTimeout(end, panel.dataset.hit === 'true' ? 1950 : 1450);
-  for (const x of ['pointerdown', 'keydown']) addEventListener(x, end, true);
-  $('points').textContent = num(before) + ' points';
-  $('score').classList.remove('pop');
-  panel.classList.add('reveal');
-  roll(start);
-}
-// Holding Enter mustn't race on to the next game.
-$('acts').onkeydown = e => { if (e.repeat) e.preventDefault(); };
-// Stores a finished guess in Convex, out of the way. If that fails, the next visit tries again.
-async function send(id) {
-  const x = S.guesses[id];
-  try {
-    await server.mutation(api.guesses.save, { player: S.player, app: id, reviews: x.n });
-  } catch { return; }
-  delete x.unsent;
-  save();
-}
-let armed;
-$('reset').onclick = () => {
-  if (!armed) {
-    $('reset').textContent = 'Click again to clear';
-    armed = setTimeout(() => { armed = 0; $('reset').textContent = 'Clear guesses'; }, 4000);
-    return;
-  }
-  clearTimeout(armed); armed = 0;
-  $('reset').textContent = 'Clear guesses';
-  // Today's daily stays, so it can't be cleared by accident and played twice.
-  const keep = x => Object.fromEntries(Object.entries(x).filter(([id]) => DAY?.games.some(y => y.id === id)));
-  S.guesses = keep(S.guesses);
-  S.answers = keep(S.answers);
-  // A new player id, so the same games can be guessed afresh.
-  S.player = crypto.randomUUID?.() ?? S.player;
-  save();
-  open(g);
-};
-// The daily. Everyone's day starts at their own midnight, so a set never changes in the middle of an evening.
-const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
-const played = x => !!S.guesses[x.id]?.done;
-const earned = x => points(S.guesses[x.id], S.answers[x.id].n);
-function drawDaily() {
-  const next = DAY.games.find(x => !played(x)), left = DAY.games.filter(x => !played(x)).length, open6 = $('results').hidden;
-  $('empty').hidden = true;
-  $('game').hidden = !open6;
-  if (open6 && PAGES[g.id]) drawGame();
-  // Played games can be looked at again. The rest come in order.
-  $('six').replaceChildren(...DAY.games.map((x, i) => {
-    const done = played(x), b = el('button', { disabled: !done && x !== next, onclick: () => open(x) }, done ? String(earned(x)) : String(i + 1));
-    b.className = done ? 'played' : '';
-    b.ariaLabel = `Game ${i + 1} of ${DAY.games.length}` + (done ? `, ${x.name}, ${earned(x)} points` : x === next ? ', next' : ', not open yet');
-    if (open6 && x === g) b.ariaCurrent = 'step';
-    return el('li', {}, b);
-  }), ...left ? [] : [el('li', {}, el('button', { className: 'end', ariaCurrent: open6 ? null : 'step', onclick: results }, 'Score'))]);
-  $('points').textContent = num(score().total) + ' points';
-  $('streak').textContent = '';
-}
-let midnight;
-function results() {
-  const total = score().total, hits = DAY.games.filter(x => earned(x) === 100).length, stale = DAY.day !== today();
-  $('v').pause();
-  browse(false); filters(false);
-  $('results').hidden = false;
-  drawDaily();
-  jump();
-  document.title = `Daily ${DAY.number} · Hit or flop`;
-  $('day').textContent = `Daily ${DAY.number}`;
-  $('total').firstChild.textContent = num(total);
-  $('total').lastElementChild.textContent = `of ${DAY.games.length * 100} points`;
-  $('close').textContent = `${hits || 'None'} of ${DAY.games.length} correct`;
-  $('recap').replaceChildren(...DAY.games.map(x => {
-    const n = S.answers[x.id].n;
-    return el('li', {}, el('button', { onclick: () => open(x) }, el('img', { src: x.art, alt: '' }),
-      el('span', {}, el('b', {}, x.name), el('small', {}, `${num(n)} ${n === 1 ? 'review' : 'reviews'}. You guessed ${amount(S.guesses[x.id])}.`)), el('strong', {}, String(earned(x)))));
-  }));
-  $('shared').textContent = '';
-  $('soon').textContent = stale ? '' : 'Six new games at midnight.';
-  $('more6').textContent = stale ? 'Play today\'s six' : 'Keep going in free play';
-  $('more6').onclick = stale ? startDaily : () => startFree();
-  $('day').focus({ preventScroll: true });
-  scrollTo(0, 0);
-  clearTimeout(midnight);
-  if (!stale) midnight = setTimeout(() => { if (daily && !$('results').hidden) results(); }, new Date().setHours(24, 0, 1, 0) - Date.now());
-}
-// One square per game, for how close each guess was. No names or numbers, so it spoils nothing.
-function shareText() {
-  const squares = DAY.games.map(earned).map(p => p === 100 ? '🟩' : p >= 50 ? '🟨' : p >= 25 ? '🟧' : '⬛').join('');
-  const here = /^(localhost|127\.|\[::1)/.test(location.host) ? '' : '\n' + location.origin + location.pathname;
-  return `Hit or flop #${DAY.number}: ${score().total}/${DAY.games.length * 100}\n${squares}${here}`;
-}
-$('share').onclick = async () => {
-  const text = shareText();
-  // Phones have a share sheet worth using. Elsewhere, copying is quicker.
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-    try { return void await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
-  }
-  try { await navigator.clipboard.writeText(text); $('shared').textContent = 'Copied. Paste it anywhere.'; } catch { $('shared').textContent = text; }
-};
-function mode(on) {
-  daily = on;
-  document.body.dataset.mode = on ? 'daily' : 'free';
-  $('daily').ariaPressed = String(on);
-  $('freeplay').ariaPressed = String(!on);
-  $('results').hidden = $('game').hidden = true;
-  browse(false); filters(false);
-}
-async function loadDay() {
-  const day = today();
-  if (DAY?.day === day) return;
-  const got = await server.query(api.daily.get, { day });
-  DAY = got?.games.length ? { ...got, games: got.games.map(({ app, ...x }) => ({ id: app, ...x })) } : null;
-}
-async function startDaily() {
-  mode(true);
-  empty('Loading today\'s games.', false);
-  try { await loadDay(); } catch { if (daily) fail(); return; }
-  if (!daily) return;
-  if (!DAY) { $('six').replaceChildren(); $('points').textContent = ''; empty('There\'s no daily today. Free play is open.', false); return; }
-  const next = DAY.games.find(x => !played(x));
-  if (next) { $('empty').hidden = true; return open(next); }
-  history.replaceState(null, '', location.pathname + location.search);
-  g = DAY.games.at(-1);
-  results();
-}
-let loading;
-async function loadList() {
-  for (let cursor = null, done = false, got; !done; cursor = got.continueCursor, done = got.isDone) {
-    got = await server.query(api.games.list, { paginationOpts: { numItems: 1000, cursor } });
-    LIST.push(...got.page.map(({ app, ...x }) => ({ id: app, ...x })));
-  }
-  if (!LIST.length) throw new Error('No games');
-}
-// The full list is long, so it only loads for free play.
-async function startFree(id) {
-  mode(false);
-  $('points').textContent = $('streak').textContent = '';
-  empty('Loading games.', false);
-  try { await (loading ??= loadList()); } catch { loading = null; LIST = []; if (!daily) fail(); return; }
-  if (daily) return;
-  const linked = LIST.find(x => x.id === id);
-  // A link to a game that isn't in free play may be one of today's six.
-  if (id && !linked) return startDaily();
-  $('empty').hidden = true;
-  if (linked) visit(linked);
-  else open(games().find(x => x.id === S.at) ?? games().find(x => !played(x)) ?? games()[0] ?? LIST[0]);
-}
-$('daily').onclick = () => { if (!daily) startDaily(); };
-$('freeplay').onclick = () => { if (daily) startFree(); };
-// A tab left open overnight moves on to the new day, unless a daily is half played.
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !daily || !DAY || DAY.day === today()) return;
-  const n = DAY.games.filter(played).length;
-  if (n === 0 || n === DAY.games.length) startDaily();
-});
-addEventListener('hashchange', () => { const id = location.hash.slice(1); if (id && (daily || id !== g?.id)) startFree(id); });
-// A link to a game always opens it, even if it means showing games without demos.
-function visit(x) { if (!fits(x)) Object.assign(S, NO_FILTERS); open(x); }
-
-function fail() {
-  $('game').hidden = true;
-  empty('Couldn\'t load the games. Refresh to try again.', false);
-}
-// A save from an older version can lack an answer. The game can be guessed again.
-for (const [id, x] of Object.entries(S.guesses)) if (x.done && !S.answers[id]) delete x.done;
-for (const [id, x] of Object.entries(S.guesses)) if (x.done && x.unsent && x.n != null) send(id);
-if (location.hash.length > 1) startFree(location.hash.slice(1)); else startDaily();

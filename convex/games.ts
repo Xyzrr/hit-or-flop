@@ -14,7 +14,7 @@ export const list = query({
   },
 });
 
-// The answer comes along, so the site can show it the moment you've guessed.
+// The answer and the review history come along, so the site can show them the moment you've guessed.
 export const page = query({
   args: { app: v.string() },
   handler: async (ctx, { app }) => {
@@ -22,8 +22,10 @@ export const page = query({
     if (!found) return null;
     const { _id, _creationTime, ...page } = found;
     const known = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
-    if (!known) return { ...page, answer: null };
+    const past = await ctx.db.query("histories").withIndex("by_app", q => q.eq("app", app)).unique();
+    const history = past && { by: past.by, from: past.from, end: past.end, up: past.up, down: past.down };
+    if (!known) return { ...page, history, answer: null };
     const { _id: _answerId, _creationTime: _answerTime, app: _app, ...answer } = known;
-    return { ...page, answer };
+    return { ...page, history, answer };
   },
 });

@@ -1,9 +1,20 @@
-# Hit or flop
+# Flopcast
 
-Guess how many Steam reviews a game has. Shows games with free demos unless you turn that off.
+Guess how many Steam reviews a game got. Six games a day, the same for everyone. Each launch plays out as a party with one guest per review, and the closer your guess, the more floors you climb.
 
 - `site/` is the website: plain files, hosted anywhere once built.
-- `convex/` is the database schema and its functions. `games:page` sends a game's answer along with its page, and the site shows it once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game.
+- `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:list` and `guesses:reveal` are there for tabs still open on older versions.
+
+| File in `site/` | What it does |
+|---|---|
+| `index.html`, `style.css` | The page and its styles |
+| `data.js` | Loads today's games and sends guesses |
+| `app.js` | Screens, forecast, launch night, results, dares, saved career |
+| `rules.js` | The scale, the six tiers and their floors, dare codes |
+| `steam.js`, `about.js` | The Steam page, its trailer and its full description |
+| `world.js`, `sound.js` | The drawings and the sounds, all made in code |
+
+Progress is saved in the browser under `flopcast`. Progress from before Flopcast stays under `hit-or-flop-site`, and only its player id is reused.
 
 ## Game data
 
@@ -12,28 +23,34 @@ The game data isn't in this repository, because it includes the answers. It's st
 Two scripts need local data files that aren't included here:
 
 - `npm run seed` loads the games into Convex. It needs `games.js` (the game list and answers) and `pages.js` (what each store page shows), and includes later batches from `added/` if that folder exists. It replaces the games in Convex, so run it only with the complete data.
-- `npm run fetch` writes `pages.js` from Steam's store pages. It needs `games.js`.
+- `npm run fetch` writes `pages.js` from Steam's store pages. It needs `games.js`. `npm run fetch -- --about` collects only the full descriptions, for games saved before those were kept.
 
 Without those files, both scripts fail and a new Convex database has no games, so the website shows "Couldn't load the games."
 
 ## The daily
 
-Everyone gets the same six games each day, planned ahead. A day starts at each player's own midnight. Its games stay out of free play until the day is over everywhere.
+Everyone gets the same six games each day, planned ahead. A day starts at each player's own midnight. Without a planned day in Convex, the site has nothing to show.
 
     node daily.mjs 60 2027-01-01 <data folder>     # plan 60 days, or 60 more if some are planned
     node daily.mjs swap <data folder>              # replace games listed in added/daily-skip.txt
-    npx convex import --table days --replace added/daily.jsonl
-    npx convex run daily:tick                      # open today now, instead of within the hour
+    node load.mjs days added/daily.jsonl <deployment>
+    npx convex run --deployment <deployment> daily:tick   # open today now, instead of within the hour
 
-The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because it gives future days away. Load a new plan the same way: `daily:tick` works out again which days are open.
+The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because it gives future days away. Load a longer plan the same way: days that have started keep their games.
 
 ## Safe to stream
 
-`added/unsafe.jsonl` in the data folder lists games with sexual content or nudity, one `{"app", "why"}` per line. Free play hides them, and `daily.mjs` doesn't pick them. Load it with:
+`added/unsafe.jsonl` in the data folder lists games with sexual content or nudity, one `{"app", "why"}` per line. `daily.mjs` doesn't pick them, and `games:list` leaves them out.
 
-    npx convex import --table unsafe --replace added/unsafe.jsonl
+## Loading prepared data
 
-To show a game again, take its line out and load the file again.
+`load.mjs` adds data to a named deployment in small batches and touches only the fields in the file. It's safe to run again. Its last argument limits the number of rows, to try a few first.
+
+    node load.mjs <days|unsafe|notes|descriptions|histories|ai> <file> <deployment> [most rows]
+
+`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. A game without one still works, but its launch shows no dates.
+
+`ai` guesses are marked `source: "ai"` and drop out of a game's chart once it has 30 human ones. `npx convex run guesses:removeAi` takes them out.
 
 ## Run it
 
@@ -48,6 +65,6 @@ If you have the data files, put them next to `package.json` and run `npm run see
 
 `site/hls.min.js` is the unmodified light build of [hls.js 1.5.17](https://github.com/video-dev/hls.js/tree/v1.5.17), licensed under the Apache License, Version 2.0. Copyright (c) 2017 Dailymotion. Parts are derived from the HLS library for video.js, Copyright (c) 2013-2015 Brightcove, under the same license. See `site/hls.LICENSE.txt` for the full notice.
 
-`site/fredoka.woff2` is the Latin part of [Fredoka](https://github.com/hafontia/Fredoka-One), Copyright 2016 The Fredoka Project Authors, licensed under the SIL Open Font License, Version 1.1. See `site/fredoka.LICENSE.txt`.
+The page loads the fonts Yeseva One and Albert Sans from Google Fonts.
 
 Not affiliated with Valve or Steam.
