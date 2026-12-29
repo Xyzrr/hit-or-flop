@@ -96,3 +96,4 @@ dialog{border:0;border-radius:18px;padding:24px;background:var(--cream);color:va
 
 #big span{white-space:nowrap}@media(min-width:700px){.landed #big{flex-wrap:wrap;column-gap:10px}.landed #big b{font-size:clamp(56px,5.8vw,84px)}.landed #big span{font-size:18px}.landed #mood{font-size:20px}}
 #stats{grid-template-columns:repeat(auto-fit,minmax(88px,auto));justify-content:space-between}#stats b{font-size:17px}
+@media(max-width:699px){.launching #when.long{font-size:17px;padding:0 50px}}

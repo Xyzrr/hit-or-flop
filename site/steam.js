@@ -33,7 +33,7 @@ function mount(host,g){
   const views=[...film?[[g.poster]]:[],...g.shots];
   const pick=i=>{const full=views[i][1];if(film){film.show(!full)}big.hidden=!full;if(full)big.src=full;[...strip.children].forEach((b,k)=>k===i?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'))};
   views.forEach(([s,full],i)=>{const b=el('button',full?'':'film'),m=el('img');if(s)m.src=s;m.alt='';b.ariaLabel=full?`Screenshot ${i+(film?0:1)}`:'Trailer';b.onclick=()=>pick(i);b.append(m);strip.append(b)});view.append(big);if(film)view.append(film.box);if(views.length)pick(0);else view.hidden=true;media.append(view,strip);
-  const gl=el('div','gl'),art=el('img','art');art.src=g.art;art.alt='';gl.append(art,el('p','pitch',g.pitch));
+  const gl=el('div','gl'),art=el('img','art');art.src=g.cover??g.art;art.alt='';gl.append(art,el('p','pitch',g.pitch));
   const dl=el('dl');for(const[k,v]of[['Release Date:',g.out],['Developer:',g.dev],['Publisher:',g.pub]])dl.append(el('dt','',k),el('dd','',v));const tags=el('div','tags');g.genres.forEach(t=>tags.append(el('span','',t)));gl.append(dl,tags);top.append(media,gl);
   const low=el('div','low'),left=el('div','left');const buy=el('div','buy');buy.append(el('h3','',`Buy ${g.name}`));const price=el('div','price');price.append(el('span','',g.price??'Not for sale yet'));buy.append(price);
   const more=el('div');more.append(el('h3','hd','About this game'),about(g));left.append(buy,more);const ul=el('ul');g.features.slice(0,9).forEach(f=>ul.append(el('li','',f)));low.append(left,ul);pg.append(top,low);

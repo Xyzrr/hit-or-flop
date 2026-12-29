@@ -16,7 +16,7 @@ const Data = (() => {
     if (!p?.answer) throw new Error('No page or answer for ' + g.app);
     const { n, pct, play, week, now } = p.answer;
     return {
-      id: g.app, name: g.name, art: g.art, count: n,
+      id: g.app, name: g.name, art: g.art, cover: p.cover, count: n,
       // A price of 0 means free only if Steam also lists the game as Free To Play. Otherwise the price is unknown.
       price: g.price ? '$' + g.price.toFixed(2) : p.genres.includes('Free To Play') ? 'Free To Play' : null,
       memo: p.marketing || (p.earlier && 'Earlier games: ' + p.earlier),

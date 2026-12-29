@@ -46,9 +46,11 @@ The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because
 
 `load.mjs` adds data to a named deployment in small batches and touches only the fields in the file. It's safe to run again. Its last argument limits the number of rows, to try a few first.
 
-    node load.mjs <days|unsafe|notes|descriptions|histories|ai> <file> <deployment> [most rows]
+    node load.mjs <days|unsafe|notes|descriptions|covers|histories|ai> <file> <deployment> [most rows]
 
-`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `app.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. A game without one still works, but its launch night plays as one beat with no label.
+`covers` are for games whose Steam header hints at what happened after launch, such as an update banner. Each line is `{ app, replace }`, and the site shows that screenshot instead, with the game's name on the venue's screen.
+
+`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `app.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. Guests walk in from the left: one by one up to 40, then a crowd that thickens with the number. A game without one still works, but its launch night plays as one beat with no label.
 
 `ai` guesses are marked `source: "ai"` and drop out of a game's chart once it has 30 human ones. `npx convex run guesses:removeAi` takes them out.
 

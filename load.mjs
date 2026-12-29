@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Adds prepared data to Convex in small batches, touching only the fields in the file. Safe to run again.
 //   node load.mjs <kind> <file> <deployment> [most rows]
-// kind: days, unsafe, notes, descriptions, histories or ai. The deployment is always named, so nothing goes to the wrong one.
+// kind: days, unsafe, notes, descriptions, covers, histories or ai. The deployment is always named, so nothing goes to the wrong one.
 // "local" means this folder's local deployment. The files hold the answers or give future days away, so they stay out of Git.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -11,10 +11,11 @@ const KINDS = {
   unsafe: ['load:unsafe', 'rows', x => ({ app: x.app, why: x.why }), 200],
   notes: ['load:pages', 'rows', x => ({ app: x.app, marketing: x.marketing }), 100],
   descriptions: ['load:pages', 'rows', x => ({ app: x.app, html: x.html }), 100],
+  covers: ['load:pages', 'rows', x => ({ app: x.app, cover: x.replace }), 100],
   histories: ['load:histories', 'rows', x => ({ app: x.app, by: x.by, from: x.from, end: x.end, up: x.up, down: x.down }), 100],
   ai: ['guesses:addAi', 'guesses', x => ({ player: x.player, app: x.app, reviews: x.reviews }), 500],
 };
-if (!KINDS[kind] || !file || !deployment || !(most > 0)) throw new Error('Use: node load.mjs <days|unsafe|notes|descriptions|histories|ai> <file> <deployment> [most rows]');
+if (!KINDS[kind] || !file || !deployment || !(most > 0)) throw new Error('Use: node load.mjs <days|unsafe|notes|descriptions|covers|histories|ai> <file> <deployment> [most rows]');
 const [fn, field, shape, size] = KINDS[kind];
 const text = readFileSync(file, 'utf8');
 // Descriptions come as one object, { app: html }. Everything else has one JSON object per line.

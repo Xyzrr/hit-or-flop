@@ -31,23 +31,23 @@ function camera(){const M=510,up=(s,n=4)=>Math.max(0,V.car-n)*World.FL*s; // up:
   if(mode==='ride'){const t=ph?$('home').offsetHeight:0,z=V.zoom||1,s=(ph?(W-24)/250:clamp(Math.min(W*.46/250,HH/330),1.5,3.2))*z,mid=ph?62+(HH-t-62)*.6:HH*.6;return{g:mid+World.FL*s*(V.car-1)+World.FL*s*.3,lx:W+400,lw:900,ps:28,bx:ph?(W-250*s)/2:W-250*(s+s/z)/2-Math.max(24,W*.04),bs:s,n:1,up:0,vx:W*2,vw:400,vh:200}}
   if(mode==='home'){if(ph){const t=$('home').offsetHeight,s=clamp((HH-t-34-66)/(M+56),.35,1.1),g=HH-t-34-50*s+up(s);return{g,lx:W+60,lw:300,ps:18,bx:(W-250*s)/2,bs:s,n:0,up:0,vx:W*2,vw:400,vh:200}}
     const g=HH-Math.min(96,HH*.13),s=clamp((g-76)/M,.5,1.45);return{g:g+up(s),lx:W*.72+130*s+26,lw:900,ps:28,bx:Math.min(W-250*s-30,W*.72-125*s),bs:s,n:0,up:0,vx:W*2,vw:400,vh:200}}
-  if(mode==='read'){if(ph)return{g:HH-146-SAFE,lx:28,lw:W-56,ps:13,vx:W/2,vw:W-90,vh:86,bx:-400,bs:.4,n:0,up:0};const g=HH<700?262:322;return{g,lx:W-330,lw:292,ps:15,vx:W-184,vw:296,vh:g-122,bx:-700,bs:.9,n:0,up:0}}
+  if(mode==='read'){if(ph)return{g:HH-146-SAFE,lx:28,lw:W-56,ps:13,vx:W/2,vw:W-90,vh:112,bx:-400,bs:.4,n:0,up:0};const g=HH<700?262:322;return{g,lx:W-330,lw:292,ps:15,vx:W-184,vw:296,vh:g-122,bx:-700,bs:.9,n:0,up:0}}
   if(mode==='report'){const g=HH-70,s=clamp((g-76)/M,.4,1.2);return{g:g+up(s),lx:W+400,lw:600,ps:20,bx:W>=1040?Math.max(24,(W-1130)/2):-600,bs:s,n:0,up:0,vx:W*2,vw:400,vh:200}}
-  if(ph){const g=mode==='launch'?HH*.74:Math.max(250,HH-$('panel').offsetHeight-44);return{g,lx:20,lw:W-46,ps:21,vx:(W+shaft())/2,vw:W-32-shaft(),vh:g-(mode==='launch'?290:128),bx:-600,bs:.5,n:1,up:0}}
-  const g=HH*.82,L=shaft()+Math.min((W-shaft())*.4,560);return{g,lx:0,lw:W,ps:clamp(HH*.042,24,42),vx:L+(W-L)/2,vw:W-L-60,vh:Math.min(g-150,(W-L)*.62),bx:-900,bs:1,n:1,up:0}}
+  if(ph){const g=mode==='launch'?HH*.74:Math.max(250,HH-$('panel').offsetHeight-44);return{g,lx:20,lw:W-46,ps:21,vx:(shaft()+66+W-46)/2,vw:W-112-shaft(),vh:mode==='launch'?(g-250)/1.28:g-128,bx:-600,bs:.5,n:1,up:0}}
+  const g=HH*.82,L=shaft()+Math.min((W-shaft())*.4,560);return{g,lx:0,lw:W,ps:clamp(HH*.042,24,42),vx:(L+W-clamp(HH*.042,24,42)*2.9)/2,vw:W-L-clamp(HH*.042,24,42)*2.9-16,vh:Math.min(g-150,(W-L)*.62),bx:-900,bs:1,n:1,up:0}}
 let SAFE=0;
 // How wide the lift shaft at the left edge is. On phones it's only there on launch night, so it never squeezes the forecast.
 const shaft=()=>ph?(mode==='launch'||mode==='result'?50:0):['read','launch','result'].includes(mode)?(W>=1200?104:54):0;
 function layout(ms=0){W=innerWidth;HH=innerHeight;ph=W<700;World.size();const m=$('memo');if(ph!==(m.parentNode===$('folder')))ph?$('folder').prepend(m):document.body.insertBefore(m,$('panel'));boxes();World.go(camera(),calm?0:ms);actors()}
-function boxes(){const sw=shaft();V.strip=sw?{x:ph?6:10,w:sw-(ph?8:12),top:ph?62:66,bot:ph?camera().g:HH-16}:null;const p=$('panel').style,ho=$('home').style,f=$('file').style,r=$('report').style,c=$('commit').style,l=$('lane').style,g=camera();
-  if(ph){ho.left=ho.right='18px';ho.top='';ho.bottom='18px';ho.width='';ho.translate='';f.left=f.right='8px';f.width='';f.top='62px';f.bottom=HH-g.g+132+'px';r.left=r.right=r.bottom='0';r.width='';r.top='56px'}
+function boxes(){const sw=shaft();V.strip=sw?{x:ph?6:10,w:sw-(ph?8:12),top:ph?62:66,bot:ph?camera().g-46:HH-16}:null;V.x0=ph?0:Math.max(0,sw-8);const p=$('panel').style,ho=$('home').style,f=$('file').style,r=$('report').style,c=$('commit').style,l=$('lane').style,g=camera();
+  if(ph){ho.left=ho.right='18px';ho.top='';ho.bottom='18px';ho.width='';ho.translate='';f.left=f.right='8px';f.width='';f.top='62px';f.bottom=HH-g.g+158+'px';r.left=r.right=r.bottom='0';r.width='';r.top='56px'}
   else{const hx=Math.max(28,W*.075);ho.left=hx+'px';ho.right=ho.bottom='';ho.top='50%';ho.translate='0 -50%';ho.width=Math.min(620,camera().bx-hx-14)+'px';f.left=20+shaft()+'px';f.right='';f.width=W-384-shaft()+'px';f.top='66px';f.bottom='16px';const rx=W>=1040?g.bx+250*g.bs+44:Math.max(20,(W-720)/2);r.left=rx+'px';r.right='auto';r.width=Math.min(720,W-rx-24)+'px';r.top='64px';r.bottom='20px'}
-  if(mode==='read'){const top=ph?122:g.vh+44;l.left=g.lx-16+'px';l.width=g.lw+32+'px';l.top=g.g-top+'px';l.height=top+62+'px';c.left=(ph?12:W-344)+'px';c.width=(ph?W-24:320)+'px';c.top=g.g+(ph?74:78)+'px';const m=$('memo').style;if(ph)m.left=m.width=m.top='';else{m.left=W-344+'px';m.width='320px';m.top=g.g+154+'px'}}
+  if(mode==='read'){const top=ph?148:g.vh+44;l.left=g.lx-16+'px';l.width=g.lw+32+'px';l.top=g.g-top+'px';l.height=top+62+'px';c.left=(ph?12:W-344)+'px';c.width=(ph?W-24:320)+'px';c.top=g.g+(ph?74:78)+'px';const m=$('memo').style;if(ph)m.left=m.width=m.top='';else{m.left=W-344+'px';m.width='320px';m.top=g.g+154+'px'}}
   if(mode==='launch'||mode==='result'){if(ph){p.left=p.right='0';p.width='';p.translate='';if(mode==='launch'){p.top='74px';p.bottom=''}else{p.top='';p.bottom='0'}}
     else{p.left=26+shaft()+'px';p.width=Math.min((W-shaft())*.4,560)-50+'px';p.right=p.bottom='';p.top=mode==='launch'?HH*.2+'px':'50%';p.translate=mode==='launch'?'':'0 -52%'}}}
 // The boss and the number over the door sit on top of the canvas, so they follow the venue.
 function actors(){const C=World.C,on=['read','launch','result'].includes(mode),b=World.venue();$('actor').hidden=$('sign').hidden=!on;if(!on)return;
-  const big=mode!=='read',set=V.cap!=null,bh=C.ps*(big?4.3:3.6),x=set?clamp(b.x-bh*(big?.72:.5),big?shaft():2,W):C.vx-bh/2,y=big&&V.cap!=null?C.g+C.ps*.5:C.g+2;$('actor').style.cssText=`width:${bh}px;height:${bh}px;transform:translate(${x}px,${y-bh*.965}px)`;
+  const big=mode!=='read',set=V.cap!=null,bh=C.ps*(big?4.3:3.6),x=set?clamp(b.x+b.w-bh*(big?.3:.45),2,W-bh-2):C.vx-bh/2,y=big&&V.cap!=null?C.g+C.ps*.5:C.g+2;$('actor').style.cssText=`width:${bh}px;height:${bh}px;transform:translate(${x}px,${y-bh*.965}px)`;
   const s=$('sign'),sw=s.offsetWidth,sh=s.offsetHeight;s.style.transform=`translate(${clamp((set?b.x+b.w/2:C.vx)-sw/2,4,W-sw-4)}px,${set?b.top-sh-3-C.up:C.g-bh-sh-4}px)`;
   $('knob').style.left=16+(guess==null?.46:height(guess))*C.lw+'px'}
 World.onpaint=actors;
@@ -58,7 +58,7 @@ const before=()=>floorNow(1);
 function bar(e=mode==='launch'||mode==='result'?before():floorNow()){$('title').textContent=JOBS[jobAt(e)][1];if(mode!=='ride')V.you=V.car=e}
 const icon=()=>{$('mute').ariaLabel=Snd.muted?'Turn sound on':'Mute';$('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3 9.5v5h4l5 4v-13l-5 4z"/>${Snd.muted?'<path d="m16 9 5 6m0-6-5 6"/>':'<path d="M16 9q2 3 0 6m3-9q4 6 0 12"/>'}</svg>`};
 $('mute').onclick=e=>{e.stopPropagation();Snd.wake();Snd.mute();icon()};
-const reset=()=>{World.cars.length=0;Object.assign(V,{cap:null,count:0,party:false,moving:false,flame:false,wave:false,weed:null,riding:false,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();World.pose();World.look(0);$('report').hidden=true;$('panel').style.visibility='';$('jack').className='';$('actor').className=''};
+const reset=()=>{Object.assign(V,{walk:null,cap:null,count:0,party:false,moving:false,flame:false,wave:false,weed:null,riding:false,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();World.pose();World.look(0);$('report').hidden=true;$('panel').style.visibility='';$('jack').className='';$('actor').className=''};
 
 // ---- home ----
 const untilMidnight=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),t=Math.max(1,Math.round((m-n)/6e4));return t>=60?`${Math.floor(t/60)}h ${t%60}m`:`${t}m`};
@@ -71,10 +71,12 @@ function home(){token++;setMode('home');run=null;guess=null;out=null;reset();
 $('start').onclick=()=>{if(!DAY)return boot();if(mode==='ride'){token++;return ride.next?.()}Snd.wake();Snd.start();if(isDone()){run={g:S.g,i:6};return report()}run={g:[...S.g],i:S.g.length};load()};
 
 // ---- the desk: read the file, make the forecast ----
-function load(i=run.i){token++;game=GAMES[i];guess=null;out=null;reset();setMode('read');V.desk=true;World.live(false);sheet=SteamPage.mount($('page'),game);$('folder').scrollTop=0;$('memoText').textContent=game.memo;$('memo').hidden=!game.memo;$('tab').textContent=`${i+1} of 6`;
+// The art for the venue's screen: Steam's header, or a screenshot with the game's name if the header fails or gives the answer away.
+const art=g=>{const m=new Image(),shot=g.cover??g.shots?.[0]?.[1],show=()=>{m.onerror=null;m.title=g.name;if(shot)m.src=shot};m.onload=World.paint;m.onerror=show;if(g.cover||!g.art)show();else m.src=g.art;return m};
+function load(i=run.i){token++;game=GAMES[i];guess=null;out=null;reset();setMode('read');V.desk=true;World.live(false);sheet=SteamPage.mount($('page'),game);$('folder').scrollTop=0;$('memoText').textContent=game.memo;$('memo').hidden=!game.memo;V.lit=0;V.art=art(game);$('tab').textContent=`${i+1} of 6`;
   $('commit').className='';$('sign').className='ask';$('signNum').textContent='?';$('go').disabled=true;$('lane').className='idle';$('range').min=0;$('range').max=STOPS.length-1;$('range').value=STOPS.indexOf(300);$('range').setAttribute('aria-valuetext','Not set');bar();layout();
   if(!calm){$('file').animate([{transform:'translateY(60px)',opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.2,.9,.3,1)'});Snd.paper()}
-  const nx=GAMES[i+1];if(nx)for(const s of[nx.art,nx.video?nx.poster:nx.shots[0]?.[1]])if(s)new Image().src=s}
+  const nx=GAMES[i+1];if(nx)for(const s of[nx.cover??nx.art,nx.video?nx.poster:nx.shots[0]?.[1]])if(s)new Image().src=s}
 function aim(v,quiet){if(mode!=='read')return;v=clamp(Math.round(v),0,TOP);if(v===guess)return;guess=v;V.cap=v;$('sign').className='set';$('signNum').textContent=num(v);$('go').disabled=false;$('lane').className='';$('commit').className='set';
   $('range').value=STOPS.indexOf(nearest(height(v)));$('range').setAttribute('aria-valuetext',num(v)+' reviews');World.paint();if(!quiet){Snd.wake();Snd.tick(height(v))}}
 const nudge=d=>aim((guess??300)+d);
@@ -99,7 +101,7 @@ async function commit(){if(mode!=='read'||guess==null||B.contains('stamped'))ret
   B.add('stamped');Snd.stamp();$('file').classList.add('jolt');await wait(680);$('file').classList.remove('jolt');if(my!==token)return;
   setMode('launch');V.desk=false;B.add('stamped');void $('file').offsetWidth;B.add('away');World.pose('meh');World.look(1);V.count=0;when('');mood(null);setCount(0);bar();boxes();World.live(true);World.go(camera(),1000);await wait(1150);if(my!==token)return;
   Snd.doors();await wait(560);if(my!==token)return;climb(my)}
-const setCount=v=>{V.count=v;const t=num(v);$('count').textContent=t;$('big').style.setProperty('--len',Math.max(3,t.length));$('unit').textContent=v===1?'review':'reviews'},mood=p=>{V.pct=p==null?1:p/100;const e=$('mood');e.hidden=p==null;if(p!=null)e.lastChild.textContent=p+'%'},when=t=>{const e=$('when');e.textContent=t;e.className='';void e.offsetWidth;e.className='pop'};
+const setCount=v=>{V.count=v;const t=num(v);$('count').textContent=t;$('big').style.setProperty('--len',Math.max(3,t.length));$('unit').textContent=v===1?'review':'reviews'},mood=p=>{V.pct=p==null?1:p/100;const e=$('mood');e.hidden=p==null;if(p!=null)e.lastChild.textContent=p+'%'},when=t=>{const e=$('when');e.textContent=t;e.className='';void e.offsetWidth;e.className='pop'+(t.length>12?' long':'')};
 // Real reviews per week or month, from Steam. They can be a few off our count, so they're scaled to end on the exact number.
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const past=id=>{const H=FACTS[id]?.history;if(!H||!H.up?.length)return null;const n=H.up.map((x,i)=>x+(H.down[i]||0)),sum=n.reduce((a,b)=>a+b,0);return sum?{...H,n,sum}:null};
@@ -111,13 +113,14 @@ function beats(g,count){const H=past(g.id),one=[{label:'',pct:null,from:0,to:cou
   const none=!month&&d>=7,n=none?0:H.n[0],to=Math.round(n/H.sum*count),label=month&&!early&&o.getUTCDate()>3?`${MON[f.getUTCMonth()]} ${f.getUTCFullYear()}`:`First ${H.by}${early?' of early access':''}`;
   return[{label,pct:pct!=null&&n>=10?Math.round(H.n.length>1?H.up[0]/n*100:pct):null,from:0,to},{label:'Now',pct,from:to,to:count}]}
 function climb(my){const steps=beats(game,out.count),mark=height(guess);let i=-1,p=0,s=0,h0=0,h1=0,dur=0,wait=0,last=performance.now(),beat=0,step=0,near=false,over=false,ended=0,lull=0;Snd.motorOn();
-  // Both beats open the same way, with headlights. The bus only stops if somebody is on it, so the pause gives nothing away.
-  const begin=()=>{const x=steps[++i],any=x.to>x.from;V.flow=Math.min(9,x.to-x.from);p=0;h0=height(x.from);h1=height(x.to);dur=any?.35+(h1-h0)*2.7:.4;wait=.65;when(x.label);if(i)Snd.bell();else mood(null);World.drive(any);any?Snd.bus():Snd.pass()};begin();
+  // The path is empty before each beat, for as long either way, so the pause gives nothing away. How thick the crowd is when it comes into view does.
+  const travel=ph?.8:1.05;
+  const begin=()=>{const x=steps[++i],any=x.to>x.from;p=0;h0=height(x.from);h1=height(x.to);dur=any?.6+(h1-h0)*2.5:.3;wait=travel+.25;V.walk=any?{from:x.from,n:x.to-x.from,dur,travel}:null;V.step=-wait/dur;when(x.label);if(i)Snd.bell();else mood(null);if(any)Snd.walk(x.to-x.from)};begin();setTimeout(()=>{if(my===token)V.lit=1},420);
   const frame=t=>{if(my!==token){Snd.motorOff();return}const dt=Math.min(.034,(t-last)/1000);last=t;let v=0;
     if(ended){V.moving=false;if((ended-=dt)<=0){Snd.motorOff();return out.jackpot?jackpot(my):land()}}
-    else if(wait>0){V.moving=false;if((wait-=dt)<=0&&steps[i].to>steps[i].from){Snd.brake();Snd.surge()}}
+    else if(wait>0){V.moving=false;if((wait-=dt)<=0&&steps[i].to>steps[i].from)Snd.surge();V.step=-Math.max(0,wait)/dur}
     else if(lull>0){V.moving=false;if((lull-=dt)<=0)begin()}
-    else{let q=dt/Math.max(.02,dur);const d=mark-s,rise=h1-h0;if(rise>0&&d>-.004&&d<.022)q=Math.min(q,.07*dt/rise);if(rise>0&&p>.85&&rise>.05)q*=.45;p=Math.min(1,p+q);const s1=h0+rise*p;v=(s1-s)/dt;s=s1;V.moving=rise>0;if(p>=.5||h1===h0)mood(steps[i].pct);if(p>=1){if(i===steps.length-1){ended=.9;Snd.hush()}else{lull=1.15;Snd.hush();Snd.cricket()}}}
+    else{let q=dt/Math.max(.02,dur);const d=mark-s,rise=h1-h0;if(rise>0&&d>-.004&&d<.022)q=Math.min(q,.07*dt/rise);if(rise>0&&p>.85&&rise>.05)q*=.45;p=Math.min(1,p+q);V.step=p;const s1=h0+rise*p;v=(s1-s)/dt;s=s1;V.moving=rise>0;if(p>=.5||h1===h0)mood(steps[i].pct);if(p>=1){if(i===steps.length-1){ended=.9;Snd.hush()}else{lull=1.15;Snd.hush();Snd.cricket()}}}
     const x=steps[i],val=ended?out.count:s>=h1-1e-9&&p>=1?x.to:Math.max(V.count,Math.min(x.to,Math.floor(valueAt(s)+1e-6)));if(val!==V.count)setCount(val);if(s*26>step+1){step=Math.floor(s*26);Snd.floor(s)}Snd.motor(Math.min(1,v/.36));
     const d=mark-s,ov=val-guess;
     if(!V.burst&&ov>6&&outcome(guess,val).tier<4)burst();
@@ -139,10 +142,10 @@ function stats(g,n){const F=FACTS[g.id]||{},H=past(g.id),e=$('stats'),price=pars
   const c=$('past');c.innerHTML='';if(!H)return;const m=Math.max(...H.n),day=k=>{const d=new Date(H.from),w=H.by==='week';w?d.setUTCDate(d.getUTCDate()+k*7):d.setUTCMonth(d.getUTCMonth()+k);return`${MON[d.getUTCMonth()]} ${w?d.getUTCDate()+', ':''}${d.getUTCFullYear()}`};const bars=h('div','bars');H.n.forEach((x,i)=>{const b=h('i');b.style.height=x?Math.max(2,x/m*38)+'px':'0';b.style.setProperty('--up',x?H.up[i]/x*100+'%':'0%');bars.append(b)});const k=h('div','ends');k.append(h('span','',day(0)),h('span','',`reviews per ${H.by}`),h('span','',day(H.n.length-1)));c.append(bars,k);bars.ariaHidden='true'}
 const POSE=[o=>o.low?['shock']:['sulk'],o=>o.low?['shock']:['sulk'],()=>['meh'],()=>['glad'],()=>['joy'],()=>['joy']];
 function land(){const my=++token,o=out,first=mode!=='result',i=run.i;Snd.motorOff();setMode('result');$('jack').className='';V.flame=false;V.moving=false;World.C.up=0;sheet.reveal();
-  setCount(o.count);V.cap=o.guess;if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;World.cars.length=0;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.up}`;
+  setCount(o.count);V.cap=o.guess;if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;V.walk=null;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.up}`;
   const rv=rival?outcome(rival.guesses[i],o.count):null;gap(o,rv);mood(FACTS[game.id]?.pct??null);stats(game,o.count);
   $('next').textContent=run.g.length>=6?'See your day':'Next game';$('steam').href=SteamPage.url(game);
-  V.party=o.tier>=4;World.pose(...POSE[o.tier](o));World.look(o.low?1:0);
+  V.party=o.tier>=4;V.lit=1;World.pose(...POSE[o.tier](o));World.look(o.low?-1:0);
   bar();boxes();World.go(camera(),ph&&!calm&&first?450:0);World.live(!calm);
   $('sr').textContent=`${num(o.count)} reviews. You forecast ${num(o.guess)}. ${o.how} ${o.name}, ${o.up?'up '+fl(o.up):'no floors up'}.`;$('next').focus({preventScroll:true});
   if(!first)return;rise(before(),o.up,my);if(calm)return;if(!o.jackpot)Snd.land[o.tier]();if(o.tier<2&&!o.low){const go=t0=>{const t=performance.now()-t0;if(my!==token||t>5200){V.weed=null;return}V.weed=W+30-(W+80)*t/5200;requestAnimationFrame(()=>go(t0))};go(performance.now()+700)}

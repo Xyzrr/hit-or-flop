@@ -18,21 +18,21 @@ const boss=`<svg class="boss" viewBox="0 0 120 116" aria-hidden="true"><g class=
 $('boss').innerHTML=boss;
 const cv=$('world'),c=cv.getContext('2d');let W=0,H=0;
 // Camera: g ground line, lx/lw the slider, vx/vw/vh the middle and biggest size of the venue, ps size of a person on the street, bx/bs building place and size, n night 0..1, up lift-off in px.
-const C={g:500,lx:0,lw:300,ps:14,bx:0,bs:1,n:0,up:0,vx:0,vw:300,vh:150},S={cap:null,count:0,you:0,car:0,riding:false,flame:false,party:false,moving:false,burst:false,balloon:false,shake:0};
+const C={g:500,lx:0,lw:300,ps:14,bx:0,bs:1,n:0,up:0,vx:0,vw:300,vh:150},S={cap:null,count:0,you:0,car:0,riding:false,flame:false,party:false,moving:false,burst:false,balloon:false,shake:0,walk:null,step:0,x0:0};
 let from=null,to=null,t0=0,dur=0,raf=0,live=false;
 const mix=(a,b,t)=>a+(b-a)*t,hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),memo={};
 const col=(d,n)=>{const k=d+n+C.n.toFixed(2);if(memo[k])return memo[k];const a=hex(d),b=hex(n);return memo[k]=`rgb(${a.map((v,i)=>Math.round(mix(v,b[i],C.n)))})`};
 const R=(x,y,w,h,f,r=0)=>{c.fillStyle=f;if(r){c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}else c.fillRect(x,y,w,h)},O=(x,y,r,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,7);c.fill()},L=(p,s,w)=>{c.strokeStyle=s;c.lineWidth=w;c.lineCap='round';c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()};
 // ---- people ----
 const COATS=['#d92b3a','#1d6470','#ffcf3f','#f08da0','#4a1140','#fff1e6','#8fe0ea','#b9786f'],SKIN=['#f3c7a4','#b9786f','#7c4a38','#e3a57e'],HAIR=['#2a0a20','#7a3b22','#e2a03a','#4a1140'];let sheets=new Map();
-function people(size){const d=Math.min(devicePixelRatio||1,2),z=Math.max(3,Math.round(size*d));let q=sheets.get(z);if(q)return q;if(sheets.size>60)sheets.clear();q=[];for(let i=0;i<24;i++){const m=document.createElement('canvas');m.width=z;m.height=Math.ceil(z*1.5);const g=m.getContext('2d');g.scale(z/20,z/20);
-  g.fillStyle='#32102a';g.fillRect(6.5,23,2.8,7);g.fillRect(10.7,23,2.8,7);g.fillStyle=COATS[i%8];g.beginPath();g.roundRect(4,11,12,14,5);g.fill();g.fillStyle=SKIN[(i*7+(i>>3))%4];g.beginPath();g.arc(10,7,4.6,0,7);g.fill();g.fillStyle=HAIR[(i*5+(i>>2))%4];g.beginPath();g.arc(10,6.2,4.8,Math.PI,0);g.fill();if(i%5===0){g.fillRect(4,5,14,2)}q.push(m)}sheets.set(z,q);return q}
+function people(size,back){const d=Math.min(devicePixelRatio||1,2),z=Math.max(3,Math.round(size*d)),key=back?-z:z;let q=sheets.get(key);if(q)return q;if(sheets.size>60)sheets.clear();q=[];for(let i=0;i<24;i++){const m=document.createElement('canvas');m.width=z;m.height=Math.ceil(z*1.5);const g=m.getContext('2d');g.scale(z/20,z/20);
+  g.fillStyle='#32102a';g.fillRect(6.5,23,2.8,7);g.fillRect(10.7,23,2.8,7);g.fillStyle=COATS[i%8];g.beginPath();g.roundRect(4,11,12,14,5);g.fill();g.fillStyle=SKIN[(i*7+(i>>3))%4];g.beginPath();g.arc(10,7,4.6,0,7);g.fill();g.fillStyle=HAIR[(i*5+(i>>2))%4];g.beginPath();back?g.arc(10,6.4,4.9,0,7):g.arc(10,6.2,4.8,Math.PI,0);g.fill();if(back){g.fillStyle=SKIN[(i*7+(i>>3))%4];g.fillRect(8.2,10,3.6,2);g.fillStyle=HAIR[(i*5+(i>>2))%4]}if(i%5===0){g.fillRect(4,5,14,2)}q.push(m)}sheets.set(key,q);return q}
 const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5;return x-Math.floor(x)};
 // ---- the venue ----
 // Five kinds of place, but every seat plan is made from the exact forecast. Up to about a thousand seats, each seat you see is one seat.
 // Past that the stands show the crowd in proportion, and the front row stays exact: the first eight guests, and the last eight seats to fill.
 const typeOf=n=>n<32?0:n<317?1:n<3163?2:n<31623?3:4,KINDS=[{lo:1,hi:31,wall:'#f6c7b1',step:'#e9b09c',seat:'#c0566f',shell:'#ee7d92'},{lo:32,hi:316,wall:'#6b2350',step:'#571a42',seat:'#a5476a',shell:'#b4395a'},{lo:317,hi:3162,wall:'#8f1f3c',step:'#7a1832',seat:'#c74058',shell:'#f0b7a6'},{lo:3163,hi:31622,wall:'#3f1c5c',step:'#33154c',seat:'#6d4390',shell:'#5fb0bf'},{lo:31623,hi:250000,wall:'#2c5563',step:'#234753',seat:'#4a7f8d',shell:'#f3c9cf'}];
-let box={x:0,w:0,h:0,top:0},plan=null,planKey='';const cars=[];
+let box={x:0,w:0,h:0,top:0},plan=null,planKey='';
 function layout(n,w,h,cap=.36){const k=n+'|'+Math.round(w)+'|'+Math.round(h);if(k===planKey)return plan;planKey=k;const max=clampN(w*h/49,100,1100),one=n<=max,u=Math.log(Math.max(1,n/max))/Math.log(2500),N=one?n:Math.round(max*(.72+.55*u)),fr=one?0:Math.min(w/17.5,h*.2),ih=h-fr*1.15;
   let a=Math.min(Math.sqrt(w*ih/Math.max(1,N)),h*cap,w*.3);while(Math.floor(w/a)*Math.floor(ih/a)<N)a*=.985;
   let cols=Math.floor(w/a),rows=Math.ceil(N/cols);if(one&&rows>1&&N/cols<3){cols=Math.ceil(N/rows)}const px=Math.min(w/cols,a*1.35),py=Math.min(ih/rows,a*1.25),seats=[];
@@ -41,7 +41,7 @@ function layout(n,w,h,cap=.36){const k=n+'|'+Math.round(w)+'|'+Math.round(h);if(
   return plan={n,one,N,a:Math.min(a,px,py*1.15),py,rows,seats,front,fr}}
 const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
 // Guests who didn't like the game sit there, dimmed and still: as many as gave it a thumbs down.
-function sit(p,x,y,a,k,hop,squash){const sad=rnd(k*2.3+11)>(S.pct??1);if(sad){hop=0;c.globalAlpha=.42}const q=people(a),m=q[Math.floor(rnd(k*1.7+3)*24)];c.drawImage(m,0,0,m.width,m.height*.78,x-a/2,y-a*1.13-hop,a,a*1.17);c.globalAlpha=1}
+function sit(p,x,y,a,k,hop,squash){const sad=rnd(k*2.3+11)>(S.pct??1);if(sad){hop=0;c.globalAlpha=.42}const q=people(a,true),m=q[Math.floor(rnd(k*1.7+3)*24)];c.drawImage(m,0,0,m.width,m.height*.78,x-a/2,y-a*1.13-hop,a,a*1.17);c.globalAlpha=1}
 function party(t){if(S.cap==null||C.vx>W*1.6)return;const n=S.cap,ty=typeOf(Math.max(1,n)),K=KINDS[ty],f=clampN(Math.log(Math.max(1,n)/K.lo)/Math.log(K.hi/K.lo),0,1),w=C.vw*(ty?.7+.3*f:.42+.5*f),h=C.vh*(ty?.74+.26*f:.62+.3*f),x=C.vx-w/2,over=Math.max(0,S.count-n),ratio=over/Math.max(4,n),lift=S.burst?clampN(Math.log2(1+ratio)/4,0,1)*h*.2:0,jig=S.burst&&(S.moving||S.party)?Math.sin(t/40)*2.5:0,roof=h*[.26,.13,.2,.2,.08][ty];
   const wt=clampN(h*.045,4,14),bulge=over>0&&!S.burst?Math.min(8,over)*.5:0;box={x,w,h,top:C.g-h-lift};
   c.save();c.translate(C.vx,C.g-C.up);
@@ -49,28 +49,30 @@ function party(t){if(S.cap==null||C.vx>W*1.6)return;const n=S.cap,ty=typeOf(Math
   const wall=h-roof,iw=w-wt*2,ih=wall*.86,L0=-w/2,trim='#fff4ea';
   // the room
   if(ty<4)R(L0+wt/2,-wall-lift,w-wt,wall+lift,K.wall);decor(ty,w,wall,h,wt,t,f);
-  const P=layout(n,iw*.95,ih*(ty===0?.7:ty===1?.7:.86),ty===0?.62:.36),drop=P.fr?0:ty===0?h*.03:h*.02;
+  const sc=screenBox(ty,w,wall),P=layout(n,iw*.95,(wall-sc.top-sc.h)*(ty===4?1.02:ty===3?.95:.9),ty===0?.62:.36),drop=P.fr?0:ty===0?h*.03:h*.02;
+  screen(ty,w,wall);
   // the stands
   if(ty>1)for(let r=P.rows-1;r>=0;r--){const y=-P.fr*1.15-r*P.py-drop,sw=ty===4?w*(.9+.1*(r+1)/P.rows):iw;R(-sw/2,y-P.py*.14,sw,P.py+1,r%2?K.step:K.wall)}
   const got=Math.min(S.count,n),fill=P.one?got:got>=n?P.N:clampN(Math.max(Math.floor((got-8)/Math.max(1,n-16)*P.N),Math.min(5,got-8)),0,P.N),a=P.a,bob=S.party?a*.2:0;
   for(let r=P.rows-1;r>=0;r--){/* rows are drawn from the back */}
-  for(let i=P.seats.length-1;i>=0;i--){const s=P.seats[i],y=s.y-drop;if(ty===0||a>9){R(s.x-a*.36,y-a*.62,a*.72,a*.56,K.seat,a*.14);if(a>20){R(s.x-a*.3,y-a*.1,a*.07,a*.12,'#5e1a40');R(s.x+a*.23,y-a*.1,a*.07,a*.12,'#5e1a40')}}else R(s.x-a*.3,y-a*.55,a*.6,a*.42,K.seat);
+  for(let i=P.seats.length-1;i>=0;i--){const s=P.seats[i],y=s.y-drop;
     if(s.k<fill){const fresh=S.moving&&s.k>fill-1-Math.max(3,P.N*.03);sit(P,s.x,y,a,i,fresh?a*.22*Math.abs(Math.sin(t/60+i)):bob*Math.abs(Math.sin(t/150+i*2.1)))}
+    if(ty===0||a>9){R(s.x-a*.36,y-a*.5,a*.72,a*.42,K.seat,a*.14);if(a>20){R(s.x-a*.3,y-a*.1,a*.07,a*.12,'#5e1a40');R(s.x+a*.23,y-a*.1,a*.07,a*.12,'#5e1a40')}}else R(s.x-a*.3,y-a*.42,a*.6,a*.3,K.seat);
     if(ty<2&&a>9&&(i%Math.max(1,Math.round(P.N/P.rows))===0||P.rows===1&&i===0)){const row=P.seats.filter(q=>q.row===s.row),x0=Math.min(...row.map(q=>q.x))-a*.56,x1=Math.max(...row.map(q=>q.x))+a*.56,th=a*.13;s.t=[x0,y-a*.3,x1-x0,th]}if(s.t&&ty<2&&a>9){const[q,z,b,th]=s.t;R(q,z,b,th,ty?'#d99f5c':'#fff4ea',2);R(q+a*.12,z+th,a*.09,a*.3-th,ty?'#8a5a34':'#e8c9b8');R(q+b-a*.21,z+th,a*.09,a*.3-th,ty?'#8a5a34':'#e8c9b8');}}
-  if(P.fr){const fa=P.fr*.98;R(-(ty===4?w*.9:iw)/2,-P.fr*1.15-drop,ty===4?w*.9:iw,P.fr*1.15+drop,ty===4?'#3f8f5a':ty===3?'#2a1140':'#64112a');for(const s of P.front){R(s.x-fa*.36,-fa*.72,fa*.72,fa*.6,ty===4?'#fff4ea':K.seat,fa*.14);const on=s.i<8?S.count>s.i:S.count>=n-15+s.i;if(on)sit(P,s.x,-fa*.1,fa,s.i*3+1,S.party?fa*.2*Math.abs(Math.sin(t/150+s.i)):0)}}
-  if(S.balloon&&S.count<n){const bx=w*.3,by=-wall*.62+Math.sin(t/700)*4,z=clampN(h*.05,7,18);L([[bx,by+z],[bx-z*.3,by+z*3],[bx+z*.2,by+z*5]],'#fff4ea',1.2);O(bx,by,z,'#d92b3a');O(bx-z*.35,by-z*.35,z*.2,'#ffb5bd')}
+  if(P.fr){const fa=P.fr*.98;R(-(ty===4?w*.9:iw)/2,-P.fr*1.15-drop,ty===4?w*.9:iw,P.fr*1.15+drop,ty===4?'#3f8f5a':ty===3?'#2a1140':'#64112a');for(const s of P.front){const on=s.i<8?S.count>s.i:S.count>=n-15+s.i;if(on)sit(P,s.x,-fa*.1,fa,s.i*3+1,S.party?fa*.2*Math.abs(Math.sin(t/150+s.i)):0);R(s.x-fa*.36,-fa*.52,fa*.72,fa*.42,ty===4?'#fff4ea':K.seat,fa*.14)}}
+  if(S.balloon&&S.count<n){const bx=w*.41,by=-wall*.5+Math.sin(t/700)*4,z=clampN(h*.05,7,18);L([[bx,by+z],[bx-z*.3,by+z*3],[bx+z*.2,by+z*5]],'#fff4ea',1.2);O(bx,by,z,'#d92b3a');O(bx-z*.35,by-z*.35,z*.2,'#ffb5bd')}
   // the crush: heads fill the gap when the roof comes off
   if(lift>4){const q=clampN(h*.06,7,22),m=Math.floor(iw/(q*.6));for(let r=1;r>=0;r--)for(let i=0;i<=m;i++)sit(P,-iw/2+i*q*.6+(r?q*.3:0),-wall-lift*.1-r*lift*.45+q*.3,q,i*7+r,S.moving||S.party?q*.25*Math.abs(Math.sin(t/80+i*1.7)):0)}
   shell(ty,K,w,wall,h,roof,wt,lift,jig,bulge,t);c.restore();
   if(C.ps>18||S.count)street(t,over,n)}
 function decor(ty,w,wall,h,wt,t,f){const z=wall;
   if(ty===0){const u=clampN(z*.3,14,70);R(-w*.36,-z*.9,u*.95,u*.8,'#fff4ea');R(-w*.36+3,-z*.9+3,u*.95-6,u*.8-6,C.n>.5?'#3d1a4c':'#8fd3e0');R(-w*.36+u*.45,-z*.9,3,u*.8,'#fff4ea');const fh=z*.62,fw=Math.min(fh*.44,w*.16);R(w/2-wt-fw-4,-fh,fw,fh,'#cfe3dc',5);R(w/2-wt-fw-4,-fh*.64,fw,2.5,'#9dbdb4');R(w/2-wt-fw+2,-fh*.86,3,fh*.13,'#7fa39a');R(w/2-wt-fw+2,-fh*.56,3,fh*.16,'#7fa39a');
-    L([[0,-z],[0,-z*.86]],'#5e1a40',2);c.fillStyle='#ffd96833';c.beginPath();c.moveTo(-u*.3,-z*.8);c.lineTo(u*.3,-z*.8);c.lineTo(w*.26,0);c.lineTo(-w*.26,0);c.fill();c.fillStyle='#d92b3a';c.beginPath();c.moveTo(-u*.16,-z*.87);c.lineTo(u*.16,-z*.87);c.lineTo(u*.36,-z*.78);c.lineTo(-u*.36,-z*.78);c.fill()}
+    }
   if(ty===1){const bw=w*.8,by=-z*.94,sh=z*.1;for(let r=0;r<2;r++){R(-bw/2,by+sh+r*sh*1.25,bw,2.5,'#d99f5c');for(let i=0;i<bw/8-1;i++){const hh=sh*(.55+.4*rnd(i+r*50));R(-bw/2+3+i*8,by+sh+r*sh*1.25-hh,4.4,hh,['#8fe0ea','#ffcf3f','#d92b3a','#7fc08f','#f0b7a6'][Math.floor(rnd(i*3+r)*5)],1)}}}
   if(ty===2){c.fillStyle='#d92b3a';for(const m of[-1,1]){c.beginPath();c.moveTo(m*w*.5,-z);c.lineTo(m*w*.2,-z);c.quadraticCurveTo(m*w*.26,-z*.8,m*w*.5,-z*.62);c.fill()}for(let i=0;i<9;i++){c.fillStyle=i%2?'#d92b3a':'#b81f30';c.beginPath();c.arc((i-4)*w*.108,-z,w*.056,0,Math.PI);c.fill()}}
   if(ty===3)for(let i=0;i<4;i++){const x=(i-1.5)*w*.24,s=Math.sin(t/900+i*1.8)*w*.1;c.fillStyle=['#ffd96830','#ff8fa330','#8fe0ea30','#ffd96830'][i];c.beginPath();c.moveTo(x-3,-z);c.lineTo(x+3,-z);c.lineTo(x+s+w*.09,0);c.lineTo(x+s-w*.09,0);c.fill()}}
 function shell(ty,K,w,wall,h,roof,wt,lift,jig,bulge,t){const X=w/2,col1=K.shell,top=-wall-lift+jig,trim='#fff4ea',dh=clampN(h*.26,20,C.ps*2.4),dw=dh*.55;
-  if(ty<4){for(const m of[-1,1]){if(!S.burst){c.fillStyle=col1;c.beginPath();const o=X+bulge;c.moveTo(m*(X-wt),0);c.lineTo(m*X,0);c.quadraticCurveTo(m*(o+bulge),-wall/2,m*X,-wall);c.lineTo(m*(X-wt),-wall);c.quadraticCurveTo(m*(o+bulge-wt),-wall/2,m*(X-wt),0);c.fill();if(m>0){R(X-wt-1,-dh,wt+2,dh,'#ffd968')}}
+  if(ty<4){for(const m of[-1,1]){if(!S.burst){c.fillStyle=col1;c.beginPath();const o=X+bulge;c.moveTo(m*(X-wt),0);c.lineTo(m*X,0);c.quadraticCurveTo(m*(o+bulge),-wall/2,m*X,-wall);c.lineTo(m*(X-wt),-wall);c.quadraticCurveTo(m*(o+bulge-wt),-wall/2,m*(X-wt),0);c.fill();if(m<0){R(-X-1,-dh,wt+2,dh,'#ffd968')}}
       else{c.fillStyle=col1;c.beginPath();c.moveTo(m*(X-wt),-wall*.99-lift);c.lineTo(m*X,-wall*.99-lift);c.lineTo(m*X,-wall*.78);c.lineTo(m*(X-wt*.4),-wall*.72);c.lineTo(m*(X-wt),-wall*.8);c.fill();for(let i=0;i<9;i++){const z=wt*(.5+rnd(i*5+m)*.9);c.save();c.translate(m*(X+rnd(i+m*9)*w*.12-w*.02),-z*.4);c.rotate(rnd(i*3)*3);R(-z/2,-z/3,z,z*.66,i%3?col1:trim);c.restore()}}}
     c.save();c.translate(0,top);if(lift)c.rotate(jig*.004+.02*Math.min(1,lift/30));
     if(ty===0){c.fillStyle='#b4395a';R(X*.3,-roof*1.22,w*.07,roof*.7,'#d9657e');c.beginPath();c.moveTo(-X-wt,2);c.lineTo(-X*.55,-roof);c.lineTo(X*.55,-roof);c.lineTo(X+wt,2);c.fill();R(-X-wt,-2,w+wt*2,Math.max(4,wt*.5),trim,2)}
@@ -79,19 +81,37 @@ function shell(ty,K,w,wall,h,roof,wt,lift,jig,bulge,t){const X=w/2,col1=K.shell,
     if(ty===3){c.fillStyle='#5fb0bf';c.beginPath();c.moveTo(-X-wt,2);c.quadraticCurveTo(-X*.5,-roof*1.25,0,-roof*1.02);c.quadraticCurveTo(X*.5,-roof*1.25,X+wt,2);c.fill();for(const k of[-.6,-.2,.2,.6])L([[X*k,0],[X*k*.8,-roof*.86]],'#8fd3e0',2.5);R(-X-wt,-2,w+wt*2,Math.max(4,wt*.5),trim,2)}
     if(ty){const f=[0,.52,.3,.44][ty]*roof;c.font=`${f}px "Yeseva One",Georgia,serif`;c.textAlign='center';c.fillStyle=ty===3?'#32102a':'#fff4ea';c.fillText([0,'Bar','Theater','Arena'][ty],0,[0,-roof*.36,-roof*.46,-roof*.34][ty])}
     c.restore();
-    if(ty===2&&!S.burst)for(const m of[-1,1]){R(m*X-(m>0?wt*1.5:-wt*.1),-wall,wt*1.4,wall,trim);if(m>0)R(X-wt*1.2,-dh,wt*1.1,dh,'#5e1a40')}}
+    if(ty===2&&!S.burst)for(const m of[-1,1]){R(m*X-(m>0?wt*1.5:-wt*.1),-wall,wt*1.4,wall,trim);if(m<0)R(-X+wt*.2,-dh,wt*1.1,dh,'#5e1a40')}}
   else{for(const m of[-1,1]){const lx=m*X*.97;L([[lx,0],[lx,-h-lift]],'#e6a3ae',Math.max(2,wt*.45));R(lx-h*.07,-h-lift-h*.05,h*.14,h*.085,trim,2);for(let i=0;i<6;i++)O(lx-h*.05+(i%3)*h*.05,-h-lift-h*.03+(i>2?h*.04:0),h*.014,'#ffcf3f');if(C.n>.4){c.fillStyle='#fff4ea16';c.beginPath();c.moveTo(lx,-h);c.lineTo(-m*X*.5,0);c.lineTo(-m*X*.05,0);c.fill()}
       c.fillStyle=col1;c.beginPath();if(S.burst){c.moveTo(m*X*1.01,-wall*.9);c.lineTo(m*X*.94,-wall*.9);c.lineTo(m*X*.95,-wall*.62);c.lineTo(m*X*1.0,-wall*.7)}else{c.moveTo(m*X*.93,0);c.lineTo(m*X*.98,0);c.lineTo(m*X*1.02,-wall*.93);c.lineTo(m*X*.97,-wall*.93)}c.fill()}}
   R(-X-wt,-1,w+wt*2,3,trim)}
-// Outside: people running in, whoever didn't fit, and the headlights.
-function street(t,over,n){const w=C.ps,q=people(w),door=box.x+box.w,draw=(x,y,k,hop)=>c.drawImage(q[Math.floor(rnd(k+.5)*24)],x-w/2,y-w*1.5-hop,w,w*1.5);
-  if(S.moving&&C.up<1){const m=S.burst?0:S.flow??9;for(let i=0;i<m;i++){const u=(t/900+i/m+rnd(i)*.08)%1,span=Math.max(120,Math.min(W-door,340));draw(door+span*(1-u),C.g+w*(.2+.3*rnd(i*3)),i+Math.floor(t/900+i/m)*7,Math.abs(Math.sin(t/70+i))*w*.2)}}
-  if(over>0&&C.up<1){const pitch=w*.46,rows=3,right=Math.ceil(Math.max(0,W+w-door-4)/pitch),left=Math.ceil(Math.max(0,door)/pitch),max=(right+left)*rows,m=Math.min(max,Math.floor(over<=30?over:30+(max-30)*(1-Math.exp(-(over-30)/(n*2.2+60)))));
-    for(let r=0;r<rows;r++)for(let k=r;k<m;k+=rows){const i=Math.floor(k/rows),near=Math.min(right,left),x=i<near*2?(i%2&&S.burst||i>=right*2?door-(i>>1)*pitch-w*.7:door+(i>>1)*pitch+w*.7):right>left?door+(i-left)*pitch+w*.7:door-(i-right)*pitch-w*.7;if(over<=30||!S.burst){draw(door+w*.8+i*pitch*1.5,C.g+w*(.25+r*.34),k,S.party?w*.2*Math.abs(Math.sin(t/140+k)):0)}else draw(x+(rnd(k)-.5)*pitch,C.g+w*(.25+r*.34),k,(S.moving||S.party?w*.3:w*.05)*Math.abs(Math.sin(t/90+k*1.3)))}}
-  for(let i=cars.length;i--;){const v=cars[i],s=(t-v.t)/1000,Lb=w*6.4,y=Math.min(H-6,C.g+w*2.5),far=W+Lb*.5,park=clampN(door+w*1.2,0,W-Lb*.62);let x;if(v.stop){const k=Math.min(1,s/.95),e=1-(1-k)**2;x=far+(park-far)*e;if(s>2.1)x-=(s-2.1)**2*W*.55}else x=far-(W+Lb*2.2)*Math.min(1,s/1.3);if(x<-Lb*1.1||s>6){cars.splice(i,1);continue}
-    const g=c.createLinearGradient(x,0,x-w*9,0);g.addColorStop(0,'#ffe59a99');g.addColorStop(1,'#ffe59a00');c.fillStyle=g;c.beginPath();c.moveTo(x+4,y-w*.8);c.lineTo(x-w*9,y-w*1.7);c.lineTo(x-w*9,y+w*.2);c.lineTo(x+4,y-w*.45);c.fill();
-    R(x,y-w*2.2,Lb,w*1.95,'#d92b3a',w*.3);R(x+w*.15,y-w*1.95,Lb-w*.3,w*.78,'#fff4ea',w*.14);for(let j=0;j<7;j++){const bx=x+w*.5+j*w*.83;c.drawImage(q[(j*5+v.k)%24],0,0,q[0].width,q[0].height*.55,bx,y-w*1.86,w*.6,w*.5);R(bx+w*.66,y-w*1.95,w*.07,w*.78,'#d92b3a')}R(x,y-w*.95,Lb,w*.1,'#ffcf3f');for(const k of[.18,.8]){O(x+Lb*k,y-w*.25,w*.38,'#1b0826');O(x+Lb*k,y-w*.25,w*.16,'#e6a3ae')}O(x+w*.14,y-w*.62,w*.14,'#fff')}}
-const drive=stop=>cars.push({t:performance.now(),stop,k:Math.floor(Math.random()*24)});
+// The game itself, on whatever screen the place has. Everyone faces it, and it lights up when the doors open.
+const AR=460/215;
+function screenBox(ty,w,wall){const top=wall*[.09,.08,.13,.1,-.06][ty],h=Math.min(wall*[.46,.46,.48,.46,.5][ty],w*.8/AR);return{top,h,w:h*AR}}
+// A screenshot doesn't say which game it is, so the name goes along the bottom, on two lines if it's long.
+function caption(name,x,y,w,h){let f=h*.17,lines=[name];const font=()=>c.font=`${f}px "Yeseva One",Georgia,serif`,wide=()=>Math.max(...lines.map(l=>c.measureText(l).width));font();
+  if(wide()>w*.9&&name.includes(' ')){const at=[...name.matchAll(/ /g)].map(m=>m.index).sort((a,b)=>Math.abs(a-name.length/2)-Math.abs(b-name.length/2))[0];lines=[name.slice(0,at),name.slice(at+1)];f*=.85;font()}
+  if(wide()>w*.9){f*=w*.9/wide();font()}
+  const lh=f*1.15,bh=lh*lines.length+f*.9,g=c.createLinearGradient(0,y+h-bh,0,y+h);g.addColorStop(0,'#1b082600');g.addColorStop(.35,'#1b0826cc');g.addColorStop(1,'#1b0826f2');c.fillStyle=g;c.fillRect(x,y+h-bh,w,bh);
+  c.textAlign='center';c.fillStyle='#fff4ea';lines.forEach((l,i)=>c.fillText(l,x+w/2,y+h-f*.42-lh*(lines.length-1-i)))}
+function screen(ty,w,wall){const{top,h,w:sw}=screenBox(ty,w,wall),x=-sw/2,y=-wall+top,b=Math.max(2,h*.045),m=S.art,lit=S.lit||0,ink='#1b0826';
+  if(lit&&C.n>.3){const g=c.createRadialGradient(0,y+h/2,h*.3,0,y+h/2,sw*.95);g.addColorStop(0,`rgba(255,244,234,${.34*lit})`);g.addColorStop(1,'#fff4ea00');c.fillStyle=g;c.fillRect(-w/2,y-h*.4,w,h*2.1)}
+  if(ty===4)for(const k of[-.32,.32])R(sw*k-b,y+h,b*2,wall*.2,'#8a5a78');
+  if(ty===3)for(const k of[-.4,.4])L([[sw*k,-wall],[sw*k,y]],'#8fd3e0',Math.max(1.2,b*.5));
+  if(ty===1)R(-b*1.5,-wall,b*3,top,ink);
+  R(x-b,y-b,sw+b*2,h+b*2,ty===2?'#ffcf3f':ink,ty===2?1:b*1.4);
+  if(m?.complete&&m.naturalWidth){const a=m.naturalWidth/m.naturalHeight,cw=a>AR?m.naturalHeight*AR:m.naturalWidth,ch=a>AR?m.naturalHeight:m.naturalWidth/AR;c.imageSmoothingQuality='high';c.drawImage(m,(m.naturalWidth-cw)/2,(m.naturalHeight-ch)/2,cw,ch,x,y,sw,h);if(m.title)caption(m.title,x,y,sw,h)}else{R(x,y,sw,h,'#32102a');if(m?.title)caption(m.title,x,y,sw,h)}
+  if(lit<1)R(x,y,sw,h,`rgba(27,8,38,${(C.n>.5?.62:.16)*(1-lit)})`);
+  if(ty===0){c.fillStyle='#cfe3dc';c.beginPath();c.moveTo(x-b,y+h+b);c.lineTo(-x+b,y+h+b);c.lineTo(-x+b*3.4,y+h+b*3.2);c.lineTo(x-b*3.4,y+h+b*3.2);c.fill();R(x-b*5,y+h+b*3.2,sw+b*10,Math.max(2,b*1.1),'#fff4ea')}}
+// Outside: everyone walks in from the left. Up to 40 guests are drawn one by one, each reaching the door as the count ticks up.
+// Past that it's a crowd that gets wider and denser with the number. S.walk is {from,n,dur,travel}; S.step runs from below 0 to 1, when the last one is in.
+function walkers(t,w,q){const k=S.walk,P=box.x-S.x0,v=P/k.travel,rows=k.n<=8?1:k.n<=40?2:k.n<300?3:k.n<3000?4:6,m=k.n<=40?k.n:Math.round(Math.min(700,40*Math.sqrt(k.n/40),v*k.dur/(w*.4)*rows)),h0=height(k.from),h1=height(k.from+k.n);
+  for(let r=0;r<rows;r++)for(let i=r;i<m;i+=rows){const u=k.n<=40?(height(k.from+i+1)-h0)/(h1-h0):i===m-1?1:(i+rnd(i*7+1)*.9)/m,d=v*k.dur*(u-S.step);if(d<=0||d>P+w)continue;c.drawImage(q[Math.floor(rnd(i+k.from+.5)*24)],box.x-d-w*.4,C.g+w*(.2+r*.3)-w*1.5-Math.abs(Math.sin(t/85+i*1.9))*w*.17,w,w*1.5)}}
+// Whoever didn't fit queues at the door, or crowds round once the roof is off. The far end of the path stays clear for the next arrivals.
+function street(t,over,n){const w=C.ps,q=people(w),door=box.x,draw=(x,y,k,hop)=>c.drawImage(q[Math.floor(rnd(k+.5)*24)],x-w/2,y-w*1.5-hop,w,w*1.5);
+  if(S.walk&&C.up<1)walkers(t,w,q);
+  if(over>0&&C.up<1){const pitch=w*.46,rows=3,right=Math.ceil(Math.max(0,W+w-door-4)/pitch),left=Math.ceil(Math.max(0,door-S.x0)*.4/pitch),max=(right+left)*rows,m=Math.min(max,Math.floor(over<=30?over:30+(max-30)*(1-Math.exp(-(over-30)/(n*2.2+60)))));
+    for(let r=0;r<rows;r++)for(let k=r;k<m;k+=rows){const i=Math.floor(k/rows),near=Math.min(right,left);if(!S.burst)draw(door-w*.8-i%8*pitch*1.3,C.g+w*(.25+r*.34),k,S.party?w*.2*Math.abs(Math.sin(t/140+k)):0);else{const x=i<near*2?(i%2?door-(i>>1)*pitch-w*.7:door+(i>>1)*pitch+w*.7):right>left?door+(i-left)*pitch+w*.7:door-(i-right)*pitch-w*.7;draw(x+(rnd(k)-.5)*pitch,C.g+w*(.25+r*.34),k,(S.moving||S.party?w*.3:w*.05)*Math.abs(Math.sin(t/90+k*1.3)))}}}}
 // ---- the building, cut open so you can see every job ----
 const BW=250,FL=50,wall=['#a98a93','#f0b7a6','#f6c7b1','#f3b3b9','#cfe3dc','#f8d49a','#f0a9a0','#b9dfe6','#c9a5cf','#ffd968'];
 function you(x,y,s,wave){c.save();c.translate(x,y);c.scale(s,s);R(-4,-9,3,9,'#32102a');R(1,-9,3,9,'#32102a');R(-6,-23,12,15,'#fff9f0',4);c.fillStyle='#d92b3a';c.beginPath();c.moveTo(-1.6,-22);c.lineTo(1.6,-22);c.lineTo(2.2,-13);c.lineTo(0,-11);c.lineTo(-2.2,-13);c.fill();O(0,-28,5,'#e3a57e');c.fillStyle='#7a3b22';c.beginPath();c.arc(0,-29,5.4,Math.PI*.95,Math.PI*2.05);c.fill();L([[6,-20],wave?[11,-29-2*Math.sin(performance.now()/130)]:[8,-12]],'#fff9f0',3.4);c.restore()}
@@ -127,7 +147,7 @@ function paint(t=performance.now()){if(from){const k=Math.min(1,(t-t0)/dur),e=k<
   const d=Math.min(devicePixelRatio||1,2);c.setTransform(d,0,0,d,0,0);c.save();if(S.shake>0){S.shake-=.4;c.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake)}sky();if(C.bx>-BW*C.bs&&C.bx<W)building(t);party(t);strip(t);c.restore();if(S.weed!=null){const x=S.weed,y=C.g+C.ps*.7-14-Math.abs(Math.sin(t/160))*14;c.save();c.translate(x,y);c.rotate(t/130);for(let i=0;i<7;i++){c.strokeStyle='#d99f5c';c.lineWidth=1.8;c.beginPath();c.ellipse(0,0,14,5+i*1.3,i*.52,0,7);c.stroke()}c.restore()}api.onpaint?.();}
 function loop(t){paint(t);raf=live||from?requestAnimationFrame(loop):0}
 const wake=()=>{if(!raf)raf=requestAnimationFrame(loop)};
-const api={S,C,boss,venue:()=>box,typeOf,drive,cars,BW,FL,floorY,size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;sheets.clear();Fx.fxSize()},go(o,ms){if(ms){from={};to=o;for(const i in o)from[i]=C[i];t0=performance.now();dur=ms}else{from=null;Object.assign(C,o)}wake()},live(v){live=v;wake()},paint:wake,get moving(){return!!from}};
+const api={S,C,boss,venue:()=>box,typeOf,BW,FL,floorY,size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;sheets.clear();Fx.fxSize()},go(o,ms){if(ms){from={};to=o;for(const i in o)from[i]=C[i];t0=performance.now();dur=ms}else{from=null;Object.assign(C,o)}wake()},live(v){live=v;wake()},paint:wake,get moving(){return!!from}};
 const Fx=(()=>{
 // Money, confetti and fireworks, on one canvas over everything. Runs only while something is in the air.
 const fx=$('fx'),g=fx.getContext('2d');let bits=[],raf=0,last=0,FW=0,FHh=0;

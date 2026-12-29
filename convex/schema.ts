@@ -18,6 +18,7 @@ export default defineSchema({
     shots: v.array(v.array(v.string())), video: v.union(v.null(), v.string()),
     poster: v.union(v.null(), v.string()), bg: v.union(v.null(), v.string()),
     marketing: v.string(), earlier: v.string(),
+    cover: v.optional(v.string()), // a screenshot to show instead of Steam's header, when the header hints at what happened after launch
     html: v.optional(v.string()), // the full description, from clean.mjs. Older rows have only the plain text in about.
   }).index("by_app", ["app"]),
 

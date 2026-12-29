@@ -40,16 +40,16 @@ export const unsafe = internalMutation({
   },
 });
 
-// Marketing notes and full descriptions, for games we already have.
+// Marketing notes, full descriptions and replacement covers, for games we already have.
 export const pages = internalMutation({
-  args: { rows: v.array(v.object({ app: v.string(), marketing: v.optional(v.string()), html: v.optional(v.string()) })) },
+  args: { rows: v.array(v.object({ app: v.string(), marketing: v.optional(v.string()), html: v.optional(v.string()), cover: v.optional(v.string()) })) },
   handler: async (ctx, { rows }) => {
     few(rows);
     const result = { changed: 0, same: 0, missing: [] as string[] };
-    for (const { app, marketing, html } of rows) {
+    for (const { app, marketing, html, cover } of rows) {
       const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", app)).unique();
       if (!page) { result.missing.push(app); continue; }
-      const next = { ...marketing !== undefined && { marketing }, ...html !== undefined && { html } };
+      const next = { ...marketing !== undefined && { marketing }, ...html !== undefined && { html }, ...cover !== undefined && { cover } };
       if (Object.entries(next).every(([k, x]) => page[k as keyof typeof page] === x)) { result.same++; continue; }
       await ctx.db.patch("pages", page._id, next);
       result.changed++;
