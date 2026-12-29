@@ -48,7 +48,7 @@ The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because
 
     node load.mjs <days|unsafe|notes|descriptions|histories|ai> <file> <deployment> [most rows]
 
-`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. A game without one still works, but its launch shows no dates.
+`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `app.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. A game without one still works, but its launch night plays as one beat with no label.
 
 `ai` guesses are marked `source: "ai"` and drop out of a game's chart once it has 30 human ones. `npx convex run guesses:removeAi` takes them out.
 

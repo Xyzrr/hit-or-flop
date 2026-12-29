@@ -100,29 +100,24 @@ async function commit(){if(mode!=='read'||guess==null||B.contains('stamped'))ret
   setMode('launch');V.desk=false;B.add('stamped');void $('file').offsetWidth;B.add('away');World.pose('meh');World.look(1);V.count=0;when('');mood(null);setCount(0);bar();boxes();World.live(true);World.go(camera(),1000);await wait(1150);if(my!==token)return;
   Snd.doors();await wait(560);if(my!==token)return;climb(my)}
 const setCount=v=>{V.count=v;const t=num(v);$('count').textContent=t;$('big').style.setProperty('--len',Math.max(3,t.length));$('unit').textContent=v===1?'review':'reviews'},mood=p=>{V.pct=p==null?1:p/100;const e=$('mood');e.hidden=p==null;if(p!=null)e.lastChild.textContent=p+'%'},when=t=>{const e=$('when');e.textContent=t;e.className='';void e.offsetWidth;e.className='pop'};
-// The guests arrive the way the reviews really did: each step is a real week or month from Steam's review history.
-// The history can be a few reviews off our count, so it's scaled to end on the exact number. How long each step takes on screen is ours.
+// Real reviews per week or month, from Steam. They can be a few off our count, so they're scaled to end on the exact number.
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const past=id=>{const H=FACTS[id]?.history;if(!H||!H.up?.length)return null;const n=H.up.map((x,i)=>x+(H.down[i]||0)),sum=n.reduce((a,b)=>a+b,0);return sum?{...H,n,sum}:null};
-function history(id,count){const H=past(id);if(!H)return guessPace(count);
-  const {sum}=H,pct=FACTS[id].pct,t0=Date.parse(H.from),last=Date.parse(H.end),big=Math.max(1,...H.n.slice(1)),off=pct==null?0:pct-H.up.reduce((a,b)=>a+b,0)/sum*100;let c=0,u=0;
-  const steps=H.n.map((n,i)=>{const a=c;c+=n;u+=H.up[i];const good=pct!=null&&c>=10?Math.round(Math.max(0,Math.min(100,u/c*100+off*c/sum))):null; // like Steam, no rating under 10 reviews
-    const from=Math.round(a/sum*count),to=Math.round(c/sum*count),d=new Date(t0);let label;
-    if(H.by==='month'){d.setUTCMonth(d.getUTCMonth()+i);label=`${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}`}
-    else{d.setUTCDate(d.getUTCDate()+i*7);const e=new Date(Math.min(last,+d+6*864e5)),m=MON[d.getUTCMonth()],m2=MON[e.getUTCMonth()];label=`${m} ${d.getUTCDate()}${+e===+d?'':'–'+(m2===m?'':m2+' ')+e.getUTCDate()}, ${e.getUTCFullYear()}`}
-    return{label,pct:good,from,to,n,bus:n>2&&(i===0||(n>H.n[i-1]*1.5&&n>=sum*.02)),w:n?.3+Math.sqrt(n/big):0}});
-  // quiet stretches go by together, a little longer when they're longer
-  for(let i=0;i<steps.length;){if(steps[i].n){i++;continue}let j=i;while(j<steps.length&&!steps[j].n)j++;for(let k=i;k<j;k++)steps[k].w=Math.min(1.3,.4*(j-i)**.5)/(j-i);i=j}
-  const W=steps.slice(1).reduce((a,x)=>a+x.w,0)||1;steps.forEach((x,i)=>x.ms=i?x.w/W*Math.min(3.8,W*1.2):0);return steps}
-// Without a history there are no dates and no percent, only a few pauses on the way up.
-function guessPace(count){const e=height(count),cuts=[];for(let x=rnd(.12,.3);x<e-.05;x+=rnd(.14,.3))cuts.push(Math.min(count,Math.floor(valueAt(x))));cuts.push(count);let a=0;return cuts.map((to,i)=>{const s={label:'',pct:null,from:a,to,n:Math.max(1,to-a),bus:to>a,ms:i?rnd(300,900)/1000:0};a=to;return s})}
-function climb(my){const steps=history(game.id,out.count),mark=height(guess);let i=-1,p=0,s=0,h0=0,h1=0,dur=0,wait=0,last=performance.now(),beat=0,step=0,near=false,over=false,ended=0;Snd.motorOn();
-  const begin=()=>{const x=steps[++i],was=V.moving;V.flow=Math.min(9,x.to-x.from);p=0;h0=height(x.from);h1=height(x.to);dur=x.ms+(h1-h0)*2.7;wait=x.bus&&x.to>x.from?.6:0;const slow=dur>.3||i===0;if(slow)when(x.label);else{$('when').textContent=x.label;$('when').className=''}if(i===0)mood(null);
-    if(wait){World.drive(true);Snd.bus()}else if(!x.n&&was){Snd.hush();if(dur>.25)Snd.cricket()}if(x.n&&slow&&i)Snd.bell()};begin();
+// Launch night plays in two beats: the first week, then everything since. Steam's history starts when the game could first be played:
+// on release day or a day or two after, or earlier when it began in early access.
+function beats(g,count){const H=past(g.id),one=[{label:'',pct:null,from:0,to:count}],out=Date.parse(g.out+' UTC');if(!H||isNaN(out))return one;
+  const pct=FACTS[g.id].pct,d=Math.round((Date.parse(H.from)-out)/864e5),month=H.by==='month',f=new Date(H.from),o=new Date(out),same=f.getUTCFullYear()===o.getUTCFullYear()&&f.getUTCMonth()===o.getUTCMonth(),early=month?!same&&d<0:d<-1;
+  if(!early&&(month?!same:d>2&&d<7))return one; // the first period isn't the first week, so don't call it that
+  const none=!month&&d>=7,n=none?0:H.n[0],to=Math.round(n/H.sum*count),label=month&&!early&&o.getUTCDate()>3?`${MON[f.getUTCMonth()]} ${f.getUTCFullYear()}`:`First ${H.by}${early?' of early access':''}`;
+  return[{label,pct:pct!=null&&n>=10?Math.round(H.n.length>1?H.up[0]/n*100:pct):null,from:0,to},{label:'Now',pct,from:to,to:count}]}
+function climb(my){const steps=beats(game,out.count),mark=height(guess);let i=-1,p=0,s=0,h0=0,h1=0,dur=0,wait=0,last=performance.now(),beat=0,step=0,near=false,over=false,ended=0,lull=0;Snd.motorOn();
+  // Both beats open the same way, with headlights. The bus only stops if somebody is on it, so the pause gives nothing away.
+  const begin=()=>{const x=steps[++i],any=x.to>x.from;V.flow=Math.min(9,x.to-x.from);p=0;h0=height(x.from);h1=height(x.to);dur=any?.35+(h1-h0)*2.7:.4;wait=.65;when(x.label);if(i)Snd.bell();else mood(null);World.drive(any);any?Snd.bus():Snd.pass()};begin();
   const frame=t=>{if(my!==token){Snd.motorOff();return}const dt=Math.min(.034,(t-last)/1000);last=t;let v=0;
     if(ended){V.moving=false;if((ended-=dt)<=0){Snd.motorOff();return out.jackpot?jackpot(my):land()}}
-    else if(wait>0){V.moving=false;if((wait-=dt)<=0){Snd.brake();Snd.surge()}}
-    else{let q=dt/Math.max(.02,dur);const d=mark-s,rise=h1-h0;if(rise>0&&d>-.004&&d<.022)q=Math.min(q,.07*dt/rise);if(rise>0&&p>.85&&rise>.05)q*=.45;p=Math.min(1,p+q);const s1=h0+rise*p;v=(s1-s)/dt;s=s1;V.moving=rise>0;if(p>=.5||h1===h0)mood(steps[i].pct);if(p>=1){if(i===steps.length-1){ended=1.1;Snd.hush()}else begin()}}
+    else if(wait>0){V.moving=false;if((wait-=dt)<=0&&steps[i].to>steps[i].from){Snd.brake();Snd.surge()}}
+    else if(lull>0){V.moving=false;if((lull-=dt)<=0)begin()}
+    else{let q=dt/Math.max(.02,dur);const d=mark-s,rise=h1-h0;if(rise>0&&d>-.004&&d<.022)q=Math.min(q,.07*dt/rise);if(rise>0&&p>.85&&rise>.05)q*=.45;p=Math.min(1,p+q);const s1=h0+rise*p;v=(s1-s)/dt;s=s1;V.moving=rise>0;if(p>=.5||h1===h0)mood(steps[i].pct);if(p>=1){if(i===steps.length-1){ended=.9;Snd.hush()}else{lull=1.15;Snd.hush();Snd.cricket()}}}
     const x=steps[i],val=ended?out.count:s>=h1-1e-9&&p>=1?x.to:Math.max(V.count,Math.min(x.to,Math.floor(valueAt(s)+1e-6)));if(val!==V.count)setCount(val);if(s*26>step+1){step=Math.floor(s*26);Snd.floor(s)}Snd.motor(Math.min(1,v/.36));
     const d=mark-s,ov=val-guess;
     if(!V.burst&&ov>6&&outcome(guess,val).tier<4)burst();
@@ -141,7 +136,7 @@ function gap(o,rv){const e=$('how'),pc=v=>height(v)*100,a=pc(o.guess),b=pc(o.cou
 function stats(g,n){const F=FACTS[g.id]||{},H=past(g.id),e=$('stats'),price=parseFloat(String(g.price).replace(/[^0-9.]/g,''))||0,short=v=>v>=1e6?+(v/1e6).toPrecision(2)+'M':v>=1e3?+(v/1e3).toPrecision(2)+'k':num(+v.toPrecision(2)),range=(a,b,u='')=>`~${u}${short(a)}–${u}${short(b)}`,L=n?[[range(n*30,n*50),'copies sold']]:[];
   if(price&&n)L.push([range(n*18*price,n*30*price,'$'),'revenue']);const wk=F.week??(H?.by==='week'&&g.out&&H.from===new Date(Date.parse(g.out+' UTC')||0).toISOString().slice(0,10)?Math.round(H.n[0]/H.sum*100):null);if(wk!=null)L.push([wk+'%','in week one']);if(F.play!=null)L.push([F.play<1?Math.round(F.play*60)+' min':F.play+' hrs','typical playtime']);if(F.now!=null)L.push([num(F.now),'playing now']);
   e.innerHTML='';for(const[v,l]of L){const d=h('div');d.append(h('b','',v),h('span','',l));e.append(d)}
-  const c=$('past');c.innerHTML='';if(!H)return;const m=Math.max(...H.n),st=history(g.id,n),y=t=>t.replace(/–.*?,/,',');const bars=h('div','bars');H.n.forEach((x,i)=>{const b=h('i');b.style.height=x?Math.max(2,x/m*38)+'px':'0';b.style.setProperty('--up',x?H.up[i]/x*100+'%':'0%');bars.append(b)});const k=h('div','ends');k.append(h('span','',y(st[0].label)),h('span','',`reviews per ${H.by}`),h('span','',y(st.at(-1).label)));c.append(bars,k);bars.ariaHidden='true'}
+  const c=$('past');c.innerHTML='';if(!H)return;const m=Math.max(...H.n),day=k=>{const d=new Date(H.from),w=H.by==='week';w?d.setUTCDate(d.getUTCDate()+k*7):d.setUTCMonth(d.getUTCMonth()+k);return`${MON[d.getUTCMonth()]} ${w?d.getUTCDate()+', ':''}${d.getUTCFullYear()}`};const bars=h('div','bars');H.n.forEach((x,i)=>{const b=h('i');b.style.height=x?Math.max(2,x/m*38)+'px':'0';b.style.setProperty('--up',x?H.up[i]/x*100+'%':'0%');bars.append(b)});const k=h('div','ends');k.append(h('span','',day(0)),h('span','',`reviews per ${H.by}`),h('span','',day(H.n.length-1)));c.append(bars,k);bars.ariaHidden='true'}
 const POSE=[o=>o.low?['shock']:['sulk'],o=>o.low?['shock']:['sulk'],()=>['meh'],()=>['glad'],()=>['joy'],()=>['joy']];
 function land(){const my=++token,o=out,first=mode!=='result',i=run.i;Snd.motorOff();setMode('result');$('jack').className='';V.flame=false;V.moving=false;World.C.up=0;sheet.reveal();
   setCount(o.count);V.cap=o.guess;if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;World.cars.length=0;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.up}`;
