@@ -202,7 +202,7 @@ function drawGame() {
   $('played').ariaPressed = String(stage === 'played');
   $('played').disabled = missing(a) > 0 || (done && !started(a.played));
   // The first guess locks once the second begins, so playing can't change it.
-  const locked = done || (stage === 'before' && started(a.played));
+  const locked = busy || done || (stage === 'before' && started(a.played));
   const rate = r?.pct == null ? null : step(RATE_STEPS, r.pct);
   options('count', COUNT_STEPS, r && step(COUNT_STEPS, r.n), locked);
   options('rate', RATE_STEPS, rate, locked || mine.count === 0);
@@ -213,7 +213,7 @@ function drawGame() {
     hasDemo(g) ? 'Play the demo, then ' : 'Play it, then ', el('button', { onclick: () => pick('played') }, 'guess again'), ', or reveal now.']);
   const left = missing(a) || (started(a.played) ? missing(a.played) : 0);
   $('reveal').disabled = left > 0 || !!busy;
-  $('reveal').textContent = left ? `Pick ${left} more` : 'Reveal';
+  $('reveal').textContent = left ? `Pick ${left} more` : 'Fire missile';
   if (done) answer(r, rate, mine);
 
   const now = games(), i = LIST.indexOf(g), n = now.indexOf(g);
@@ -269,6 +269,7 @@ function drawList() {
   $('list').scrollTop = top;
 }
 function draw() {
+  Strike.status(S.battle);
   const now = games(), G = S.guesses;
   $('empty').hidden = now.length > 0;
   $('game').hidden = !now.length;
@@ -314,20 +315,27 @@ for (const s of ['before', 'played']) $(s).onclick = () => { pick(s); $(s).focus
 $('why').oninput = e => change({ why: e.target.value });
 $('reveal').onclick = async () => {
   const game = g, a = all(), played = started(a.played) ? { count: a.played.count, rate: a.played.rate ?? null } : null;
+  if (busy || a.done) return;
   busy = true;
+  $('v').pause();
+  Strike.start(COUNT_STEPS[(played ?? a).count][1], S.battle, (played ?? a).count);
   $('reveal').disabled = true;
   $('oops').hidden = true;
   try {
     S.answers[game.id] = await server.mutation(api.guesses.reveal, { player: S.player, app: game.id, count: a.count, rate: a.rate ?? null, played });
-    S.guesses[game.id] = { ...S.guesses[game.id], done: true };
+    S.guesses[game.id] = { ...a, done: true };
+    const actual = S.answers[game.id].n;
+    S.battle = Strike.score(S.battle, (played ?? a).count, step(COUNT_STEPS, actual));
     save();
   } catch {
+    Strike.close();
     if (g === game) { $('oops').textContent = 'Couldn\'t get the answer. Your guess is saved, so try again.'; $('oops').hidden = false; }
     return;
   } finally {
     busy = false;
     if (g === game) $('reveal').disabled = false;
   }
+  await Strike.resolve(S.battle, S.answers[game.id].n);
   if (g !== game) return draw();
   $('panel').classList.add('fresh');
   if (!played) stage = 'before';
@@ -346,6 +354,7 @@ $('reset').onclick = () => {
   $('reset').textContent = 'Clear guesses';
   S.guesses = {};
   S.answers = {};
+  delete S.battle;
   // A new player id, so the same games can be guessed afresh.
   S.player = crypto.randomUUID?.() ?? S.player;
   save();

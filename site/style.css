@@ -84,3 +84,30 @@ footer{padding-top:50px!important;padding-bottom:30px!important;font-size:12px;c
 @media(max-width:960px){#top,#below{grid-template-columns:minmax(0,1fr)}#glance{padding:0 12px 14px}#art{display:none}#features{margin-top:10px}}
 @media(max-width:560px){#bar{width:calc(100% - 16px);gap:0 14px}#filter button{padding:0 8px}.wide{padding:0 12px}#menu{margin-left:-12px}main.wide{padding:0 8px}#stats{gap:12px 24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* Low Sun */
+#hunt,#strike{color:#ffedcb;background:#30151f url(harbor.webp) center 90%/cover;font:italic 16px Georgia,serif}
+#hunt .wide,#hud{display:flex;align-items:center;gap:clamp(8px,2vw,26px);min-height:48px}
+#hunt span{white-space:nowrap}
+#hp{flex:1;height:14px;appearance:none;background:#30151f;border:1px solid #ffe4b7}
+#hp::-webkit-meter-bar{background:transparent;border:0;border-radius:0;height:100%}
+#hp::-webkit-meter-optimum-value{background:#ef552e}
+#hp::-moz-meter-bar{background:#ef552e}
+#sound{font:12px Arial,sans-serif;color:inherit}
+#strike{width:100vw;max-width:none;height:100dvh;max-height:none;border:0;padding:0;overflow:hidden}
+body:has(#strike[open]){overflow:hidden}
+#strike::backdrop{background:#23131c}
+#battle{display:block;width:100%;height:calc(100% - clamp(104px,17vh,155px))}
+#hud{position:absolute;inset:0 0 auto;padding:1vh 5vw 4vh;background:linear-gradient(#260917ab,transparent);font-size:clamp(14px,2vw,28px)}
+#hud .wide{width:100%;padding:0;max-width:none}
+#hud #sound{display:none}
+#outcome{display:flex;align-items:center;justify-content:space-between;padding:0 6vw;height:clamp(104px,17vh,155px);gap:12px;background:#24121be8;border-top:1px solid #ffc98966}
+#impact{font:italic clamp(22px,3.7vw,55px)/1 Georgia,serif;color:#ffe4ae;margin:0 0 8px}
+#distance{font:clamp(13px,1.45vw,22px) Arial,sans-serif;color:#ffd8ad}
+#advance,#panel #reveal:enabled{background:#b8321d;color:#fff1d3;border:1px solid #ffab69;padding:10px 16px;font:bold 14px Arial,sans-serif;white-space:nowrap}
+#advance:hover,#panel #reveal:enabled:hover{background:#dc4726}
+@media(max-width:540px){#hunt{font-size:13px}#outcome{padding:0 4vw}#advance{padding:10px}#battle{height:calc(100% - 150px)}#outcome{height:150px}}
+#hud #hunt{width:100%;background:none}
+#hud #hp{height:clamp(10px,1.3vw,20px);background:#40131e88}
+#hud #hp::-webkit-meter-optimum-value{background:#ffcf90}
+#hud #hp::-moz-meter-bar{background:#ffcf90}
