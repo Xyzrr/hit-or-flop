@@ -18,7 +18,7 @@ const walrus=`<svg class="walrus" viewBox="0 0 120 116" aria-hidden="true"><g cl
 $('walrus').innerHTML=walrus;
 const cv=$('world');let c=cv.getContext('2d');let W=0,H=0;
 // Camera: g ground line, lx/lw the slider, vx/vw/vh the middle and biggest size of the venue, ps size of a person on the street, n night 0..1, up lift-off in px.
-const C={g:500,lx:0,lw:300,ps:14,n:0,up:0,vx:0,vw:300,vh:150,gb:9999},S={cap:null,count:0,flame:false,party:false,moving:false,burst:false,balloon:false,shake:0,walk:null,step:0,floods:[]};
+const C={g:500,lx:0,lw:300,ps:14,n:0,up:0,vx:0,vw:300,vh:150,gb:9999},S={cap:null,count:0,flame:false,party:false,moving:false,burst:false,balloon:false,shake:0,walk:null,step:0,last:0,size:20};
 let from=null,to=null,t0=0,dur=0,raf=0,live=false;
 const mix=(a,b,t)=>a+(b-a)*t,hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),memo={};
 const col=(d,n)=>{const k=d+n+C.n.toFixed(2);if(memo[k])return memo[k];const a=hex(d),b=hex(n);return memo[k]=`rgb(${a.map((v,i)=>Math.round(mix(v,b[i],C.n)))})`};
@@ -33,8 +33,8 @@ const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5;return x-Math.floor(x)};
 // Past that the stands show the crowd in proportion, and the front row stays exact: the first eight guests, and the last eight seats to fill.
 const typeOf=n=>n<32?0:n<317?1:n<3163?2:n<31623?3:4,KINDS=[{lo:1,hi:31,wall:'#f6c7b1',step:'#e9b09c',seat:'#c0566f',shell:'#ee7d92'},{lo:32,hi:316,wall:'#6b2350',step:'#571a42',seat:'#a5476a',shell:'#b4395a'},{lo:317,hi:3162,wall:'#8f1f3c',step:'#7a1832',seat:'#c74058',shell:'#f0b7a6'},{lo:3163,hi:31622,wall:'#3f1c5c',step:'#33154c',seat:'#6d4390',shell:'#5fb0bf'},{lo:31623,hi:250000,wall:'#2c5563',step:'#234753',seat:'#4a7f8d',shell:'#f3c9cf'}];
 let box={x:0,w:0,h:0,top:0},plan=null,planKey='';
-function layout(n,w,h,cap=.36){const k=n+'|'+Math.round(w)+'|'+Math.round(h);if(k===planKey||plan?.n===n&&from&&plan.N>600)return plan;planKey=k;const cell=(devicePixelRatio||1)>=1.5?1.75:2.3,max=Math.max(100,w*h/cell**2/1.1),N=Math.min(n,Math.floor(max));
-  let a=Math.min(Math.sqrt(w*h/Math.max(1,N)),h*cap,w*.3);while(Math.floor(w/a)*Math.floor(h/a)<N)a*=.985;
+function layout(n,w,h,cap=.36){const k=n+'|'+Math.round(w)+'|'+Math.round(h);if(k===planKey||plan?.n===n&&from&&plan.N>600)return plan;planKey=k;const cell=W<700?3.4:Math.max(4.2,W/300),max=Math.max(100,w*h/cell**2/1.1),N=Math.min(n,Math.floor(max));
+  let a=Math.min(Math.sqrt(w*h/Math.max(1,N)),h*cap,w*.3,C.ps*1.3);while(Math.floor(w/a)*Math.floor(h/a)<N)a*=.985;
   let cols=Math.floor(w/a),rows=Math.ceil(N/cols);if(rows>1&&N/cols<3){cols=Math.ceil(N/rows)}const px=Math.min(w/cols,a*1.35),py=Math.min(h/rows,a*1.25),X=new Float32Array(N),Y=new Float32Array(N),o=new Float32Array(N);
   for(let i=0;i<N;i++){const row=Math.floor(i/cols),inRow=row===rows-1?N-row*cols:cols;X[i]=(i%cols-(inRow-1)/2)*px;Y[i]=-row*py;o[i]=row*.5/rows+rnd(i+n%97)}
   const order=Uint32Array.from(X.keys()).sort((p,q)=>o[p]-o[q]),rank=new Uint32Array(N);order.forEach((i,j)=>rank[i]=j);
@@ -50,7 +50,7 @@ function drawStill(P,K,fill,w,h,drop,t){const S0=P.still,a=P.a,g0=S0.seats.getCo
 const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
 // Guests who didn't like the game sit there, dimmed and still: as many as gave it a thumbs down.
 function sit(p,x,y,a,k,hop,squash){const sad=rnd(k*2.3+11)>(S.pct??1);if(sad){hop=0;c.globalAlpha=.42}const q=people(a,true),m=q[Math.floor(rnd(k*1.7+3)*24)];c.drawImage(m,0,0,m.width,m.height*.78,x-a/2,y-a*1.13-hop,a,a*1.17);c.globalAlpha=1}
-function party(t){if(S.cap==null||C.vx>W*1.6)return;const n=S.cap,ty=typeOf(Math.max(1,n)),K=KINDS[ty],f=clampN(Math.log(Math.max(1,n)/K.lo)/Math.log(K.hi/K.lo),0,1),w=C.vw*(ty?.7+.3*f:.42+.5*f),h=C.vh*(ty?.74+.26*f:.62+.3*f),x=C.vx-w/2,over=Math.max(0,S.count-n),ratio=over/Math.max(4,n),lift=S.burst?clampN(Math.log2(1+ratio)/4,0,1)*h*.2:0,jig=S.burst&&(S.moving||S.party)?Math.sin(t/40)*2.5:0,roof=h*[.26,.13,.2,.2,.08][ty];
+function party(t){if(S.cap==null||C.vx>W*1.6)return;const n=S.cap,ty=typeOf(Math.max(1,n)),K=KINDS[ty],f=clampN(Math.log(Math.max(1,n)/K.lo)/Math.log(K.hi/K.lo),0,1),w=C.vw*(ty?.7+.3*f:.42+.5*f),h=C.vh*(ty?.74+.26*f:.62+.3*f),x=C.vx-w/2,over=Math.max(0,S.count-n),lift=S.burst?h*.02:0,jig=S.burst&&(S.moving||S.party)?Math.sin(t/40)*2.5:0,roof=h*[.26,.13,.2,.2,.08][ty];
   const wt=clampN(h*.045,4,14),bulge=over>0&&!S.burst?Math.min(8,over)*.5:0;box={x,w,h,top:C.g-h-lift};
   c.save();c.translate(C.vx,C.g-C.up);
   if(S.flame){const fl=h*.55+16*Math.sin(t/25),g=c.createLinearGradient(0,0,0,fl);g.addColorStop(0,'#fff');g.addColorStop(.3,'#ffd968');g.addColorStop(.75,'#ff7a4d');g.addColorStop(1,'#ff7a4d00');c.fillStyle=g;for(const k of[-.3,0,.3]){c.beginPath();c.roundRect(w*k-w*.09,2,w*.18,fl*(k?.8:1),[0,0,40,40]);c.fill()}}
@@ -62,14 +62,13 @@ function party(t){if(S.cap==null||C.vx>W*1.6)return;const n=S.cap,ty=typeOf(Math
   // the stands
   if(ty>1)for(let r=P.rows-1;r>=0;r--){const y=-r*P.py-drop,sw=ty===4?w*(.9+.1*(r+1)/P.rows):iw;R(-sw/2,y-P.py*.14,sw,P.py+1,r%2?K.step:K.wall)}
   const got=Math.min(S.count,n),fill=P.N===n?got:Math.floor(got/n*P.N),a=P.a,bob=S.party?a*.2:0;
+  S.size=P.a*iw*.95/P.w;
   if(P.still)drawStill(P,K,fill,iw*.95,seatH,drop,t);
   else for(let i=P.N-1;i>=0;i--){const X=P.X[i],y=P.Y[i]-drop,k=P.rank[i],row=Math.floor(i/P.cols);
     if(k<fill){const fresh=S.moving&&k>fill-1-Math.max(3,P.N*.03);sit(P,X,y,a,i,fresh?a*.22*Math.abs(Math.sin(t/60+i)):bob*Math.abs(Math.sin(t/150+i*2.1)))}
     if(ty===0||a>9){R(X-a*.36,y-a*.5,a*.72,a*.42,K.seat,a*.14);if(a>20){R(X-a*.3,y-a*.1,a*.07,a*.12,'#5e1a40');R(X+a*.23,y-a*.1,a*.07,a*.12,'#5e1a40')}}else R(X-a*.3,y-a*.42,a*.6,a*.3,K.seat);
     if(ty<2&&a>9&&i%P.cols===0){const m=(row===P.rows-1?P.N-row*P.cols:P.cols),half=(m-1)/2*P.px+a*.56,th=a*.13;R(-half,y-a*.3,half*2,th,ty?'#d99f5c':'#fff4ea',2);R(-half+a*.12,y-a*.3+th,a*.09,a*.3-th,ty?'#8a5a34':'#e8c9b8');R(half-a*.21,y-a*.3+th,a*.09,a*.3-th,ty?'#8a5a34':'#e8c9b8')}}
   if(S.balloon&&S.count<n){const bx=w*.41,by=-wall*.5+Math.sin(t/700)*4,z=clampN(h*.05,7,18);L([[bx,by+z],[bx-z*.3,by+z*3],[bx+z*.2,by+z*5]],'#fff4ea',1.2);O(bx,by,z,'#d92b3a');O(bx-z*.35,by-z*.35,z*.2,'#ffb5bd')}
-  // the crush: heads fill the gap when the roof comes off
-  if(lift>4){const q=clampN(clampN(h*.06,7,22)*Math.pow(40/Math.max(40,over),.17),4.5,22),m=Math.floor(iw/(q*.6)),rs=Math.ceil(lift*.75/(q*.5));for(let r=rs;r>=0;r--)for(let i=0;i<=m;i++)sit(P,-iw/2+i*q*.6+(r&1?q*.3:0),-wall-lift*.05-r*q*.5+q*.3,q,i*7+r,S.moving||S.party?q*.25*Math.abs(Math.sin(t/80+i*1.7)):0)}
   shell(ty,K,w,wall,h,roof,wt,lift,jig,bulge,t);c.restore();
   if(C.ps>18||S.count)street(t,over)}
 function decor(ty,w,wall,h,wt,t,f){const z=wall;
@@ -110,20 +109,22 @@ function screen(ty,w,wall){const{top,h,w:sw}=screenBox(ty,w,wall),x=-sw/2,y=-wal
   if(S.ambient){R(x,y,sw,h,'#32102a');c.font=`${h*.78}px "Yeseva One",Georgia,serif`;c.textAlign='center';c.fillStyle='#ffd968';c.fillText('?',0,y+h*.78)}else if(m?.complete&&m.naturalWidth){const a=m.naturalWidth/m.naturalHeight,cw=a>AR?m.naturalHeight*AR:m.naturalWidth,ch=a>AR?m.naturalHeight:m.naturalWidth/AR;c.imageSmoothingQuality='high';c.drawImage(m,(m.naturalWidth-cw)/2,(m.naturalHeight-ch)/2,cw,ch,x,y,sw,h);if(m.title)caption(m.title,x,y,sw,h)}else{R(x,y,sw,h,'#32102a');if(m?.title)caption(m.title,x,y,sw,h)}
   if(lit<1)R(x,y,sw,h,`rgba(27,8,38,${(C.n>.5?.62:.16)*(1-lit)})`);
   if(ty===0){c.fillStyle='#cfe3dc';c.beginPath();c.moveTo(x-b,y+h+b);c.lineTo(-x+b,y+h+b);c.lineTo(-x+b*3.4,y+h+b*3.2);c.lineTo(x-b*3.4,y+h+b*3.2);c.fill();R(x-b*5,y+h+b*3.2,sw+b*10,Math.max(2,b*1.1),'#fff4ea')}}
-// Outside: everyone walks in from the left, one person for each review. Up to 40 are full size and reach the door as the count ticks up.
-// Past that the camera pulls back: people get smaller and fill more of the ground. S.walk is {from,n,dur,travel}; S.step runs from below 0 to 1, when the last one is in.
-const ground=()=>Math.max(20,Math.min(H-C.g-8,C.gb||1e4)),sizeOf=(n,area)=>Math.max(2.4,Math.min(C.ps*Math.pow(40/Math.max(40,n),.25),Math.sqrt(area/(.35*Math.max(1,n)))));
-const ROWS=n=>n<=8?1:n<=40?2:3;
-function walkers(t){const k=S.walk,door=box.x,P=Math.max(60,door),span=P/k.travel*k.dur;
-  if(k.n>300&&Crowd.on){const vis=k.n*Math.min(1,k.travel/k.dur),w=sizeOf(k.n,ground()*P/Math.min(1,k.travel/k.dur)),band=clampN(.35*w*w*vis/P,w*1.6,ground()-w*.25);Crowd.draw({mode:0,n:k.n,w,g:C.g,band,door,span,step:S.step,t:t/1000,hop:.17,seed:1+k.from%50});return}
-  const w=C.ps*Math.pow(40/Math.max(40,k.n),.25),q=people(w),m=Math.min(k.n,700),rows=k.n<=40?ROWS(k.n):Math.min(9,Math.ceil(m*Math.min(1,k.travel/k.dur)*w*.5/P)+1),h0=height(k.from),h1=height(k.from+k.n);
-  for(let r=0;r<rows;r++)for(let i=r;i<m;i+=rows){const u=k.n<=40?(height(k.from+i+1)-h0)/(h1-h0):i===m-1?1:(i+rnd(i*7+1)*.9)/m,d=span*(u-S.step);if(d<=0||d>P+w)continue;const f=Math.min(1,.15+d/(P*.35));c.drawImage(q[Math.floor(rnd(i+k.from+.5)*24)],door-d-w*.4,C.g+w*(.2+r*.32*f)-w*1.5-Math.abs(Math.sin(t/85+i*1.9))*w*.17,w,w*1.5)}}
-// Whoever didn't fit waits at the door, or floods the ground once the roof is off. S.floods has a group for each beat: {at,n,full}.
-// Until the last beat the far end of the path stays clear for the next arrivals.
-function flood(t,over){const door=box.x,mid=S.burst?C.vx:door-10,hop=S.moving||S.party?.26:0;for(const f of S.floods){const got=Math.min(f.n,over-f.at);if(got<=0)continue;const xl=S.burst&&f.full?-8:door*.62,xr=S.burst?W+8:door-4,G=ground(),w=sizeOf(f.n,G*(xr-xl)),area=.35*w*w*f.n,band=clampN(area/(S.burst?box.w*1.15:xr-xl),w*1.2,G-w*.25),wide=clampN(area/band,Math.min(box.w*1.15,xr-xl),xr-xl);let a=mid-wide/2,b=mid+wide/2;if(a<xl){b+=xl-a;a=xl}if(b>xr){a=Math.max(xl,a-(b-xr));b=xr}
-    if(Crowd.on&&f.n>30)Crowd.draw({mode:1,n:f.n,got,w,g:C.g,band,xl:a,xr:b,mid:clampN(mid,a,b),t:t/1000,hop,seed:60+f.at%50});
-    else{const q=people(w),m=Math.min(f.n,900),g=Math.floor(got/f.n*m);for(let i=0;i<m;i++){const u=rnd(i*3+f.at),r=(i+.5)/m;if(rnd(i*5+2)*m>g)continue;c.drawImage(q[Math.floor(rnd(i+.5)*24)],a+(b-a)*u-w/2,C.g+w*.25+r*band-w*1.5-Math.abs(Math.sin(t/90+i*1.3))*w*hop,w,w*1.5)}}}}
-function street(t,over){if(C.up>=1)return;if(S.ambient){const k=S.walk;S.step=(t/1000%(k.dur+k.travel*1.050)-k.travel)/k.dur}if(S.walk)walkers(t);if(over>30)flood(t,over);else if(over>0){const w=C.ps,q=people(w);for(let k=0;k<over;k++)c.drawImage(q[Math.floor(rnd(k+.5)*24)],box.x-w*1.3-Math.floor(k/3)%8*w*.6,C.g+w*(.25+k%3*.34)-w*1.5-(S.party?w*.2*Math.abs(Math.sin(t/140+k)):0),w,w*1.5)}}
+// Outside: everyone walks in from the left. Up to 40 are drawn one by one and reach the door as the count ticks up. S.walk is {from,n,dur,travel}; S.step runs from below 0 to 1, when the last one is in.
+// Everyone in a launch is one size: a seat in the venue you booked. A big crowd covers more of the floor, and once the floor is full nobody is added.
+const floorH=()=>Math.max(20,Math.min(H-C.g,C.gb||1e4)),PACK=.3;
+function walkers(t){const k=S.walk,w=S.size,door=box.x,P=Math.max(60,door),span=P/k.travel*k.dur,seen=Math.min(1,k.travel/k.dur),G=floorH(),n=Math.min(k.n,Math.ceil(P*G/(PACK*w*w)/seen)),band=clampN(PACK*w*w*n*seen/P,w*.9,Math.max(w*.9,G-w*.25));
+  if(n>300&&Crowd.on){Crowd.draw({mode:0,n,w,g:C.g,band,door,span,step:S.step,t:t/1000,hop:.17,seed:1+k.from%50});return}
+  const q=people(w),m=Math.min(n,900),one=m===k.n&&m<=40,rows=one?(m<=8?1:m<=40&&2):0,h0=height(k.from),h1=height(k.from+k.n),put=(i,u,y)=>{const d=span*(u-S.step);if(d<=0||d>P+w)return;const f=Math.min(1,.15+d/(P*.35));c.drawImage(q[Math.floor(rnd(i+k.from+.5)*24)],door-d-w*.4,C.g+w*.25+y*f-w*1.5-Math.abs(Math.sin(t/85+i*1.9))*w*.17,w,w*1.5)};
+  if(one)for(let r=0;r<rows;r++)for(let i=r;i<m;i+=rows)put(i,(height(k.from+i+1)-h0)/(h1-h0),r*w*.45);else for(let i=0;i<m;i++)put(i,i===m-1?1:rnd(i*7+1),i/m*band)}
+// Whoever didn't fit packs the floor in rows from edge to edge, nearest the venue first, until it's full.
+// The far left stays clear for the next arrivals until they're walking in, so the floor never gives away what's coming.
+// S.last is 1 in the last beat and 2 once it has landed.
+function flood(t,over){const w=S.size,door=box.x,burst=S.burst,xl=burst?-w*.5:door*.6,xr=burst?W+w*.5:door-w*.5,pitch=w*.62,cols=Math.max(1,Math.ceil((xr-xl)/pitch)),rows=burst?Math.ceil(floorH()/(w*.5))+1:Math.min(8,Math.ceil(floorH()/(w*.5))),n=cols*rows,q=Math.min(1,over/n),
+    // the floor fills back row first (.7), a little deeper in the middle (.3); this is its share of the crowd turned back into a cut-off
+    near=q>=1?2:q<.2143?Math.sqrt(.42*q):q<.7857?.7*q+.15:1-Math.sqrt(.42*(1-q)),mid=burst?C.vx:xr,clip=S.last>1?-1e4:S.last&&S.walk?door*.6-(door*.6+w)*clampN(S.step*2,0,1):door*.6,hop=S.moving||S.party?.22:0;
+  if(Crowd.on&&n>300)return Crowd.draw({mode:1,n,w,g:C.g,xl,xr,mid,near,cols,pitch,clip,t:t/1000,hop,seed:60});
+  const Q=people(w);for(let i=0;i<n;i++){const row=Math.floor(i/cols),x=xl+((i%cols)+(row&1?.5:0)+(rnd(i*3+1)-.5)*.4)*pitch,e=Math.abs(x-mid),a=(Math.min(mid+e,xr)-Math.max(mid-e,xl))/(xr-xl);if(x<clip||a*.3+row/rows*.7+(rnd(i*5+2)-.5)*.06>near)continue;c.drawImage(Q[Math.floor(rnd(i+.5)*24)],x-w/2,C.g+w*(.25+row*.5)-w*1.5-Math.abs(Math.sin(t/90+i*1.3))*w*hop,w,w*1.5)}}
+function street(t,over){if(C.up>=1)return;if(S.ambient){const k=S.walk;S.step=(t/1000%(k.dur+k.travel*1.050)-k.travel)/k.dur}if(S.walk)walkers(t);if(S.burst||over>30)flood(t,over);else if(over>0){const w=S.size,q=people(w);for(let k=0;k<over;k++)c.drawImage(q[Math.floor(rnd(k+.5)*24)],box.x-w*1.3-Math.floor(k/3)%8*w*.6,C.g+w*(.25+k%3*.34)-w*1.5-(S.party?w*.2*Math.abs(Math.sin(t/140+k)):0),w,w*1.5)}}
 function sky(){R(0,0,W,H,col('#fbd5cb','#2b1038'));const m=Math.min(W,900)*.05+16,mx=W<700?W-40:W*.93,my=W<700?96:118;O(mx,my,m,col('#fff4ea','#f6b9c2'));
   for(const[seed,hh,st,a,b]of[[7,.56,74,'#f6bfb9','#3d1a4c'],[91,.3,96,'#f0a6a8','#4b2057']]){c.fillStyle=col(a,b);let x=-20,k=seed;while(x<W+20){k=(k*9301+49297)%233280;const h=(Math.min(C.g,H*.87)-60)*hh*(.45+k/233280),w=st*(.7+(k%97)/97);c.fillRect(x,C.g-h,w+1,h);x+=w}}
   R(0,C.g,W,H-C.g,col('#7a1f46','#1b0826'));R(0,C.g,W,Math.max(3,C.ps*.16),col('#a23a5f','#5a2350'))}

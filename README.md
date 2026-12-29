@@ -13,7 +13,7 @@ Guess how many Steam reviews a game got. Six games a day, the same for everyone.
 | `rules.js` | The scale, the six tiers and their points, dare codes |
 | `steam.js`, `about.js` | The Steam page, its trailer and its full description |
 | `world.js`, `sound.js` | The drawings and the sounds, all made in code |
-| `crowd.js` | The big crowds, in WebGL: one drawn person per review, up to 250,000 |
+| `crowd.js` | The big crowds, in WebGL. Everyone in a launch is one size, and overflow fills the floor and stops: the counter carries the rest |
 
 Progress is saved in the browser under `flopcast`. Progress from before Flopcast stays under `hit-or-flop-site`, and only its player id is reused.
 

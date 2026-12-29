@@ -29,7 +29,8 @@ function stage(){const big=clamp(HH*.042,24,42);
     const g=HH*.84,vw=Math.min(W*.46,760);return{g,lx:W*2,lw:900,ps:big,n:0,up:0,vx:W-vw/2-big*2.6,vw,vh:Math.min(g-96,vw*.78)}}
   if(mode==='read'){if(ph)return{g:HH-146-SAFE,lx:28,lw:W-56,ps:13,vx:W/2,vw:W-90,vh:112,n:0,up:0};const g=HH<700?262:322;return{g,lx:W-330,lw:292,ps:15,vx:W-184,vw:296,vh:g-122,n:0,up:0}}
   if(mode==='report'){const x=Math.max(24,(W-1080)/2);return{g:HH-Math.max(70,HH*.13),lx:W+400,lw:600,ps:W>=1040?56:20,n:0,up:0,vx:W>=1040?x+130:-400,vw:400,vh:200}}
-  if(ph){const g=mode==='launch'?HH*.74:Math.max(250,HH-$('panel').offsetHeight-44);return{g,lx:20,lw:W-46,ps:21,...(mode==='launch'?{vx:(116+W-46)/2,vw:W-162,vh:(g-250)/1.28}:{vx:(64+W-44)/2,vw:W-108,vh:g-112}),n:1,up:0}}
+  // On a phone the venue is as big on launch night as it will be above the tallest result, so nobody changes size in between.
+  if(ph){const launch=mode==='launch',low=Math.max(250,HH*.44-44),g=launch?HH*.7:Math.max(low,HH-$('panel').offsetHeight-44);return{g,lx:20,lw:W-46,ps:21,vx:(launch?W+70:W+20)/2,vw:W-130,vh:low-112,n:1,up:0}}
   const g=HH*.82,L=Math.min(W*.4,620);return{g,lx:0,lw:W,ps:big,vx:(L+W-big*2.9)/2,vw:W-L-big*2.9-16,vh:Math.min(g-150,(W-L)*.62),n:1,up:0}}
 let SAFE=0;
 function layout(ms=0){W=innerWidth;HH=innerHeight;ph=W<700;World.size();const m=$('memo');if(ph!==(m.parentNode===$('folder')))ph?$('folder').prepend(m):document.body.insertBefore(m,$('panel'));boxes();World.go(camera(),calm?0:ms);actors()}
@@ -50,12 +51,12 @@ World.onpaint=actors;
 function bar(v=total(mode==='launch'||mode==='result'?1:0)){$('sum').textContent=v}
 const icon=()=>{$('mute').ariaLabel=Snd.muted?'Turn sound on':'Mute';$('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3 9.5v5h4l5 4v-13l-5 4z"/>${Snd.muted?'<path d="m16 9 5 6m0-6-5 6"/>':'<path d="M16 9q2 3 0 6m3-9q4 6 0 12"/>'}</svg>`};
 $('mute').onclick=e=>{e.stopPropagation();Snd.wake();Snd.mute();icon()};
-const reset=()=>{Object.assign(V,{floods:[],walk:null,ambient:false,cap:null,count:0,party:false,moving:false,flame:false,weed:null,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();World.pose();World.look(0);$('report').hidden=true;$('panel').style.visibility='';$('jack').className='';$('actor').className=''};
+const reset=()=>{$('total').className='';Object.assign(V,{last:0,walk:null,ambient:false,cap:null,count:0,party:false,moving:false,flame:false,weed:null,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();World.pose();World.look(0);$('report').hidden=true;$('panel').style.visibility='';$('jack').className='';$('actor').className=''};
 
 // ---- home ----
 const untilMidnight=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),t=Math.max(1,Math.round((m-n)/6e4));return t>=60?`${Math.floor(t/60)}h ${t%60}m`:`${t}m`};
 // The start screen's party: a full house, with more people always on the way.
-const party=()=>{Object.assign(V,{cap:1600,count:1250,pct:1,art:null,lit:1,party:true,ambient:true,walk:{from:0,n:30,dur:4.500,travel:ph?2:3.600}});World.pose('joy');layout();World.live(!calm)};
+const party=()=>{Object.assign(V,{cap:800,count:640,pct:1,art:null,lit:1,party:true,ambient:true,walk:{from:0,n:110,dur:7,travel:ph?2:3.6}});World.pose('joy');layout();World.live(!calm)};
 function home(){token++;setMode('home');run=null;guess=null;out=null;reset();
   const d=rival&&result(rival.guesses),nm=rival?.name||'A friend',done=isDone();$('home').classList.toggle('dare',!!d);
   $('hTitle').textContent=d?`${nm} scored ${points(d)}.`:'Flopcast';
@@ -106,12 +107,10 @@ function beats(g,count){const H=past(g.id),one=[{label:'',pct:null,from:0,to:cou
   if(!early&&(month?!same:d>2&&d<7))return one; // the first period isn't the first week, so don't call it that
   const none=!month&&d>=7,n=none?0:H.n[0],to=Math.round(n/H.sum*count),label=month&&!early&&o.getUTCDate()>3?`${MON[f.getUTCMonth()]} ${f.getUTCFullYear()}`:`First ${H.by}${early?' of early access':''}`;
   return[{label,pct:pct!=null&&n>=10?Math.round(H.n.length>1?H.up[0]/n*100:pct):null,from:0,to},{label:'Now',pct,from:to,to:count}]}
-// The people who won't fit, in a group for each beat, so nothing about the next beat shows early.
-const flood=(to,full)=>{const had=V.floods.reduce((a,f)=>a+f.n,0),n=Math.max(0,to-guess)-had;if(n>0)V.floods.push({at:had,n,full})};
 function climb(my){const steps=beats(game,out.count),mark=height(guess);let i=-1,p=0,s=0,h0=0,h1=0,dur=0,wait=0,last=performance.now(),beat=0,step=0,near=false,over=false,ended=0,lull=0;Snd.motorOn();
   // The path is empty before each beat, for as long either way, so the pause gives nothing away. How thick the crowd is when it comes into view does.
   const travel=ph?.8:1.05;
-  const begin=()=>{const x=steps[++i],any=x.to>x.from;flood(x.to,i===steps.length-1);p=0;h0=height(x.from);h1=height(x.to);dur=any?.6+(h1-h0)*2.5:.3;wait=travel+.25;V.walk=any?{from:x.from,n:x.to-x.from,dur,travel}:null;V.step=-wait/dur;when(x.label);if(i)Snd.bell();else mood(null);if(any)Snd.walk(x.to-x.from)};begin();setTimeout(()=>{if(my===token)V.lit=1},420);
+  const begin=()=>{const x=steps[++i],any=x.to>x.from;V.last=i===steps.length-1?1:0;p=0;h0=height(x.from);h1=height(x.to);dur=any?.6+(h1-h0)*2.5:.3;wait=travel+.25;V.walk=any?{from:x.from,n:x.to-x.from,dur,travel}:null;V.step=-wait/dur;when(x.label);if(i)Snd.bell();else mood(null);if(any)Snd.walk(x.to-x.from)};begin();setTimeout(()=>{if(my===token)V.lit=1},420);
   const frame=t=>{if(my!==token){Snd.motorOff();return}const dt=Math.min(.034,(t-last)/1000);last=t;let v=0;
     if(ended){V.moving=false;if((ended-=dt)<=0){Snd.motorOff();return out.jackpot?jackpot(my):land()}}
     else if(wait>0){V.moving=false;if((wait-=dt)<=0&&steps[i].to>steps[i].from)Snd.surge();V.step=-Math.max(0,wait)/dur}
@@ -138,7 +137,7 @@ function stats(g,n){const F=FACTS[g.id]||{},H=past(g.id),e=$('stats'),price=pars
   const c=$('past');c.innerHTML='';if(!H)return;const m=Math.max(...H.n),day=k=>{const d=new Date(H.from),w=H.by==='week';w?d.setUTCDate(d.getUTCDate()+k*7):d.setUTCMonth(d.getUTCMonth()+k);return`${MON[d.getUTCMonth()]} ${w?d.getUTCDate()+', ':''}${d.getUTCFullYear()}`};const bars=h('div','bars');H.n.forEach((x,i)=>{const b=h('i');b.style.height=x?Math.max(2,x/m*38)+'px':'0';b.style.setProperty('--up',x?H.up[i]/x*100+'%':'0%');bars.append(b)});const k=h('div','ends');k.append(h('span','',day(0)),h('span','',`reviews per ${H.by}`),h('span','',day(H.n.length-1)));c.append(bars,k);bars.ariaHidden='true'}
 const POSE=[o=>o.low?['shock']:['sulk'],o=>o.low?['shock']:['sulk'],()=>['meh'],()=>['glad'],()=>['joy'],()=>['joy']];
 function land(){const my=++token,o=out,first=mode!=='result',i=run.i;Snd.motorOff();setMode('result');$('jack').className='';V.flame=false;V.moving=false;World.C.up=0;sheet.reveal();
-  setCount(o.count);V.cap=o.guess;flood(o.count,true);if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;V.walk=null;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.pts}`;
+  setCount(o.count);V.cap=o.guess;V.last=2;if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;V.walk=null;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.pts}`;
   const rv=rival?outcome(rival.guesses[i],o.count):null;gap(o,rv);mood(FACTS[game.id]?.pct??null);stats(game,o.count);
   $('next').textContent=run.g.length>=6?'See your score':'Next game';$('steam').href=SteamPage.url(game);
   V.party=o.tier>=4;V.lit=1;World.pose(...POSE[o.tier](o));World.look(o.low?-1:0);
