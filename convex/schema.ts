@@ -20,15 +20,29 @@ export default defineSchema({
     marketing: v.string(), earlier: v.string(),
   }).index("by_app", ["app"]),
 
-  // Never returned except by guesses.reveal.
+  // The daily: the same six games for everyone. state is set by daily.tick: none until the day starts, then open, then over.
+  days: defineTable({
+    day: v.string(), number: v.number(), apps: v.array(v.string()),
+    state: v.optional(v.union(v.literal("open"), v.literal("over"))),
+  }).index("by_day", ["day"]).index("by_state_day", ["state", "day"]),
+
+  // Games with sexual content or nudity. Free play leaves them out, so the site is safe to stream.
+  unsafe: defineTable({ app: v.string(), why: v.string() }),
+
+  // Sent with the page. The site shows it once you've guessed.
   answers: defineTable({
     app: v.string(), n: v.number(), pct: v.union(v.null(), v.number()), after: v.string(),
     langs: v.array(v.object({ name: v.string(), share: v.number() })),
     play: v.union(v.null(), v.number()), week: v.union(v.null(), v.number()), now: v.union(v.null(), v.number()),
   }).index("by_app", ["app"]),
 
+  // reviews is the number guessed, and count the range it falls in. Older guesses have only the range,
+  // plus a rating (rate) and maybe a second guess (played), which are no longer asked for.
+  // source says who guessed. Rows without it are human.
   guesses: defineTable({
-    player: v.string(), app: v.string(), count: v.number(), rate: v.union(v.null(), v.number()),
+    player: v.string(), app: v.string(), reviews: v.optional(v.number()), count: v.number(), rate: v.union(v.null(), v.number()),
+    source: v.optional(v.union(v.literal("human"), v.literal("ai"))),
     played: v.union(v.null(), v.object({ count: v.number(), rate: v.union(v.null(), v.number()) })),
-  }).index("by_player_app", ["player", "app"]).index("by_app", ["app"]),
+  }).index("by_player_app", ["player", "app"]).index("by_app", ["app"])
+    .index("by_app_source", ["app", "source"]).index("by_source", ["source"]),
 });

@@ -1,13 +1,91 @@
-import { mutation } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 
-const rating = v.union(v.null(), v.number());
+type Old = { count: number; rate: number | null };
 const whole = (x: number, max: number) => Number.isInteger(x) && x >= 0 && x <= max;
-// Bars are numbered from the left. Steam gives no rating under 10 reviews, so the first count bar has none.
+const MAX_REVIEWS = 10_000_000;
+// Where each review range starts. Guesses used to be one of these ranges, so new ones get theirs too and can be compared.
+const RANGES = [0, 10, 30, 100, 300, 1000, 3000];
+const rangeOf = (reviews: number) => RANGES.filter(min => reviews >= min).length - 1;
+
+const existing = (ctx: MutationCtx, player: string, app: string) => ctx.db.query("guesses")
+  .withIndex("by_player_app", q => q.eq("player", player).eq("app", app)).first();
+
+// The first guess counts. Saving again changes nothing, so it's safe to retry.
+async function store(ctx: MutationCtx, player: string, app: string, first: Old & { reviews?: number; source?: "human" }, played: Old | null) {
+  if (!/^[0-9a-f-]{36}$/.test(player)) throw new ConvexError("Bad player id");
+  const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
+  if (!answer) throw new ConvexError("Unknown game");
+  if (!await existing(ctx, player, app)) await ctx.db.insert("guesses", { player, app, ...first, played });
+  return answer;
+}
+
+export const save = mutation({
+  args: { player: v.string(), app: v.string(), reviews: v.number() },
+  handler: async (ctx, { player, app, reviews }) => {
+    if (!whole(reviews, MAX_REVIEWS)) throw new ConvexError("Incomplete guess");
+    await store(ctx, player, app, { reviews, count: rangeOf(reviews), rate: null, source: "human" }, null);
+    return null;
+  },
+});
+
+// The histogram leaves AI guesses out once a game has this many human ones.
+const ENOUGH_HUMANS = 30;
+// The newest rows read per game: each kind of human row (marked, and unmarked from before there was a mark), and AI rows.
+const MOST_READ = 1000;
+// Where each bar starts: every third stop of the site's slider, so the bars are evenly spaced on it. Keep in step with BARS in site/app.js.
+const BARS = [0, 15, 30, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000, 120000];
+
+// How many guesses fall in each bar. The player asking is left out, because the site adds their guess itself.
+export const histogram = query({
+  args: { app: v.string(), player: v.string() },
+  handler: async (ctx, { app, player }) => {
+    const read = async (source: "human" | "ai" | undefined) =>
+      (await ctx.db.query("guesses").withIndex("by_app_source", q => q.eq("app", app).eq("source", source)).order("desc").take(MOST_READ))
+        .flatMap(x => x.reviews === undefined || x.player === player ? [] : [x.reviews]); // older rows have only a range
+    const human = [...await read("human"), ...await read(undefined)];
+    const ai = human.length < ENOUGH_HUMANS ? await read("ai") : [];
+    const bars = BARS.map(() => 0);
+    for (const n of [...human, ...ai]) bars[BARS.filter(min => n >= min).length - 1]++;
+    return { bars, human: human.length, ai: ai.length };
+  },
+});
+
+// Guesses made by AI, to fill the histogram until there are enough human ones. Internal, so the website can't call it.
+export const addAi = internalMutation({
+  args: { guesses: v.array(v.object({ player: v.string(), app: v.string(), reviews: v.number() })) },
+  handler: async (ctx, { guesses }) => {
+    if (guesses.length > 500) throw new ConvexError("At most 500 guesses at a time");
+    let added = 0;
+    for (const { player, app, reviews } of guesses) {
+      if (!player.startsWith("ai-")) throw new ConvexError(`Not an AI player: ${player}`);
+      if (!whole(reviews, MAX_REVIEWS)) throw new ConvexError(`Bad number of reviews: ${reviews}`);
+      if (await existing(ctx, player, app)) continue;
+      await ctx.db.insert("guesses", { player, app, reviews, count: rangeOf(reviews), rate: null, played: null, source: "ai" });
+      added++;
+    }
+    return { added, skipped: guesses.length - added };
+  },
+});
+
+// Takes AI guesses out again, for one game or all of them. Run it until more is false. Human guesses can't match.
+export const removeAi = internalMutation({
+  args: { app: v.optional(v.string()) },
+  handler: async (ctx, { app }) => {
+    const rows = ctx.db.query("guesses");
+    const found = await (app === undefined ? rows.withIndex("by_source", q => q.eq("source", "ai"))
+      : rows.withIndex("by_app_source", q => q.eq("app", app).eq("source", "ai"))).take(501);
+    const batch = found.slice(0, 500).filter(x => x.source === "ai");
+    for (const { _id } of batch) await ctx.db.delete("guesses", _id);
+    return { deleted: batch.length, more: found.length > 500 };
+  },
+});
+
+// For site versions from before games.page included the answer. Remove once nothing calls it.
+// They also guess a rating, and can guess again after a demo. Steam gives none under 10 reviews, so the first range has none.
+const rating = v.union(v.null(), v.number());
 const valid = (g: { count: number; rate: number | null }) =>
   whole(g.count, 6) && (g.count === 0 ? g.rate === null : g.rate !== null && whole(g.rate, 4));
-
-// The only way to get an answer: hand in a guess. The first one counts; asking again returns the answer.
 export const reveal = mutation({
   args: {
     player: v.string(), app: v.string(), count: v.number(), rate: rating,
@@ -16,12 +94,7 @@ export const reveal = mutation({
   handler: async (ctx, { player, app, count, rate, played }) => {
     if (!/^[0-9a-f-]{36}$/.test(player)) throw new ConvexError("Bad player id");
     if (!valid({ count, rate }) || (played && !valid(played))) throw new ConvexError("Incomplete guess");
-    const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
-    if (!answer) throw new ConvexError("Unknown game");
-    const before = await ctx.db.query("guesses")
-      .withIndex("by_player_app", q => q.eq("player", player).eq("app", app)).first();
-    if (!before) await ctx.db.insert("guesses", { player, app, count, rate, played });
-    const { _id, _creationTime, app: _app, ...result } = answer;
+    const { _id, _creationTime, app: _app, ...result } = await store(ctx, player, app, { count, rate }, played);
     return result;
   },
 });
