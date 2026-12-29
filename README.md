@@ -1,9 +1,9 @@
 # Hit or flop
 
-Guess how many Steam reviews a game has and how many are positive. Shows games with free demos unless you turn that off.
+Guess how many Steam reviews a game has. Shows games with free demos unless you turn that off.
 
 - `site/` is the website: plain files, hosted anywhere once built.
-- `convex/` is the database schema and its functions. Answers are only sent back by `guesses:reveal`, in exchange for a guess.
+- `convex/` is the database schema and its functions. `games:page` sends a game's answer along with its page, and the site shows it once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game.
 
 ## Game data
 
@@ -28,5 +28,7 @@ If you have the data files, put them next to `package.json` and run `npm run see
 ## Third-party software
 
 `site/hls.min.js` is the unmodified light build of [hls.js 1.5.17](https://github.com/video-dev/hls.js/tree/v1.5.17), licensed under the Apache License, Version 2.0. Copyright (c) 2017 Dailymotion. Parts are derived from the HLS library for video.js, Copyright (c) 2013-2015 Brightcove, under the same license. See `site/hls.LICENSE.txt` for the full notice.
+
+`site/fredoka.woff2` is the Latin part of [Fredoka](https://github.com/hafontia/Fredoka-One), Copyright 2016 The Fredoka Project Authors, licensed under the SIL Open Font License, Version 1.1. See `site/fredoka.LICENSE.txt`.
 
 Not affiliated with Valve or Steam.

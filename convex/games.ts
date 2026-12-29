@@ -10,12 +10,16 @@ export const list = query({
   },
 });
 
+// The answer comes along, so the site can show it the moment you've guessed.
 export const page = query({
   args: { app: v.string() },
   handler: async (ctx, { app }) => {
     const found = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", app)).unique();
     if (!found) return null;
     const { _id, _creationTime, ...page } = found;
-    return page;
+    const known = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
+    if (!known) return { ...page, answer: null };
+    const { _id: _answerId, _creationTime: _answerTime, app: _app, ...answer } = known;
+    return { ...page, answer };
   },
 });
