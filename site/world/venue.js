@@ -1,5 +1,5 @@
 import { camera, ctx, disc, line, noise, rect, scene, tint } from './canvas.js';
-import { clamp, view } from '../dom.js';
+import { calm, clamp, view } from '../dom.js';
 import { drawStill, planSeats, wave } from './seats.js';
 import { drawSeated } from './people.js';
 import { arena, bar, festivalTower, house, theater } from './facades.js';
@@ -69,7 +69,7 @@ export function drawVenue(t) {
   const seatH = (wall - sc.top - sc.h) * (ty === 4 ? 1.02 : ty === 3 ? 0.95 : 0.9),
     P = planSeats(n, iw * 0.95, seatH, ty === 0 ? 0.62 : 0.36),
     drop = ty === 0 ? h * 0.03 : h * 0.02;
-  drawScreen(ty, w, wall, sc);
+  drawScreen(ty, w, wall, sc, t);
   // the stands
   if (ty > 1)
     for (let r = P.rows - 1; r >= 0; r--) {
@@ -353,7 +353,26 @@ function caption(name, x, y, w, h) {
   lines.forEach((l, i) => ctx.fillText(l, x + w / 2, y + h - f * 0.42 - lh * (lines.length - 1 - i)));
 }
 
-function drawScreen(ty, w, wall, screen) {
+function drawArt(m, name, x, y, sw, h) {
+  if (m?.complete && m.naturalWidth) {
+    const a = m.naturalWidth / m.naturalHeight,
+      cw = a > SCREEN_RATIO ? m.naturalHeight * SCREEN_RATIO : m.naturalWidth,
+      ch = a > SCREEN_RATIO ? m.naturalHeight : m.naturalWidth / SCREEN_RATIO;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(m, (m.naturalWidth - cw) / 2, (m.naturalHeight - ch) / 2, cw, ch, x, y, sw, h);
+    if (m.title) caption(m.title, x, y, sw, h);
+  } else {
+    rect(x, y, sw, h, '#32102a');
+    if (name) {
+      ctx.font = `${h * 0.2}px "Yeseva One",Georgia,serif`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd968';
+      ctx.fillText(name, 0, y + h * 0.57, sw * 0.9);
+    }
+  }
+}
+
+function drawScreen(ty, w, wall, screen, t) {
   const { top, h, w: sw } = screen,
     x = -sw / 2,
     y = -wall + top,
@@ -381,26 +400,25 @@ function drawScreen(ty, w, wall, screen) {
       );
   if (ty === 1) rect(-b * 1.5, -wall, b * 3, top, ink);
   rect(x - b, y - b, sw + b * 2, h + b * 2, ty === 2 ? '#ffcf3f' : ink, ty === 2 ? 1 : b * 1.4);
-  if (scene.ambient) {
-    rect(x, y, sw, h, '#32102a');
-    ctx.font = `${h * 0.78}px "Yeseva One",Georgia,serif`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd968';
-    ctx.fillText('?', 0, y + h * 0.78);
+  if (scene.preview?.length) {
+    // Use the existing party animation clock. No timers survive the start of a round.
+    const slides = scene.preview,
+      elapsed = calm ? 0 : Math.max(0, t - scene.previewStart),
+      index = Math.floor(elapsed / 3600) % slides.length,
+      current = slides[index],
+      fade = (elapsed % 3600 - 3100) / 500;
+    drawArt(current.image, current.name, x, y, sw, h);
+    if (fade > 0) {
+      const next = slides[(index + 1) % slides.length];
+      ctx.save();
+      ctx.globalAlpha *= fade * fade * (3 - 2 * fade);
+      drawArt(next.image, next.name, x, y, sw, h);
+      ctx.restore();
+    }
   } else if (!lit) {
     rect(x, y, sw, h, '#2a1a32');
     disc(x + sw - b * 1.5, y + h - b, b * 0.38, '#ee7d92');
-  } else if (m?.complete && m.naturalWidth) {
-    const a = m.naturalWidth / m.naturalHeight,
-      cw = a > SCREEN_RATIO ? m.naturalHeight * SCREEN_RATIO : m.naturalWidth,
-      ch = a > SCREEN_RATIO ? m.naturalHeight : m.naturalWidth / SCREEN_RATIO;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(m, (m.naturalWidth - cw) / 2, (m.naturalHeight - ch) / 2, cw, ch, x, y, sw, h);
-    if (m.title) caption(m.title, x, y, sw, h);
-  } else {
-    rect(x, y, sw, h, '#32102a');
-    if (m?.title) caption(m.title, x, y, sw, h);
-  }
+  } else drawArt(m, m?.title, x, y, sw, h);
   if (lit > 0 && lit < 1) rect(x, y, sw, h, `rgba(42,26,50,${1 - lit})`);
   if (ty === 0) {
     ctx.fillStyle = '#cfe3dc';

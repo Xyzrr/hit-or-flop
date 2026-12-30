@@ -1,3 +1,4 @@
+import { venueArt } from './forecast.js';
 import { recap } from './recap.js';
 import { scene } from './world/canvas.js';
 import { $, calm, view } from './dom.js';
@@ -13,12 +14,14 @@ export const untilMidnight = () => {
 };
 
 // The start screen's party: a full house, with more people always on the way.
-export const fullHouse = () => {
+export const fullHouse = (games = []) => {
   Object.assign(scene, {
     seats: 800,
     count: 640,
     pct: 1,
     art: null,
+    preview: games.map(game => ({ image: venueArt(game), name: game.name })),
+    previewStart: performance.now(),
     lit: 1,
     party: true,
     ambient: true,
@@ -47,5 +50,5 @@ export function home() {
     ? `Daily #${play.day.number} · Guess the reviews for the same six games. Beat ${nm === 'A friend' ? 'their' : nm + '’s'} score.`
     : 'Can you tell the Steam hits from the flops?';
   $('start').textContent = d ? 'Take the dare' : dailyGuesses().length ? 'Keep going' : 'Start the daily six';
-  fullHouse();
+  fullHouse(play.games);
 }

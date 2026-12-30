@@ -259,6 +259,7 @@ export const reset = () => {
     arrivals: null,
     street: null,
     ambient: false,
+    preview: null,
     seats: null,
     count: 0,
     party: false,

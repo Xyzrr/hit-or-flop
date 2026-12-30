@@ -9,7 +9,7 @@ import { Sound } from './sound.js';
 import { commit } from './launch.js';
 
 // The art for the venue's screen: Steam's header, or a screenshot with the game's name if the header fails or gives the answer away.
-const art = g => {
+export const venueArt = g => {
   const m = new Image(),
     shot = g.cover ?? g.shots?.[0]?.[1],
     show = () => {
@@ -37,7 +37,7 @@ export function readPage(i = play.run.i) {
   $('memoText').textContent = play.game.memo;
   $('memo').hidden = !play.game.memo;
   scene.lit = 0;
-  scene.art = art(play.game);
+  scene.art = venueArt(play.game);
   $('revisit').textContent = 'Revisit game page';
   $('revisit').setAttribute('aria-expanded', 'false');
   $('tab').textContent = `${i + 1} of 6`;
