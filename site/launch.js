@@ -18,14 +18,15 @@ export async function commit() {
   play.startedAt = performance.now();
   play.page.stop();
   play.run.g.push(play.guess);
-  saved.g = [...play.run.g];
+  if (play.free) saved.free.g = [...play.run.g];
+  else saved.g = [...play.run.g];
   saved.unsent.push({ app: play.game.id, reviews: play.guess });
-  if (isDone()) {
+  if (!play.free && isDone()) {
     const t = dayNumber();
     saved.streak = saved.last === t - 1 ? saved.streak + 1 : 1;
     saved.last = t;
   }
-  if (play.outcome.jackpot) saved.exact.push({ n: play.outcome.count, day: dayNumber() });
+  if (!play.free && play.outcome.jackpot) saved.exact.push({ n: play.outcome.count, day: dayNumber() });
   store();
   sendGuesses();
   document.activeElement?.blur();

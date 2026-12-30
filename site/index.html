@@ -9,7 +9,7 @@
 <body class="home">
 <canvas id="world" aria-hidden="true"></canvas><canvas id="crowd" aria-hidden="true"></canvas>
 <button id="sign" aria-label="Enter an exact review count" aria-haspopup="dialog"><b id="signNum"></b><span>reviews</span><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z"/></svg></button>
-<header id="bar"><p id="total"><b id="sum">0</b> / 600</p><button id="skip">Skip reveal <span aria-hidden="true">›</span></button><button id="mute" class="icon"></button></header>
+<header id="bar"><p id="total"><b id="sum">0</b> / 600</p><button id="skip">Skip reveal <span aria-hidden="true">›</span></button><nav id="modes" aria-label="Game mode"><button id="daily" aria-pressed="true">Daily</button><button id="freeplay" aria-pressed="false" aria-haspopup="dialog">Free play<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 6h4m4 0h10M1 14h10m4 0h4"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg></button></nav><button id="mute" class="icon"></button></header>
 
 <main id="home"><h1 id="hTitle">Flopcast</h1><p id="hText"></p><button id="start" class="go"></button><p id="hNote"></p></main>
 
@@ -29,6 +29,23 @@
 <p id="sr" role="status"></p>
 
 <div id="recap" hidden></div>
+<dialog id="filters" aria-labelledby="filterTitle">
+  <form id="pickGames">
+    <div class="filterHead"><h2 id="filterTitle">Free play</h2><button id="closeFilters" type="button" aria-label="Close filters">×</button></div>
+    <p>Six games. Your Daily stays saved.</p>
+    <fieldset id="choices">
+      <label class="check"><input type="checkbox" id="demos" checked>Free demos only</label>
+      <label class="check"><input type="checkbox" id="mac">Runs on Mac</label>
+      <label>Genre<select id="genre"><option value="">Any genre</option></select></label>
+      <label>Players<select id="players"><option value="">Any</option><option value="solo">Single-player</option><option value="coop">Co-op</option></select></label>
+      <label>Released<select id="released"><option value="0">Any time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label>
+      <button id="clearFilters" type="button" class="link">Clear filters</button>
+    </fieldset>
+    <p id="matches" role="status"></p>
+    <button class="go" id="deal">Play six</button>
+    <button type="button" id="restart" class="link" hidden>Start a new round</button>
+  </form>
+</dialog>
 <dialog id="exact"><form method="dialog"><label for="exactIn">Your forecast</label><input id="exactIn" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0 to 100,000" required><button class="go">Set forecast</button></form></dialog>
 <canvas id="fx" aria-hidden="true"></canvas>
 <script src="hls.min.js"></script><script src="convex.js"></script><script src="config.js"></script><script type="module" src="app.js"></script>

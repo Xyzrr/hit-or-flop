@@ -6,6 +6,7 @@ import { bodyClass } from './dom.js';
 // token changes whenever the screen does, so anything still animating knows to stop.
 export const play = {
   day: null,
+  free: false,
   games: [],
   facts: {},
   run: null,
@@ -25,7 +26,7 @@ const KEY = 'flopcast';
 
 export const dayNumber = () => Date.parse(play.day.day) / 864e5;
 
-export const saved = { player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
+export const saved = { free: null, player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
 
 try {
   const o = JSON.parse(localStorage[KEY] || 'null');

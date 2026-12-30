@@ -3,6 +3,7 @@ import { layout, reset } from './layout.js';
 import { $, el } from './dom.js';
 import { TIERS, encode, num } from './rules.js';
 import { untilMidnight } from './home.js';
+import { playAgain } from './free.js';
 import { World } from './world/world.js';
 
 const PAGE = 'https://www.flopcast.io/';
@@ -17,7 +18,7 @@ export function recap() {
     sum = points(o),
     n = called(o),
     R0 = $('recap'),
-    them = play.rival && outcomes(play.rival.guesses),
+    them = !play.free && play.rival && outcomes(play.rival.guesses),
     nm = play.rival?.name || 'Your friend';
   R0.innerHTML = '';
   R0.hidden = false;
@@ -69,6 +70,18 @@ export function recap() {
     r.append(im, t, e);
     R0.append(r);
   });
+  if (play.free) {
+    const again = el('button', 'go', 'Play another six'), change = el('button', 'link', 'Change filters');
+    again.id = 'again';
+    change.id = 'changeFilters';
+    again.onclick = () => playAgain();
+    change.onclick = () => $('freeplay').click();
+    R0.append(again, change);
+    layout();
+    World.live(false);
+    $('sr').textContent = `${sum} points out of 600. You called ${n} of 6 launches.`;
+    return;
+  }
   // the dare
   const box = el('div', 'dareBox'),
     jack = o.some(x => x.jackpot);

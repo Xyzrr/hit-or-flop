@@ -8,6 +8,7 @@ import { STOPS, decode, height, nearest } from './rules.js';
 import { layout, reset, showMuted } from './layout.js';
 import { fullHouse, home } from './home.js';
 import { Data } from './data.js';
+import { leaveFree } from './free.js';
 
 $('start').onclick = () => {
   if (!play.day) return boot();
@@ -23,7 +24,7 @@ $('start').onclick = () => {
 };
 
 addEventListener('keydown', e => {
-  if ($('exact').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('exact').open || $('filters').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (play.mode === 'launch') {
     if ([' ', 'Enter', 'Escape'].includes(k) && !e.repeat) {
@@ -66,6 +67,7 @@ const fromHash = () => {
 async function boot() {
   setMode('home');
   reset();
+  $('freeplay').disabled = true;
   const b = $('start');
   $('hTitle').textContent = 'Flopcast';
   $('hText').textContent = $('hNote').textContent = '';
@@ -77,8 +79,10 @@ async function boot() {
     play.games = d.games;
     play.facts = Object.fromEntries(play.games.map(g => [g.id, g.facts]));
     play.day = d;
+    $('freeplay').disabled = false;
   } catch (e) {
     console.error(e);
+    $('freeplay').disabled = false;
     b.textContent = 'Try again';
     b.hidden = false;
     $('hText').textContent = 'Couldn’t load today’s games.';
@@ -98,7 +102,7 @@ async function boot() {
 
 // A page left open past midnight moves on to the new day, but never in the middle of a round.
 const newDay = () => {
-  const old = play.day && (play.mode === 'home' || play.mode === 'recap') && Data.today() !== play.day.day;
+  const old = !play.free && play.day && (play.mode === 'home' || play.mode === 'recap') && Data.today() !== play.day.day;
   if (old) location.reload();
   return old;
 };
@@ -114,7 +118,11 @@ showMuted();
 boot();
 
 addEventListener('hashchange', () => {
-  if (play.day && fromHash()) home();
+  if (play.day && decode(location.hash)) {
+    leaveFree();
+    fromHash();
+    home();
+  }
 });
 
 let rz;

@@ -1,9 +1,9 @@
 # Flopcast
 
-Guess how many Steam reviews a game got. Six games a day, the same for everyone. Each launch plays out as a party with one guest for each review, and the closer your guess, the more points you get: up to 100 a game, 600 a day.
+Guess how many Steam reviews a game got. Daily gives everyone the same six games. Free play lets you pick another six anytime. Each launch plays out as a party with one guest for each review, and the closer your guess, the more points you get: up to 100 a game, 600 per round.
 
 - `site/` is the website: plain files, hosted anywhere once built.
-- `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:list` and `guesses:reveal` are there for tabs still open on older versions.
+- `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:list` supplies the Free play catalog. `guesses:reveal` serves tabs still open on older versions.
 
 | File in `site/` | What it does |
 |---|---|
@@ -42,6 +42,12 @@ Two scripts need local data files that aren't included here:
 - `npm run fetch` writes `pages.js` from Steam's store pages. It needs `games.js`. `npm run fetch -- --about` collects only the full descriptions, for games saved before those were kept.
 
 Without those files, both scripts fail and a new Convex database has no games, so the website shows "Couldn't load the games."
+
+## Free play
+
+Use **Free play** in the header. Free demos are on by default. With **Runs on Mac** enabled, both the game and the selected demo must support Mac. Genre, release window and player filters combine. A round always needs six matches. The recap offers another six with the same settings. Open and future Daily games stay out of the catalog.
+
+The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks and dares. Free play prefers unseen games, then earlier rounds. A small pool can repeat games.
 
 ## The daily
 

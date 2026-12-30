@@ -1378,10 +1378,7 @@ dialog .go {
   font-size: 28px;
   font-variant-numeric: lining-nums;
 }
-.home #total,
-.recapping #total {
-  visibility: hidden;
-}
+
 #total.pop b {
   color: var(--sun);
 }
@@ -1399,4 +1396,50 @@ dialog .go {
   #total b {
     font-size: 23px;
   }
+}
+
+/* Mode switch and Free play ticket */
+#modes {
+  display: flex;
+  border-radius: 24px;
+  padding: 3px;
+  background: #32102a16;
+  font-size: 15px;
+  font-weight: 800;
+}
+#modes button { padding: 7px 15px; border-radius: 20px; }
+#modes [aria-pressed=true] { background: var(--ink); color: var(--cream); }
+.night #modes { background: #fff4ea26; }
+.night #modes [aria-pressed=true] { background: var(--cream); color: var(--ink); }
+#freeplay svg { vertical-align: -3px; margin-left: 6px; }
+#modes button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.launching #modes, .stamped.reading #modes { display: none; }
+.home #total, .recapping #total { display: none; }
+#filters { margin: auto; width: min(410px, 100vw - 24px); max-height: 94dvh; padding: 20px 24px 26px; }
+#filters h2 { font: 400 34px var(--disp); }
+.filterHead { display: flex; align-items: center; justify-content: space-between; }
+#closeFilters { font-size: 30px; width: 44px; height: 44px; margin-right: -10px; }
+#choices { border: 0; margin: 0; padding: 10px 0 0; border-block: 1px dashed #32102a55; }
+#choices label { display: flex; align-items: center; min-height: 44px; gap: 10px; font-size: 16px; }
+#choices input { width: 21px; height: 21px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+#choices .check { cursor: pointer; }
+#choices select {
+  margin: 4px 0 4px auto; width: 64%; padding: 8px; border: 1px solid #32102a66;
+  border-radius: 8px; background: white; color: inherit; font: 600 16px 'Albert Sans', sans-serif;
+}
+#filters .link { font-size: 15px; }
+#matches { margin: 14px 0; font-weight: 700; }
+#filters .go:disabled, #again:disabled { background: #69485e; color: white; }
+#restart, #again + button { display: block; margin: 10px auto 0; }
+#again { width: 100%; margin-top: 12px; }
+#filters :focus-visible { outline-color: var(--ink); }
+@media (max-width: 699px) {
+  #modes { font-size: 14px; }
+  #modes button { padding: 7px 10px; }
+  #filters { padding: 14px 18px 22px; }
+}
+@media (max-width: 365px) {
+  #bar { gap: 4px; padding-inline: 8px; }
+  #modes button { padding-inline: 7px; }
+  #freeplay svg { margin-left: 3px; }
 }

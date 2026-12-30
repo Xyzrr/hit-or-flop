@@ -105,6 +105,84 @@ const landed = page => page.waitForSelector('.landed #next');
 
 const stories = [
   [
+    'free',
+    async ({ page, server, shot }) => {
+      // A small paginated catalog, including games with Windows-only demos.
+      const games = Array.from({ length: 18 }, (_, i) => ({
+        app: String(800000 + i), name: 'Sample ' + i, art: '', price: 5, solo: true, coop: i >= 3, mac: true,
+        demo: i ? [i === 1 ? 'windows' : 'mac'] : null,
+      }));
+      await page.route('**/api/query', async route => {
+        const call = route.request().postDataJSON(), args = call.args[0];
+        const success = value => route.fulfill({ json: { status: 'success', value, logLines: [] } });
+        if (call.path === 'games:list') {
+          const offset = Number(args.paginationOpts.cursor);
+          return success({ page: games.slice(offset, offset + 9), continueCursor: '9', isDone: offset === 9 });
+        }
+        if (call.path === 'games:page' && Number(args.app) >= 800000 && Number(args.app) < 800018) {
+          const i = Number(args.app) - 800000;
+          return success({ app: args.app, demo: i ? String(900000 + i) : null, genres: [i === 3 ? 'Action' : 'Strategy'],
+            out: i === 4 ? 'Jan 1, 2020' : 'Dec 20, 2026', dev: 'Studio', pub: 'Studio', shots: [], features: [],
+            pitch: 'Test', about: 'Test', answer: { n: 500, pct: 80 } });
+        }
+        await route.continue();
+      });
+      await page.goto(server.url);
+      await ready(page);
+      await page.click('#start');
+      await forecast(page, 100);
+      await page.click('#go');
+      await landed(page);
+      await page.click('#freeplay');
+      await page.waitForSelector('#deal:enabled');
+      assert.ok(await page.isChecked('#demos'));
+      await page.check('#mac');
+      assert.match(await text(page, 'matches'), /16 matching/);
+      await page.selectOption('#players', 'coop');
+      await page.selectOption('#genre', 'Strategy');
+      await page.selectOption('#released', '30');
+      await shot('filters');
+      await page.click('#deal');
+      const save = () => page.evaluate(() => JSON.parse(localStorage.flopcast));
+      await page.waitForSelector('.reading');
+      const first = (await save()).free.apps;
+      assert.ok(first.every(app => Number(app) >= 800005));
+      for (let i = 0; i < 6; i++) {
+        await forecast(page, 500);
+        await page.click('#go');
+        await landed(page);
+        if (i === 0) {
+          await page.click('#daily');
+          assert.equal(await text(page, 'start'), 'Keep going');
+          await page.reload();
+          await ready(page);
+          await page.click('#freeplay');
+          await page.waitForSelector('#deal:enabled');
+          assert.equal(await text(page, 'deal'), 'Resume game 2 of 6');
+          await page.click('#deal');
+          await page.waitForSelector('.reading');
+          assert.deepEqual((await save()).free.apps, first);
+        } else await page.click('#next');
+      }
+      await page.waitForSelector('#again');
+      assert.match(await text(page, 'recap'), /^600 \/ 600/);
+      await shot('recap');
+      await page.click('#again');
+      await page.waitForSelector('.reading');
+      const state = await save();
+      assert.deepEqual(state.g, [100]);
+      assert.equal(state.streak, 0);
+      assert.equal(state.free.filters.genre, 'Strategy');
+      assert.ok(state.free.apps.every(app => !first.includes(app) && Number(app) >= 800005));
+      await page.click('#freeplay');
+      await page.selectOption('#genre', 'Racing');
+      assert.ok(await page.isDisabled('#deal'));
+      await page.click('#clearFilters');
+      assert.ok(await page.isEnabled('#deal'));
+    },
+    { reducedMotion: 'reduce' },
+  ],
+  [
     'day',
     async ({ page, server, shot }) => {
       let offline = true;

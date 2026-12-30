@@ -24,9 +24,20 @@ export const Data = (() => {
     }
   }
 
-  async function game(g, me) {
+  async function catalog() {
+    const games = [];
+    let cursor = null;
+    do {
+      const batch = await server.query(api.games.list, { paginationOpts: { cursor, numItems: 1000 } });
+      games.push(...batch.page);
+      cursor = batch.isDone ? null : batch.continueCursor;
+    } while (cursor);
+    return games;
+  }
+  const page = app => server.query(api.games.page, { app });
+  async function game(g, me, details) {
     const [p, guesses] = await Promise.all([
-      server.query(api.games.page, { app: g.app }),
+      details ?? page(g.app),
       server.query(api.guesses.histogram, { app: g.app, player: me }).catch(() => null), // the game works without the chart
     ]);
     if (!p?.answer) throw new Error('No page or answer for ' + g.app);
@@ -72,5 +83,5 @@ export const Data = (() => {
     }
     return [];
   }
-  return { today, player, load, send };
+  return { today, player, load, send, catalog, page, game };
 })();

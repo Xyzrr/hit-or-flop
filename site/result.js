@@ -124,7 +124,7 @@ export function land() {
   $('score').dataset.tier = o.tier;
   $('score').classList.toggle('win', o.tier >= 4);
   $('pay').textContent = `+${o.pts}`;
-  const rv = play.rival ? outcome(play.rival.guesses[i], o.count) : null;
+  const rv = !play.free && play.rival ? outcome(play.rival.guesses[i], o.count) : null;
   drawChart(o, rv);
   showLiked(play.facts[play.game.id]?.pct ?? null);
   showFacts(play.game, o.count);

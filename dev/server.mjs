@@ -53,6 +53,26 @@ async function dayFor(day, exact) {
 export const dayCounts = async day => (await dayFor(day, true)).games.map(g => copy.pages[g.app].answer.n);
 export const descriptions = () => Object.values(copy.pages).flatMap(p => p.html ?? []);
 
+// Mirror the catalog exclusions locally, without sending answers in the list.
+let library;
+function freeLibrary() {
+  if (library) return library;
+  const rows = name => {
+    const file = at('added/' + name + '.jsonl');
+    return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
+  };
+  const hidden = new Set([...rows('daily').flatMap(d => d.apps), ...rows('unsafe').map(g => g.app)]);
+  const answers = new Map(rows('answers').map(a => [a.app, a]));
+  const pages = new Map(rows('pages').filter(p => !hidden.has(p.app) && answers.has(p.app))
+    .map(p => [p.app, { ...p, answer: answers.get(p.app) }]));
+  const games = rows('games').filter(g => pages.has(g.app)).map(g => {
+    const { genres, out } = pages.get(g.app);
+    return { ...g, genres, out };
+  });
+  library = { games, pages };
+  return library;
+}
+
 export async function start({ port = 5190, exact = false, reload = false } = {}) {
   const saved = [], open = new Set();
   // Keep playable games from the saved day. Fill the other slots with unscheduled
@@ -72,7 +92,11 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
       }
       return { day, number: savedDay?.number ?? 1, games };
     },
-    'games:page': ({ app }) => copy.pages[app] ?? pages.get(app) ?? null,
+    'games:list': ({ paginationOpts: { cursor, numItems } }) => {
+      const { games } = freeLibrary(), offset = Number(cursor), end = offset + numItems;
+      return { page: games.slice(offset, end), continueCursor: String(end), isDone: end >= games.length };
+    },
+    'games:page': ({ app }) => copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app) ?? null,
     'guesses:histogram': ({ app }) => copy.guesses[app] ?? null,
     'guesses:save': guess => { saved.push(guess); return null; },
   };
