@@ -2,6 +2,7 @@ import { internalMutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { aiGuess, MAX_REVIEWS, whole } from "./guesses";
 import { hasStarted } from "./daily";
+import { type Listed, PART, relist, replacePart } from "./catalog";
 import schema from "./schema";
 import type { Doc, Id } from "./_generated/dataModel";
 
@@ -10,7 +11,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 const MOST = 200;
 const few = (rows: unknown[]) => { if (rows.length > MOST) throw new ConvexError(`At most ${MOST} rows at a time`); };
 
-// What a game's row in games copies from its page and answer. Anything that changes those must patch the row with this too.
+// What a game's row in games copies from its page and answer. Anything that changes those must patch the row with this, then call relist().
 export const listed = (page: Pick<Doc<"pages">, "genres" | "out">, answer: Pick<Doc<"answers">, "n">) =>
   ({ genres: page.genres, out: page.out, n: answer.n });
 
@@ -38,6 +39,7 @@ export const games = internalMutation({
     few(rows);
     const result = { added: 0, alreadyHere: 0, withHistory: 0, withNotes: 0, withCover: 0, withDescription: 0, aiGuesses: 0, unsafe: 0 };
     let order = ((await ctx.db.query("games").withIndex("by_order").order("desc").first())?.order ?? -1) + 1;
+    const added: Listed[] = [];
     const seen = new Set<string>(), flagged = new Set((await ctx.db.query("unsafe").take(2000)).map(x => x.app));
     for (const { app, page, answer, history, guesses, unsafe: why, ...game } of rows) {
       if (!/^\d+$/.test(app) || seen.has(app)) throw new ConvexError(`Bad or repeated app id: ${app}`);
@@ -58,33 +60,41 @@ export const games = internalMutation({
       if (why) result.unsafe++;
       result.aiGuesses += ai.length;
       if (dry) continue;
-      await ctx.db.insert("games", { app, order: order++, ...game, ...listed(page, answer) });
+      const row = { app, order: order++, ...game, ...listed(page, answer) };
+      await ctx.db.insert("games", row);
+      added.push(row);
       await ctx.db.insert("pages", { app, ...page });
       await ctx.db.insert("answers", { app, ...answer });
       if (history) await ctx.db.insert("histories", { app, ...history });
       if (why) await ctx.db.insert("unsafe", { app, why });
       for (const x of ai) await ctx.db.insert("guesses", x);
     }
+    await relist(ctx, added);
     return result;
   },
 });
 
-// Brings every game's copied fields up to date, a page of games at a time. load.mjs catalog runs it to the end.
+// Brings every game's copied fields and Free play's catalog up to date, one part at a time. load.mjs catalog runs it to the end.
 export const catalog = internalMutation({
-  args: { cursor: v.union(v.null(), v.string()), dry: v.optional(v.boolean()) },
-  handler: async (ctx, { cursor, dry }) => {
-    const { page: rows, isDone, continueCursor } = await ctx.db.query("games").withIndex("by_order").paginate({ cursor, numItems: MOST });
-    const result = { changed: 0, same: 0, missing: [] as string[] };
+  args: { part: v.number(), dry: v.optional(v.boolean()) },
+  handler: async (ctx, { part, dry }) => {
+    const end = (part + 1) * PART;
+    const rows = await ctx.db.query("games").withIndex("by_order", q => q.gte("order", part * PART).lt("order", end)).take(PART + 1);
+    if (rows.length > PART) throw new ConvexError(`Games share places in the order, in part ${part}`);
+    const result = { changed: 0, same: 0, missing: [] as string[] }, ready: Listed[] = [];
     for (const game of rows) {
       const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", game.app)).unique();
       const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", game.app)).unique();
       if (!page || !answer) { result.missing.push(game.app); continue; }
       const next = listed(page, answer);
+      ready.push({ ...game, ...next });
       if (game.n === next.n && game.out === next.out && game.genres?.join("\n") === next.genres.join("\n")) { result.same++; continue; }
       result.changed++;
       if (!dry) await ctx.db.patch("games", game._id, next);
     }
-    return { ...result, cursor: isDone ? null : continueCursor };
+    if (!dry) await replacePart(ctx, part, ready);
+    const more = await ctx.db.query("games").withIndex("by_order", q => q.gte("order", end)).first();
+    return { ...result, next: more ? part + 1 : null };
   },
 });
 
@@ -175,7 +185,7 @@ export const free = internalMutation({
   args: { rows: v.array(v.object({ app: v.string() })) },
   handler: async (ctx, { rows }) => {
     few(rows);
-    const result = { changed: 0, same: 0, missing: [] as string[] };
+    const result = { changed: 0, same: 0, missing: [] as string[] }, changed: Listed[] = [];
     for (const { app } of rows) {
       const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", app)).unique();
       const game = await ctx.db.query("games").withIndex("by_app", q => q.eq("app", app)).unique();
@@ -184,8 +194,10 @@ export const free = internalMutation({
       const genres = [...page.genres, "Free To Play"];
       await ctx.db.patch("pages", page._id, { genres });
       await ctx.db.patch("games", game._id, { genres }); // the copy, see listed()
+      changed.push({ ...game, genres });
       result.changed++;
     }
+    await relist(ctx, changed);
     return result;
   },
 });

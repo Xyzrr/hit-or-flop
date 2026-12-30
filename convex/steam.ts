@@ -140,7 +140,11 @@ export const step = internalAction({
     try {
       if (job.phase === "counts") {
         const { rows, next } = await ctx.runQuery(internal.upkeep.batch, { cursor: job.cursor });
-        const got = rows.length ? await items(rows.map(x => x.app)) : new Map<string, Item>();
+        const got = new Map<string, Item>();
+        for (let i = 0; i < rows.length; i += 50) {
+          if (i) await pause(1500);
+          for (const [app, x] of await items(rows.slice(i, i + 50).map(x => x.app))) got.set(app, x);
+        }
         const known = rows.flatMap(x => { const c = countOf(got.get(x.app)); return c ? [{ app: x.app, ...c, old: x.n }] : []; });
         const fresh = known.filter(x => x.n !== x.old).map(({ old, ...x }) => x);
         const histories = [];
@@ -167,7 +171,8 @@ export const step = internalAction({
         }
         await ctx.runMutation(internal.upkeep.savePicks, { run, queue: [...new Set(queue)] });
       } else {
-        const apps = job.queue.slice(0, 5), got = await items(apps), rows = [], skipped = [];
+        // A dozen at a time: each save rewrites Free play's catalog, and that clears the copy Convex keeps for visitors.
+        const apps = job.queue.slice(0, 12), got = await items(apps), rows = [], skipped = [];
         for (const app of apps) {
           const count = countOf(got.get(app));
           const d = (await read(`https://store.steampowered.com/api/appdetails?appids=${app}&cc=us&l=english`))?.[app]?.data;

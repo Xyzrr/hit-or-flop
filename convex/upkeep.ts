@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import { MAX_REVIEWS, whole } from "./guesses";
 import { hasStarted } from "./daily";
+import { type Listed, PART, relist } from "./catalog";
 import type { Doc } from "./_generated/dataModel";
 
 // Keeps the games fresh and brings in new ones, once a day: counts (every game's reviews), then pick (choose new games),
@@ -55,7 +56,8 @@ async function frozen(ctx: QueryCtx) {
 export const batch = internalQuery({
   args: { cursor: v.union(v.null(), v.string()) },
   handler: async (ctx, { cursor }) => {
-    const got = await ctx.db.query("games").withIndex("by_order").paginate({ cursor, numItems: 50 }), still = await frozen(ctx);
+    const got = await ctx.db.query("games").withIndex("by_order").paginate({ cursor, numItems: PART }), still = await frozen(ctx);
+    // As many as fit one part of the catalog, so each part is written at most once a run.
     // n is a copy of the answer's, so there's no need to read all the answers too. Rows without it are saved as changed.
     const rows = got.page.filter(x => !still.has(x.app)).map(x => ({ app: x.app, n: x.n ?? null }));
     return { rows, next: got.isDone ? null : got.continueCursor };
@@ -71,7 +73,7 @@ export const outgrown = internalQuery({
       const sum = past ? [...past.up, ...past.down].reduce((a, b) => a + b, 0) : 0;
       if (n > 0 && Math.abs(n - sum) > Math.max(3, n * .1)) found.push({ app, off: Math.abs(n - sum) / n });
     }
-    return found.sort((a, b) => b.off - a.off).slice(0, 15).map(x => x.app);
+    return found.sort((a, b) => b.off - a.off).slice(0, 40).map(x => x.app);
   },
 });
 const historyRow = v.object({ app: v.string(), by: v.union(v.literal("week"), v.literal("month")), from: v.string(), end: v.string(), up: v.array(v.number()), down: v.array(v.number()) });
@@ -85,6 +87,7 @@ export const saveCounts = internalMutation({
     const x = await mine(ctx, run);
     if (!x) return;
     const still = await frozen(ctx);
+    const relisted: Listed[] = [];
     let changed = 0;
     for (const { app, n, pct } of fresh) {
       if (still.has(app) || !whole(n, MAX_REVIEWS)) continue;
@@ -94,12 +97,13 @@ export const saveCounts = internalMutation({
       // Counts dip a little when reviews are deleted. Losing half of them is a mistake somewhere, so keep what we had.
       if (answer.n >= 20 && n < answer.n / 2) { console.warn(`${app} went from ${answer.n} reviews to ${n}. Kept the old count.`); continue; }
       if (answer.n !== n || answer.pct !== pct) { await ctx.db.patch("answers", answer._id, { n, pct }); changed++; }
-      if (game.n !== n) await ctx.db.patch("games", game._id, { n });
+      if (game.n !== n) { await ctx.db.patch("games", game._id, { n }); relisted.push({ ...game, n }); }
       const past = histories.find(h => h.app === app);
       if (!past) continue;
       const old = await ctx.db.query("histories").withIndex("by_app", q => q.eq("app", app)).unique();
       if (old) await ctx.db.replace("histories", old._id, past); else await ctx.db.insert("histories", past);
     }
+    await relist(ctx, relisted);
     const all = { asked: x.asked + asked, answered: x.answered + answered, changed: x.changed + changed };
     if (next) return await proceed(ctx, x, { cursor: next, ...all });
     // A few games leave the store. If a tenth didn't answer, something else is wrong, and this doesn't count as a refresh.

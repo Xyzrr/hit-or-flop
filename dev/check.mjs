@@ -8,6 +8,7 @@ import { MIXES, band, pickSix, sample } from '../site/mix.js';
 import { outcome, scoreBands, height } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { GENRES, pack } from '../convex/catalog.ts';
 import { start, dayCounts, descriptions } from './server.mjs';
 
 for (const guess of [0, 3, 9, 11, 12, 20, 300, 5000, 100000]) {
@@ -119,7 +120,7 @@ async function forecast(page, guess) {
 }
 const landed = page => page.waitForSelector('.landed #next');
 
-// Free play works from a full catalog, and from one without genres, dates and review counts, as the live one was at first.
+// Free play works from the packed catalog, and from whole rows when the database has no packed catalog yet.
 const stories = [
   ...['free', 'free-old'].map(name => [
     name,
@@ -130,18 +131,23 @@ const stories = [
       const games = Array.from({ length: 18 }, (_, i) => ({
         app: String(800000 + i), name: 'Sample ' + i, art: '', price: 5, solo: true, coop: i >= 3, mac: true,
         demo: i ? [i === 1 ? 'windows' : 'mac'] : null,
-        ...name === 'free' && { genres: genres(i), out: out(i), n: reviews(800000 + i) },
       }));
       await page.route('**/api/query', async route => {
         const call = route.request().postDataJSON(), args = call.args[0];
         const success = value => route.fulfill({ json: { status: 'success', value, logLines: [] } });
+        if (call.path === 'games:catalog') {
+          if (name === 'free-old') return route.fulfill({ json: { status: 'error', errorMessage: 'Server Error', logLines: [] } });
+          const rows = games.map((g, i) => pack({ ...g, genres: genres(i), out: out(i), n: reviews(g.app) }));
+          return success({ genres: GENRES, rows: rows.join(';') });
+        }
+        assert.ok(name === 'free-old' || call.path !== 'games:list', 'the packed catalog should be enough');
         if (call.path === 'games:list') {
           const offset = Number(args.paginationOpts.cursor);
           return success({ page: games.slice(offset, offset + 9), continueCursor: '9', isDone: offset === 9 });
         }
         if (call.path === 'games:page' && Number(args.app) >= 800000 && Number(args.app) < 800018) {
-          const i = Number(args.app) - 800000;
-          return success({ app: args.app, demo: i ? String(900000 + i) : null, genres: genres(i),
+          const i = Number(args.app) - 800000, { name, art, price } = games[i];
+          return success({ app: args.app, game: { name, art, price }, demo: i ? String(900000 + i) : null, genres: genres(i),
             out: out(i), dev: 'Studio', pub: 'Studio', shots: [], features: [],
             pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80 } });
         }

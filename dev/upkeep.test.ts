@@ -65,6 +65,7 @@ const store = (app: string, more: any = {}) => ({
 test('refreshes counts and histories, and leaves the open day alone', async () => {
   const t = open();
   await load(t, Array.from({ length: 120 }, (_, i) => row(String(i + 1), 100)));
+  await t.mutation(internal.load.catalog, { part: 0 });
   await t.run(ctx => ctx.db.insert('days', { day: iso(NOW), number: 1, apps: ['1', '2', '3', '4', '5', '6'], state: 'open' }));
   for (let i = 1; i <= 120; i++) steam.counts[i] = 105;
   steam.counts[50] = 200; // outgrew its history
@@ -77,6 +78,10 @@ test('refreshes counts and histories, and leaves the open day alone', async () =
     g: await ctx.db.query('games').withIndex('by_app', q => q.eq('app', '50')).unique(), h: await ctx.db.query('histories').withIndex('by_app', q => q.eq('app', '50')).unique(),
   }));
   expect(g!.n).toBe(200);
+  // Free play's packed list follows, apart from the open day, which it leaves out.
+  const listed = (await t.query(api.games.catalog, {})).rows.split(';').map(x => x.split(',').slice(0, 2).join());
+  expect(listed).toHaveLength(114);
+  expect(listed).toEqual(expect.arrayContaining(['50,200', '51,100', '7,105']));
   expect(h!.up).toEqual([200, 0, 0, 0, 0]); // quiet weeks up to today
   expect(await job(t)).toMatchObject({ phase: 'idle', asked: 114, answered: 114 });
   expect((await job(t))!.countedAt! - NOW).toBeLessThan(1000);
@@ -85,19 +90,19 @@ test('refreshes counts and histories, and leaves the open day alone', async () =
 
 test('waits when Steam says to slow down, then carries on from the same place', async () => {
   const t = open();
-  await load(t, Array.from({ length: 60 }, (_, i) => row(String(i + 1), 100)));
-  for (let i = 1; i <= 60; i++) steam.counts[i] = 101;
+  await load(t, Array.from({ length: 260 }, (_, i) => row(String(i + 1), 100)));
+  for (let i = 1; i <= 260; i++) steam.counts[i] = 101;
   let calls = 0;
-  steam.answer = url => url.pathname.includes('GetItems') && ++calls === 2 ? new Response('', { status: 429, headers: { 'retry-after': '1200' } }) : undefined;
+  steam.answer = url => url.pathname.includes('GetItems') && ++calls === 6 ? new Response('', { status: 429, headers: { 'retry-after': '1200' } }) : undefined;
   await t.mutation(internal.upkeep.start, {});
-  while (!(await job(t))!.failures) { vi.advanceTimersToNextTimer(); await t.finishInProgressScheduledFunctions(); }
+  while (!(await job(t))!.failures) await vi.advanceTimersToNextTimerAsync();
   const x = (await job(t))!;
-  expect([await count(t, '1'), await count(t, '60')]).toEqual([101, 100]);
+  expect([await count(t, '1'), await count(t, '260')]).toEqual([101, 100]);
   expect(x.retryAt! - Date.now()).toBeGreaterThan(19 * 6e4);
   expect(await t.mutation(internal.upkeep.start, {})).toBe('waiting');
   await settle(t);
-  expect(await count(t, '60')).toBe(101);
-  expect(await job(t)).toMatchObject({ phase: 'idle', asked: 60, answered: 60, failures: 0 });
+  expect(await count(t, '260')).toBe(101);
+  expect(await job(t)).toMatchObject({ phase: 'idle', asked: 260, answered: 260, failures: 0 });
 });
 
 test('picks up a run that died, and ignores the old one', async () => {

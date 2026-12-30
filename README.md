@@ -3,7 +3,7 @@
 Guess how many Steam reviews a game got. Daily gives everyone the same six games. Free play lets you pick another six anytime. Each launch plays out as a party with one guest for each review, and the closer your guess, the more points you get: up to 100 a game, 600 per round.
 
 - `site/` is the website: plain files, hosted anywhere once built.
-- `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:list` supplies the Free play catalog, with each game's genres, release date and review count. `guesses:reveal` serves tabs still open on older versions.
+- `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:catalog` supplies the Free play catalog, and `games:list` still serves tabs open on older versions. `guesses:reveal` serves tabs still open on older versions.
 
 | File in `site/` | What it does |
 |---|---|
@@ -49,12 +49,14 @@ Use **Free play** in the header. Free demos are on by default. With **Runs on Ma
 
 The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks and dares. Free play prefers unseen games, then earlier rounds. A small pool can repeat games. Each round searches every matching game and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
 
-A genre, player or release choice that matches fewer than six games by itself is left out of the menu, and returns when there are enough. This and the full search need `genres`, `out` and `n` on each row of `games`. They're copies from `pages` and `answers`. `load:games` fills them for new games, and anything else that changes the originals must patch the copies with `listed()` from `convex/load.ts`. To fill in or repair them all, safely and as often as you like:
+A genre, player or release choice that matches fewer than six games by itself is left out of the menu, and returns when there are enough.
+
+Free play picks from `games:catalog`, one packed answer of about 25 bytes a game, because every visitor to Free play loads it. `convex/catalog.ts` has the format. It never reads the `games` table, so Convex can keep serving it from cache until the catalog, the days or the unsafe list change. `load.mjs` keeps it up to date for new games. Other code that changes a game's `answers.n`, `pages.genres` or `pages.out` must copy them to its `games` row with `listed()`, then call `relist()` once per batch. To fill in or repair it all, safely and as often as you like:
 
     node load.mjs catalog <deployment> --dry   # counts only, writes nothing
     node load.mjs catalog <deployment>
 
-Until that has run, the site falls back to opening up to 48 pages a round, which misses many hits.
+Run it after `seed` too. Until it has run, the site falls back to loading every game's whole row and opening up to 48 pages a round, which costs far more traffic and misses many hits.
 
 ## The daily
 
@@ -76,7 +78,7 @@ Three jobs in `convex/crons.ts` run every hour. They need nobody's computer, no 
 
 - **Days** (`daily:tick`) opens and closes the daily.
 - **Steam** (`upkeep:start`) does one run a day, in small steps that each save their work:
-  1. It refreshes the review count and share of positive reviews of every game, 50 at a time, and the review history of games that have outgrown theirs. Games in a day that's open keep their numbers until it's over everywhere, so everyone plays against the same ones. It compares Steam's counts with `n` in `games` and only touches games that changed, so run `load.mjs catalog` before the first run on a database.
+  1. It refreshes the review count and share of positive reviews of every game and the review history of games that have outgrown theirs. Games in a day that's open keep their numbers until it's over everywhere, so everyone plays against the same ones. It compares Steam's counts with `n` in `games` and only touches games that changed, so run `load.mjs catalog` before the first run on a database.
   2. It picks about 33 games to look at: two thirds came out 7 to 90 days ago, the rest are older. It wants the most hits, because the daily runs out of those first, and at least half with demos when there are enough.
   3. It adds the ones that suit the site. A game is passed over if it lacks a trailer, five pictures, a price or enough English text, if Steam or its own words mark it as sexual, or if its page hints at what happened after launch (`suits.mjs`). Those go in `skipped` and aren't looked at again.
 - **Plan** (`plan:extend`) adds days when fewer than 21 are planned, always after the last one, so days planned by hand come first. It follows the daily's mixes, never uses a game twice, and leaves out `unsafe` and `skipped` games.
