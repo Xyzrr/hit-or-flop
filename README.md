@@ -76,7 +76,7 @@ Everyone gets the same six games each day, planned ahead. A day starts at each p
     node load.mjs change-days added/daily.jsonl <deployment>
     npx convex run --deployment <deployment> daily:tick   # open today now, instead of within the hour
 
-New picks and replacements require a Steam demo app ID by default. Append `--all-games` to include games without demos. When no eligible demo has 1,000+ reviews for a hit slot, the planner warns and tries one with 500–999. Existing days stay as scheduled. Players can install the demo through the Steam client from the mock store page before guessing.
+Every Daily pick and replacement requires a free Steam demo with its own app ID and a supported platform. When no eligible demo has 1,000+ reviews for a hit slot, the planner warns and tries one with 500–999. Existing days stay as scheduled. Players can install the demo through the Steam client from the mock store page before guessing.
 
 The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because it gives future days away. `days` only adds days that aren't planned yet, and `change-days` also replaces planned ones. A day that has started always keeps its games.
 
@@ -95,13 +95,7 @@ When Steam is down or says to slow down, the run waits 5 minutes, then 15, 60 an
 
 New games arrive without marketing notes and AI guesses. The page hides an empty note, and the guess chart fills up as people play. The planner prefers games with notes when it finds some. Notes added later go in with `load.mjs notes`, and guesses with `load.mjs ai`.
 
-**Must daily games have a demo?** For the days it plans itself, one setting decides, with no deploy needed:
-
-    npx convex env set DAILY_DEMOS every --deployment <deployment>   # all six, the default
-    npx convex env set DAILY_DEMOS small --deployment <deployment>   # only games under 1,000 reviews
-    npx convex env set DAILY_DEMOS any --deployment <deployment>     # none has to
-
-If games that fit run out, it loosens the rule rather than leave a day empty, and after that brings back games from at least 180 days before. The log says when it does.
+The automatic planner and the lineup importer require demos for all six slots. If games run short, the planner may relax the review-count mix or reuse a game after 180 days. If six eligible games are unavailable, it logs the shortage and retries next hour. Free Play still allows games without demos when the player turns off that filter.
 
     npx convex run --deployment <deployment> upkeep:health                    # when each part last finished, and the last planned day
     npx convex run --deployment <deployment> upkeep:start '{"now":true}'      # run now

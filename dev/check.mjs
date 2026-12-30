@@ -227,7 +227,7 @@ const stories = [
       await page.route('**/api/mutation', r => (offline ? r.abort() : r.continue()));
       await page.goto(server.url);
       await ready(page);
-      assert.match(await text(page, 'home'), /^Flopcast Six Steam games\. Can you tell the hits from the flops\? Start$/);
+      assert.match(await text(page, 'home'), /^Flopcast Can you tell the Steam hits from the flops\? Start the daily six$/);
       await shot('start');
       await page.click('#start');
       for (const [i, guess] of GUESSES.entries()) {
@@ -321,7 +321,7 @@ const stories = [
       await page.clock.setFixedTime(TOMORROW);
       await Promise.all([page.waitForEvent('load'), page.evaluate(() => dispatchEvent(new Event('visibilitychange')))]);
       await ready(page);
-      assert.equal(await text(page, 'start'), 'Start');
+      assert.equal(await text(page, 'start'), 'Start the daily six');
       const saved = JSON.parse(await page.evaluate(() => localStorage.flopcast));
       assert.deepEqual([saved.day, saved.g, saved.streak, saved.unsent], ['2026-12-30', [], 1, []]);
       // Yesterday's link restores the duel without changing today's score.
@@ -330,7 +330,7 @@ const stories = [
       assert.match(await text(page, 'recap'), /A dead heat/);
       await page.click('#keepPlaying');
       await ready(page);
-      assert.equal(await text(page, 'start'), 'Start');
+      assert.equal(await text(page, 'start'), 'Start the daily six');
       // The preview's reset forgets the day.
       await page.evaluate(() => {
         localStorage.flopcast = localStorage.flopcast.replace('"g":[]', '"g":[5]');
@@ -338,7 +338,7 @@ const stories = [
       await page.goto(server.url + 'reset');
       await page.waitForURL(server.url);
       await ready(page);
-      assert.equal(await text(page, 'start'), 'Start');
+      assert.equal(await text(page, 'start'), 'Start the daily six');
     },
   ],
   // A friend opens a dare and wins, with reduced motion on.
@@ -379,7 +379,7 @@ const stories = [
       });
       await page.goto(server.url + '?old' + hash.replace('dare-1-', 'dare-9-'));
       await ready(page);
-      assert.match(await text(page, 'home'), /^Flopcast Six Steam games\. Can you tell the hits from the flops\? Start$/);
+      assert.match(await text(page, 'home'), /^Flopcast Can you tell the Steam hits from the flops\? Start the daily six$/);
     },
     { reducedMotion: 'reduce' },
   ],

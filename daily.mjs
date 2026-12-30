@@ -3,7 +3,7 @@
 //   node daily.mjs 60 2027-01-01 <folder>...   plan 60 more days. The date is only used for the very first one.
 //   node daily.mjs swap <folder>...            replace games listed in added/daily-skip.txt, from tomorrow on
 // The folders hold the game data: games.js and pages.js, or added/. The plan goes in the last one's added/, which stays out of Git.
-// Load it into Convex with: npx convex import --table days --replace added/daily.jsonl, then npx convex run daily:tick
+// Load it into Convex with: node load.mjs days added/daily.jsonl <deployment>
 // added/daily-skip.txt lists games not to use, one app id per line (anything after it is a comment): too famous, or broken.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const lines = f => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(x => x.trim()) : [];
@@ -11,7 +11,8 @@ const lines = f => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(x 
 const preview = process.argv[2] === 'preview', swapping = process.argv[2] === 'swap';
 const count = preview ? 1 : swapping ? 0 : +process.argv[2];
 const first = preview ? '2026-12-29' : swapping ? null : process.argv[3], args = process.argv.slice(swapping || preview ? 3 : 4);
-const demoOnly = !args.includes('--all-games'), folders = args.filter(x => x !== '--all-games');
+if (args.includes('--all-games')) throw new Error('Every Daily game needs a free Steam demo.');
+const folders = args;
 if (!folders.length || (!swapping && (!(count > 0) || !/^\d{4}-\d\d-\d\d$/.test(first)))) throw new Error('Use: node daily.mjs <days> <first day> <data folder>...  or  node daily.mjs swap <data folder>...');
 
 const added = folders.at(-1).replace(/\/?$/, '/added/'), PLAN = added + 'daily.jsonl';
@@ -28,14 +29,14 @@ for (const dir of folders.map(d => d.replace(/\/?$/, '/'))) {
 }
 
 import { band, MIXES } from './site/mix.js';
-import { clean, latin, realGame } from './suits.mjs';
+import { clean, hasDailyDemo, latin, realGame } from './suits.mjs';
 // Most games in the data came out within weeks of being collected, but the older ones include most of the hits.
 // A third of each kind is older, so the release date on the page isn't much of a clue.
 const OLDER = new Date('2026-10-01');
 const FAMOUS = 10000; // most people who'd play this know a game with this many reviews
 function usable([app, g]) {
   const p = g.page;
-  if (demoOnly && !/^[1-9]\d*$/.test(p.demo)) return false;
+  if (!hasDailyDemo(g, p)) return false;
   return g.n < FAMOUS && !skip.has(app) && p.video && p.poster && p.shots.length >= 5 && p.about.length >= 300 && g.art
     && realGame(g.name) && (g.price > 0 || p.genres.includes('Free To Play')) && latin(g.name) && latin(p.about) && clean(g.name + p.pitch + p.about);
 }
@@ -66,7 +67,7 @@ function pick(kind, today) {
     if (i >= 0) return list.splice(i, 1)[0];
   }
   // Keep the demo requirement even when the catalog has run out of hits.
-  if (demoOnly && kind === 'hit') {
+  if (kind === 'hit') {
     for (const list of [kinds['middling' + older], kinds['middling' + !older]]) {
       const i = list?.findIndex(app => pool.get(app).n >= 500 && fine(app)) ?? -1;
       if (i >= 0) {
@@ -80,7 +81,7 @@ function pick(kind, today) {
 
 if (swapping) {
   // Tomorrow for the first place on Earth to reach it, so nobody's day changes under them.
-  const open = new Date(Date.now() + 14 * 36e5).toISOString().slice(0, 10);
+  const open = new Date(Date.now() + 15 * 36e5).toISOString().slice(0, 10);
   for (const d of days) if (d.day > open) for (const [i, app] of d.apps.entries()) if (skip.has(app)) {
     const kind = pool.has(app) ? band(pool.get(app).n) : 'middling';
     d.apps[i] = '';

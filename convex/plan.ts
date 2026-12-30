@@ -2,7 +2,7 @@ import { internalMutation, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { band, MIXES } from "../site/mix.js";
-import { clean, hints, latin, realGame } from "../suits.mjs";
+import { clean, hasDailyDemo, hints, latin, realGame } from "../suits.mjs";
 import { text } from "../clean.mjs";
 
 // Plans the daily when nobody else has. It only adds days after the last planned one, when that's under AHEAD days off,
@@ -11,24 +11,14 @@ const AHEAD = 21, AT_ONCE = 2; // it runs hourly, so two at a time soon catches 
 const TOP = 100000, BIG = 10000;
 const REST = 180; // days before a game may come back, if everything else has run out
 
-// Whether games need a demo. Switch it with: npx convex env set DAILY_DEMOS small
-//   every   all six have one (what daily.mjs does)      small   only the ones under 1,000 reviews      any   none has to
-// Even then, a day with a game short of the rule beats a day with no games, so running out loosens it.
-declare const process: { env: Record<string, string | undefined> };
-type Rule = "every" | "small" | "any";
-const ruleNow = (): Rule => { const x = process.env.DAILY_DEMOS; return x === "small" || x === "any" ? x : "every"; };
-
 type Game = Doc<"games"> & { n: number };
 type Slot = { fits: (g: Game) => boolean; loose: boolean };
-const hasDemo = (g: Game) => g.demo !== null;
-// What to look for in one of the day's six places, best first.
-function slots(kind: string, big: boolean, rule: Rule): Slot[] {
-  const demo = rule === "every" || (rule === "small" && kind !== "hit"), right = (g: Game) => band(g.n) === kind;
+// Only the review-count band may be relaxed. Every candidate needs a demo.
+function slots(kind: string, big: boolean): Slot[] {
   return [
-    ...big ? [{ fits: (g: Game) => g.n >= BIG && (!demo || hasDemo(g)), loose: false }] : [],
-    { fits: g => right(g) && (!demo || hasDemo(g)), loose: false },
-    ...demo && kind === "hit" ? [{ fits: (g: Game) => g.n >= 500 && hasDemo(g), loose: true }] : [],
-    { fits: right, loose: true },
+    ...big ? [{ fits: (g: Game) => g.n >= BIG, loose: false }] : [],
+    { fits: g => band(g.n) === kind, loose: false },
+    ...kind === "hit" ? [{ fits: (g: Game) => g.n >= 500, loose: true }] : [],
     { fits: () => true, loose: true },
   ];
 }
@@ -38,7 +28,7 @@ const main = (genres: string[] = []) => genres.find(x => x !== "Indie");
 async function playable(ctx: MutationCtx, g: Game) {
   const p = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", g.app)).unique();
   const a = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", g.app)).unique();
-  if (!p || !a) return null;
+  if (!p || !a || !hasDailyDemo(g, p)) return null;
   const about = p.about || text(p.html ?? "");
   return p.video && p.poster && p.shots.length >= 5 && about.length >= 300 && g.art && (g.price > 0 || p.genres.includes("Free To Play"))
     && latin(about) && clean(`${g.name}\n${p.pitch}\n${about}`) && !hints(`${p.pitch}\n${about}`) ? p : null;
@@ -51,7 +41,7 @@ export const extend = internalMutation({
   args: { ahead: v.optional(v.number()), dry: v.optional(v.boolean()) },
   handler: async (ctx, { ahead = AHEAD, dry }) => {
     // Most hours there's nothing to do, so look at only the last day first.
-    const rule = ruleNow(), last = await ctx.db.query("days").withIndex("by_day").order("desc").first();
+    const last = await ctx.db.query("days").withIndex("by_day").order("desc").first();
     // Today where it's latest: if the plan ever ran out, this fills in from the day that's still going.
     const today = new Date(Date.now() - 12 * 36e5).toISOString().slice(0, 10), until = plus(new Date().toISOString().slice(0, 10), ahead);
     const result = { added: [] as string[], loosened: [] as string[], plannedThrough: last?.day ?? null };
@@ -59,7 +49,7 @@ export const extend = internalMutation({
 
     const days = await ctx.db.query("days").withIndex("by_day").take(5000), used = new Set(days.flatMap(x => x.apps)), unsafe = new Set((await ctx.db.query("unsafe").take(2000)).map(x => x.app));
     // The newest 10,000 games. New ones come in faster than the daily uses them, so there's always enough among them.
-    const all = (await ctx.db.query("games").withIndex("by_order").order("desc").take(10000)).filter((g): g is Game => g.n !== undefined && g.n <= TOP);
+    const all = (await ctx.db.query("games").withIndex("by_order").order("desc").take(10000)).filter((g): g is Game => g.n !== undefined && g.n <= TOP && !!g.demo?.length);
     const allowed = async (app: string) => !unsafe.has(app) && !await ctx.db.query("skipped").withIndex("by_app", q => q.eq("app", app)).first();
     const pool = shuffle(all.filter(g => !used.has(g.app) && realGame(g.name) && latin(g.name)));
     const resting = new Set(days.filter(x => x.day > plus(until, -REST)).flatMap(x => x.apps));
@@ -95,7 +85,7 @@ export const extend = internalMutation({
         };
         let found = null;
         for (const from of [pool, again]) {
-          for (const slot of slots(kind, big && kind === "hit", rule)) {
+          for (const slot of slots(kind, big && kind === "hit")) {
             found = await find(from, slot);
             if (found) { if (slot.loose || from === again) loosened.add(`${day} ${kind}`); break; }
           }

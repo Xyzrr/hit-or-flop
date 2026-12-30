@@ -1,6 +1,7 @@
 import { internalMutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 import { aiGuess, MAX_REVIEWS, whole } from "./guesses";
+import { hasDailyDemo } from "../suits.mjs";
 import { hasStarted } from "./daily";
 import { type Listed, PART, relist, replacePart } from "./catalog";
 import schema from "./schema";
@@ -122,6 +123,7 @@ export const days = internalMutation({
         const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", app)).unique();
         const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
         if (unsafe.has(app)) throw new ConvexError(`${row.day} has a game that isn't safe to stream: ${app}`);
+        if (game && page && !hasDailyDemo(game, page)) throw new ConvexError(`${row.day} requires a free Steam demo for ${app}`);
         if (!game || !page || !answer) missing++;
       }
       if (missing && !dry) throw new ConvexError(`${row.day} has ${missing} games we don't have. Load the games first.`);

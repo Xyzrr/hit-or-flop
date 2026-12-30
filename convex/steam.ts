@@ -23,10 +23,10 @@ const api = async (path: string, input: object) =>
 const context = { language: "english", country_code: "US" };
 
 type Item = {
-  id: number; success?: number; name?: string; visible?: boolean; type?: number;
+  id: number; success?: number; name?: string; visible?: boolean; type?: number; is_free?: boolean;
   reviews?: { summary_filtered?: { review_count?: number; percent_positive?: number } };
   release?: { steam_release_date?: number; is_coming_soon?: boolean };
-  related_items?: { demo_appid?: number[] }; content_descriptorids?: number[];
+  related_items?: { parent_appid?: number; demo_appid?: number[] }; content_descriptorids?: number[];
   basic_info?: { short_description?: string }; platforms?: { windows?: boolean; mac?: boolean; steamos_linux?: boolean };
 };
 // Reviews from people who bought the game on Steam, in every language: the number on the store page, and the one we score.
@@ -36,9 +36,9 @@ function countOf(x: Item | undefined) {
   // Steam gives no rating under 10 reviews.
   return { n: n!, pct: n! >= 10 && Number.isInteger(liked) ? liked! : null };
 }
-async function items(apps: string[]) {
+async function items(apps: string[], checkDemo = false) {
   const got = await api("IStoreBrowseService/GetItems", {
-    ids: apps.map(x => ({ appid: Number(x) })), context, data_request: { include_reviews: true, include_platforms: true },
+    ids: apps.map(x => ({ appid: Number(x) })), context, data_request: { include_reviews: true, include_platforms: true, ...checkDemo && { include_release: true, include_related_items: true } },
   });
   if (!Array.isArray(got.store_items)) throw new Busy("GetItems came back without games", null);
   return new Map((got.store_items as Item[]).map(x => [String(x.id), x]));
@@ -83,14 +83,14 @@ export function gameFrom(d: any, count: { n: number; pct: number | null }, past:
   if (hint) return `a hint: ${hint}`;
   const price = d.is_free ? 0 : d.price_overview?.initial / 100;
   if (!(price >= 0)) return "no price";
-  const kinds = (d.categories ?? []).map((x: any) => x.id), demo = d.demos?.[0] ? String(d.demos[0].appid) : null;
+  const kinds = (d.categories ?? []).map((x: any) => x.id), demo = demoRuns?.length && d.demos?.[0] ? String(d.demos[0].appid) : null;
   const genres: string[] = (d.genres ?? []).map((x: any) => x.description);
   // The site shows a price of 0 as free only when Steam's genres say so too, and Steam sometimes forgets.
   if (price === 0 && !genres.includes("Free To Play")) genres.push("Free To Play");
   return {
     app: String(d.steam_appid), name: d.name as string, art: d.header_image as string, price,
     solo: kinds.includes(2), coop: kinds.some((x: number) => [9, 38, 39, 48].includes(x)), mac: !!d.platforms?.mac,
-    demo: demo ? (demoRuns?.length ? demoRuns : ["windows"]) : null,
+    demo: demo ? demoRuns : null,
     page: {
       pitch, about: about.slice(0, 2500), html: full, dev: (d.developers ?? []).join(", "), pub: (d.publishers ?? []).join(", "), out: d.release_date.date as string,
       genres, features: (d.categories ?? []).map((x: any) => x.description) as string[], os: systems(d.platforms), demo, shots,
@@ -180,7 +180,9 @@ export const step = internalAction({
           await pause(1500);
           const past = await history(app);
           await pause(1500);
-          const demo = d?.demos?.[0] ? String(d.demos[0].appid) : null, runs = demo ? (await items([demo])).get(demo)?.platforms : undefined;
+          const demo = d?.demos?.[0] ? String(d.demos[0].appid) : null, item = demo ? (await items([demo], true)).get(demo) : undefined;
+          const runs = item?.success === 1 && item.visible && item.is_free && item.type === 1 &&
+            !item.release?.is_coming_soon && item.related_items?.parent_appid === Number(app) ? item.platforms : undefined;
           const systems = runs ? [runs.windows && "windows", runs.mac && "mac", runs.steamos_linux && "linux"].filter(x => typeof x === "string") : null;
           const game = !count ? "no review count" : count.n > 0 && !past ? "no review history" : gameFrom(d, count, past, systems);
           if (typeof game === "string") skipped.push({ app, why: game });
