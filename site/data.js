@@ -29,7 +29,7 @@ export const Data = (() => {
     return rows.split(';').filter(Boolean).map(row => {
       const [app, n, flags, kinds, day] = row.split(',');
       return {
-        app, n: +n, day: day === '' ? NaN : +day,
+        app, packed: true, n: +n, day: day === '' ? NaN : +day,
         solo: !!(flags & 1), coop: !!(flags & 2), mac: !!(flags & 4),
         demo: flags & 8 ? [flags & 16 ? 'mac' : 'windows'] : null,
         genres: genres.filter((_, i) => kinds & (2 ** i)),
@@ -68,6 +68,10 @@ export const Data = (() => {
       name,
       demo: /^[1-9]\d*$/.test(p.demo) ? p.demo : null,
       art,
+      os: p.os,
+      // Packed rows only carry the Mac filter bit, not the full demo platform list.
+      demoOs: p.game?.demo ?? (g.packed ? null : g.demo),
+      background: Skip.has(p.bg) ? null : p.bg,
       cover: p.cover,
       count: n,
       // A price of 0 means free only if Steam also lists the game as Free To Play. Otherwise the price is unknown.

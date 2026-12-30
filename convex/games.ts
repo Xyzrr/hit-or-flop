@@ -38,7 +38,7 @@ export const page = query({
     if (!found) return null;
     const { _id, _creationTime, ...page } = found;
     const listing = await ctx.db.query("games").withIndex("by_app", q => q.eq("app", app)).unique();
-    const game = listing && { name: listing.name, art: listing.art, price: listing.price };
+    const game = listing && { name: listing.name, art: listing.art, price: listing.price, demo: listing.demo };
     const known = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
     const past = await ctx.db.query("histories").withIndex("by_app", q => q.eq("app", app)).unique();
     const history = past && { by: past.by, from: past.from, end: past.end, up: past.up, down: past.down };

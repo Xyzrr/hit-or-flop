@@ -151,7 +151,7 @@ const stories = [
         }
         if (call.path === 'games:page' && Number(args.app) >= 800000 && Number(args.app) < 800018) {
           const i = Number(args.app) - 800000, { name, art, price } = games[i];
-          return success({ app: args.app, game: { name, art, price }, demo: i ? String(900000 + i) : null, genres: genres(i),
+          return success({ app: args.app, game: { name, art, price, demo: games[i].demo }, os: ['windows', 'mac', 'linux'], demo: i ? String(900000 + i) : null, genres: genres(i),
             out: out(i), dev: 'Studio', pub: 'Studio', shots: [], features: [],
             pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80 } });
         }
@@ -179,6 +179,8 @@ const stories = [
       assert.ok(first.every(app => Number(app) >= 800005));
       assert.equal(new Set(first.map(reviews)).size, 3);
       for (let i = 0; i < 6; i++) {
+        assert.deepEqual(await page.locator('#page .demo .platforms svg').evaluateAll(nodes => nodes.map(x => x.getAttribute('aria-label'))), ['macOS']);
+        assert.deepEqual(await page.locator('#page .buy:not(.demo) .platforms svg').evaluateAll(nodes => nodes.map(x => x.getAttribute('aria-label'))), ['Windows', 'macOS', 'Linux']);
         await forecast(page, reviews(first[i]));
         await page.click('#go');
         await landed(page);

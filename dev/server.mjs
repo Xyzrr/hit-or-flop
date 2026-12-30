@@ -109,7 +109,7 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
     'games:catalog': () => freeLibrary().packed,
     'games:page': ({ app }) => {
       const page = copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app), game = library?.rowsByApp.get(app);
-      return page ? { ...page, ...game && { game: { name: game.name, art: game.art, price: game.price } } } : null;
+      return page ? { ...page, ...game && { game: { name: game.name, art: game.art, price: game.price, demo: game.demo } } } : null;
     },
     'guesses:histogram': ({ app }) => copy.guesses[app] ?? null,
     'guesses:save': guess => { saved.push(guess); return null; },
