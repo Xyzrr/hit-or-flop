@@ -2,7 +2,7 @@ import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 
 // Free play's catalog, packed: "app,reviews,flags,genres,day" for each game, with ";" between games.
-// Keep the original bits for older clients. 512 marks complete platform data.
+// Keep the original bits for older clients. 512 marks complete platform data, 1024 a note and numeric guesses.
 // Game: Windows 32, Mac 4, Linux 64. Demo: Windows 128, Mac 16, Linux 256.
 // 1 single-player, 2 co-op, 8 demo. genres has one bit for each name in GENRES.
 // day is the release date in days since 1970, or empty if Steam gives no exact date. site/data.js unpacks it.
@@ -16,7 +16,7 @@ export function pack(g: Listed) {
     + 8 * +!!g.demo?.length + 16 * +!!g.demo?.includes("mac")
     + 32 * +!!g.os?.includes("windows") + 64 * +!!g.os?.includes("linux")
     + 128 * +!!g.demo?.includes("windows") + 256 * +!!g.demo?.includes("linux")
-    + 512 * +!!g.os;
+    + 512 * +!!g.os + 1024 * +!!g.preferred;
   const genres = GENRES.reduce((sum, name, i) => sum + (g.genres?.includes(name) ? 2 ** i : 0), 0);
   const day = Math.floor(Date.parse(g.out + " UTC") / 864e5);
   return [g.app, g.n, flags, genres, Number.isNaN(day) ? "" : day].join();
@@ -44,4 +44,26 @@ export async function relist(ctx: MutationCtx, games: Listed[]) {
       return [...kept, ...next.values()];
     });
   }
+}
+
+// Numeric guesses include zero and predate the human/AI source field.
+// Old range-only guesses don't contribute to the comparison chart.
+export async function hasGuess(ctx: MutationCtx, app: string) {
+  return !!await ctx.db.query("guesses").withIndex("by_app_reviews", q =>
+    q.eq("app", app).gte("reviews", 0)).first();
+}
+
+// Update the cached bit only at a transition, not on every subsequent guess.
+export async function refreshPreferred(ctx: MutationCtx, apps: string[], addingGuesses = false) {
+  const changed: Listed[] = [];
+  for (const app of new Set(apps)) {
+    const game = await ctx.db.query("games").withIndex("by_app", q => q.eq("app", app)).unique();
+    if (!game || (addingGuesses && game.preferred)) continue;
+    const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", app)).unique();
+    const preferred = !!page?.marketing.trim() && (addingGuesses || await hasGuess(ctx, app));
+    if (!!game.preferred === preferred) continue;
+    await ctx.db.patch("games", game._id, { preferred });
+    changed.push({ ...game, preferred });
+  }
+  if (changed.length) await relist(ctx, changed);
 }

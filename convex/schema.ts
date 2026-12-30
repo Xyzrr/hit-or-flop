@@ -24,6 +24,7 @@ export default defineSchema({
     app: v.string(), order: v.number(), name: v.string(), art: v.string(), price: v.number(),
     solo: v.boolean(), coop: v.boolean(), mac: v.boolean(),
     demo: v.union(v.null(), v.array(v.string())), // the systems the demo runs on
+    preferred: v.optional(v.boolean()), // Cached from marketing and numeric guesses for Free play.
     // Copied from pages and answers by listed() in load.ts, so games can be filtered without opening each page.
     // Change them together, then call relist(). Scoring reads answers.n. Optional until load:catalog has run.
     os: v.optional(v.array(v.string())), genres: v.optional(v.array(v.string())), out: v.optional(v.string()), n: v.optional(v.number()),
@@ -92,5 +93,6 @@ export default defineSchema({
     source: v.optional(v.union(v.literal("human"), v.literal("ai"))),
     played: v.union(v.null(), v.object({ count: v.number(), rate: v.union(v.null(), v.number()) })),
   }).index("by_player_app", ["player", "app"]).index("by_app", ["app"])
+    .index("by_app_reviews", ["app", "reviews"])
     .index("by_app_source", ["app", "source"]).index("by_source", ["source"]),
 });

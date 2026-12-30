@@ -287,3 +287,25 @@ test('catalog keeps game and demo platforms distinct through backfill and new li
   const flags = (await t.query(api.games.catalog, {})).rows.split(';').map(s => Number(s.split(',')[2]));
   expect(flags).toEqual([512 + 1 + 8 + 32 + 64 + 256, 512 + 1 + 8 + 4 + 32 + 16 + 128]);
 });
+
+test('Free play preference follows notes and numeric guesses in either order', async () => {
+  const t = open();
+  await load(t, [row('1', 2), row('2', 3, { page: { marketing: 'Demo' } })]);
+  await t.mutation(internal.load.catalog, { part: 0 });
+  const flags = async () => (await t.query(api.games.catalog, {})).rows.split(';').map(s => !!(+s.split(',')[2] & 1024));
+  const note = (marketing: string) => t.mutation(internal.load.pages, { rows: [{ app: '1', marketing }] });
+  const seed = (app: string) => t.mutation(internal.guesses.addAi, { guesses: [{ app, player: 'ai-test', reviews: 20 }] });
+  await seed('1');
+  expect(await flags()).toEqual([false, false]);
+  await note('Campaign');
+  await t.mutation(api.guesses.save, { app: '2', player: 'a'.repeat(36), reviews: 0 });
+  expect(await flags()).toEqual([true, true]);
+  await note('  ');
+  expect(await flags()).toEqual([false, true]);
+  await note('Playtest');
+  await seed('2');
+  await t.mutation(internal.guesses.removeAi, {});
+  expect(await flags()).toEqual([false, true]);
+  await t.mutation(internal.load.catalog, { part: 0 });
+  expect(await flags()).toEqual([false, true]);
+});

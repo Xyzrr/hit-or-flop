@@ -1,7 +1,6 @@
 import { decodeFree, num } from './rules.js';
 import { $, el } from './dom.js';
 import { MIXES, band, pickSix, recency, remember, sample } from './mix.js';
-import { curated } from './curated.js';
 import { active } from './account.js';
 import { Data } from './data.js';
 import { beginRound, play, refreshProgress, saved, store } from './state.js';
@@ -118,7 +117,7 @@ async function drawListed(f, id, rank) {
     if (games.length < 6) return null;
     // Include repeats only when there aren't six fresher matches.
     const fresh = games.filter(g => rank(g) <= rank(games[5]));
-    const picks = shuffled(pickSix(sample(fresh, mix, isOlder, Math.random, curated), mix));
+    const picks = shuffled(pickSix(sample(fresh, mix, isOlder), mix));
     const pages = await Promise.all(picks.map(g => Data.page(g.app)));
     if (id !== request) return;
     for (const [i, p] of pages.entries()) checkPage(picks[i], p);

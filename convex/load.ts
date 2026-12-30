@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values";
 import { aiGuess, MAX_REVIEWS, whole } from "./guesses";
 import { hasDailyDemo } from "../suits.mjs";
 import { hasStarted } from "./daily";
-import { type Listed, PART, relist, replacePart } from "./catalog";
+import { type Listed, PART, relist, replacePart, hasGuess, refreshPreferred } from "./catalog";
 import schema from "./schema";
 import type { Doc, Id } from "./_generated/dataModel";
 
@@ -16,7 +16,7 @@ const few = (rows: unknown[]) => { if (rows.length > MOST) throw new ConvexError
 export const listed = (page: Pick<Doc<"pages">, "genres" | "out" | "os">, answer: Pick<Doc<"answers">, "n">) =>
   ({ os: page.os, genres: page.genres, out: page.out, n: answer.n });
 
-const { app: _g, order: _o, os: _os, genres: _genres, out: _out, n: _n, ...gameFields } = schema.tables.games.validator.fields;
+const { app: _g, order: _o, preferred: _pref, os: _os, genres: _genres, out: _out, n: _n, ...gameFields } = schema.tables.games.validator.fields;
 const { app: _p, ...pageFields } = schema.tables.pages.validator.fields;
 const { app: _a, ...answerFields } = schema.tables.answers.validator.fields;
 const { app: _h, ...historyFields } = schema.tables.histories.validator.fields;
@@ -61,7 +61,7 @@ export const games = internalMutation({
       if (why) result.unsafe++;
       result.aiGuesses += ai.length;
       if (dry) continue;
-      const row = { app, order: order++, ...game, ...listed(page, answer) };
+      const row = { app, order: order++, ...game, ...listed(page, answer), preferred: !!page.marketing.trim() && ai.length > 0 };
       await ctx.db.insert("games", row);
       added.push(row);
       await ctx.db.insert("pages", { app, ...page });
@@ -87,9 +87,9 @@ export const catalog = internalMutation({
       const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", game.app)).unique();
       const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", game.app)).unique();
       if (!page || !answer) { result.missing.push(game.app); continue; }
-      const next = listed(page, answer);
+      const next = { ...listed(page, answer), preferred: !!page.marketing.trim() && await hasGuess(ctx, game.app) };
       ready.push({ ...game, ...next });
-      if (game.os?.join() === next.os.join() && game.n === next.n && game.out === next.out && game.genres?.join("\n") === next.genres.join("\n")) { result.same++; continue; }
+      if (!!game.preferred === next.preferred && game.os?.join() === next.os.join() && game.n === next.n && game.out === next.out && game.genres?.join("\n") === next.genres.join("\n")) { result.same++; continue; }
       result.changed++;
       if (!dry) await ctx.db.patch("games", game._id, next);
     }
@@ -170,14 +170,17 @@ export const pages = internalMutation({
   handler: async (ctx, { rows }) => {
     few(rows);
     const result = { changed: 0, same: 0, missing: [] as string[] };
+    const changedNotes: string[] = [];
     for (const { app, marketing, html, cover } of rows) {
       const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", app)).unique();
       if (!page) { result.missing.push(app); continue; }
       const next = { ...marketing !== undefined && { marketing }, ...html !== undefined && { html }, ...cover !== undefined && { cover } };
       if (Object.entries(next).every(([k, x]) => page[k as keyof typeof page] === x)) { result.same++; continue; }
       await ctx.db.patch("pages", page._id, next);
+      if (marketing !== undefined && !!marketing.trim() !== !!page.marketing.trim()) changedNotes.push(app);
       result.changed++;
     }
+    await refreshPreferred(ctx, changedNotes);
     return result;
   },
 });

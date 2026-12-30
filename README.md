@@ -50,7 +50,7 @@ Use **Free play** in the header. Free demos are on by default. Choose **Any**, *
 
 The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks. Free play remembers dealt games across filter changes. Signed-in players sync up to 30,000 Steam IDs in deal order across devices. Filters and unfinished rounds stay on each device. If sync takes longer than 1.5 seconds, the picker uses local history. If fewer than six unseen games match, the least recently dealt matches fill the remaining slots. Each round searches every matching game and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
 
-Within each age and review band, the picker draws 85% of candidates from the preferred pool when both pools have matches. Update the Steam IDs in `site/curated.js` after researching games with seeded guesses. Resuming and opening challenges bypass the picker.
+Within each age and review band, the picker draws 85% of candidates from the preferred pool when both pools have matches. A game qualifies automatically with a nonblank marketing note and at least one numeric guess, human or AI. The catalog caches this flag and updates it when notes or guesses change. Resuming and opening challenges bypass the picker.
 
 A genre, player or release choice that matches fewer than six games by itself is left out of the menu, and returns when there are enough.
 

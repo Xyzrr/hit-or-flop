@@ -1,6 +1,7 @@
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 
+import { refreshPreferred } from "./catalog";
 import { scoreBands, TIERS } from "../site/rules.js";
 
 type Old = { count: number; rate: number | null };
@@ -23,7 +24,10 @@ async function store(ctx: MutationCtx, player: string, app: string, first: Old &
   if (!/^[0-9a-f-]{36}$/.test(player)) throw new ConvexError("Bad player id");
   const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
   if (!answer) throw new ConvexError("Unknown game");
-  if (!await existing(ctx, player, app)) await ctx.db.insert("guesses", { player, app, ...first, played });
+  if (!await existing(ctx, player, app)) {
+    await ctx.db.insert("guesses", { player, app, ...first, played });
+    if (first.reviews !== undefined) await refreshPreferred(ctx, [app], true);
+  }
   return answer;
 }
 
@@ -105,14 +109,15 @@ export const addAi = internalMutation({
   args: { guesses: v.array(v.object({ player: v.string(), app: v.string(), reviews: v.number() })) },
   handler: async (ctx, { guesses }) => {
     if (guesses.length > 500) throw new ConvexError("At most 500 guesses at a time");
-    let added = 0;
+    const added: string[] = [];
     for (const { player, app, reviews } of guesses) {
       const row = aiGuess(player, app, reviews);
       if (await existing(ctx, player, app)) continue;
       await ctx.db.insert("guesses", row);
-      added++;
+      added.push(app);
     }
-    return { added, skipped: guesses.length - added };
+    await refreshPreferred(ctx, added, true);
+    return { added: added.length, skipped: guesses.length - added.length };
   },
 });
 
@@ -125,6 +130,7 @@ export const removeAi = internalMutation({
       : rows.withIndex("by_app_source", q => q.eq("app", app).eq("source", "ai"))).take(501);
     const batch = found.slice(0, 500).filter(x => x.source === "ai");
     for (const { _id } of batch) await ctx.db.delete("guesses", _id);
+    await refreshPreferred(ctx, batch.map(g => g.app));
     return { deleted: batch.length, more: found.length > 500 };
   },
 });

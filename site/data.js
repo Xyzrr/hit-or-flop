@@ -33,7 +33,7 @@ export const Data = (() => {
     return rows.split(';').filter(Boolean).map(row => {
       const [app, n, flags, kinds, day] = row.split(',');
       return {
-        app, packed: true, n: +n, day: day === '' ? NaN : +day,
+        app, packed: true, preferred: !!(flags & 1024), n: +n, day: day === '' ? NaN : +day,
         solo: !!(flags & 1), coop: !!(flags & 2),
         os: flags & 512 ? platforms(flags, 32, 4, 64) : null,
         demo: flags & 8 ? platforms(flags, 128, 16, 256) : null,

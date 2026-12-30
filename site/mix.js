@@ -22,20 +22,20 @@ export function recency(free) {
 }
 
 // Draw from the preferred pool most of the time, within the same age and review band.
-function bucket(games, preferred, random) {
+function bucket(games, random) {
   const priority = [], rest = [];
-  for (const g of games) (preferred?.has(g.app) ? priority : rest).push(g);
+  for (const g of games) (g.preferred ? priority : rest).push(g);
   return () => priority.length && (!rest.length || random() < 0.85) ? priority.pop() : rest.pop();
 }
 
 // Chooses which games of a big catalog go to pickSix. Taking all of them would deal the same extremes every time.
 // The input is shuffled. A third of each band is older when there is any, like the Daily, so release dates aren't a clue.
-export function sample(games, mix, isOlder, random = Math.random, preferred) {
+export function sample(games, mix, isOlder, random = Math.random) {
   const picks = [];
   for (const kind of new Set(mix)) {
     const of = games.filter(g => band(g.n) === kind);
-    const older = bucket(of.filter(isOlder), preferred, random);
-    const newer = bucket(of.filter(g => !isOlder(g)), preferred, random);
+    const older = bucket(of.filter(isOlder), random);
+    const newer = bucket(of.filter(g => !isOlder(g)), random);
     for (let left = Math.min(of.length, 2 * mix.filter(k => k === kind).length); left > 0; left--) {
       const [first, second] = random() < 1 / 3 ? [older, newer] : [newer, older];
       picks.push(first() ?? second());
