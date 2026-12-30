@@ -9,8 +9,8 @@ export const SteamPage = (() => {
 .pg{padding:14px 16px 28px;max-width:1000px;margin:auto}.cr{font-size:12px;color:#8f98a0}
 h2{font-size:26px;line-height:1.25;color:#fff;margin:2px 0 12px;overflow-wrap:anywhere}
 .top{display:grid;grid-template-columns:minmax(0,1fr) 324px;gap:16px;background:#0006}
-.big{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000}
-.view{position:relative}.view video{display:block}.play{position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;background:#000a}.play:hover{background:#000d}.play svg,.film::after{fill:#fff}.play svg{display:block;width:34px;margin:auto;translate:3px 0}.bad{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:#000c;font-size:13px}.film{position:relative}.film::after{content:'';position:absolute;inset:0;margin:auto;width:0;height:0;border:9px solid transparent;border-left:15px solid #fff;border-right:0;filter:drop-shadow(0 0 3px #000)}[hidden]{display:none!important}
+img.pending{opacity:0}.big{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#000}
+.strip button,.art,.view{background:#263e52}.view{position:relative}.view video{display:block}.play{position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;background:#000a}.play:hover{background:#000d}.play svg,.film::after{fill:#fff}.play svg{display:block;width:34px;margin:auto;translate:3px 0}.bad{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:#000c;font-size:13px}.film{position:relative}.film::after{content:'';position:absolute;inset:0;margin:auto;width:0;height:0;border:9px solid transparent;border-left:15px solid #fff;border-right:0;filter:drop-shadow(0 0 3px #000)}[hidden]{display:none!important}
 .strip{display:flex;gap:5px;overflow-x:auto;padding:6px 0 8px;scrollbar-width:thin;scrollbar-color:#2a475e #0003}.strip button{flex:0 0 116px;height:65px;border:2px solid transparent}.strip [aria-current]{border-color:#fff}.strip img{display:block;width:100%;height:100%;object-fit:cover}
 .gl{padding:0 14px 14px 0;font-size:13px}.art{display:block;width:100%;aspect-ratio:460/215;object-fit:cover}.pitch{margin:10px 0 12px;line-height:1.4}
 dl{display:grid;grid-template-columns:96px 1fr;gap:2px 10px;margin:12px 0;font-size:12px}dt{color:#8f98a0}dd{color:#66c0f4;overflow-wrap:anywhere}
@@ -47,6 +47,12 @@ ul{list-style:none;padding:12px;display:grid;gap:3px;align-content:start;align-s
       big = el('img', 'big'),
       strip = el('div', 'strip'),
       film = g.video ? trailer(g) : null;
+    const picture = (img, src) => {
+      img.classList.add('pending');
+      img.onload = img.onerror = () => img.classList.remove('pending');
+      img.src = src;
+      if (img.complete) img.classList.remove('pending');
+    };
     big.alt = `Screenshot of ${g.name}`;
     stop = film ? film.stop : () => {};
     // Each screenshot is a small and a full-size address. The trailer, if there is one, comes first.
@@ -57,13 +63,13 @@ ul{list-style:none;padding:12px;display:grid;gap:3px;align-content:start;align-s
         film.show(!full);
       }
       big.hidden = !full;
-      if (full) big.src = full;
+      if (full) picture(big, full);
       [...strip.children].forEach((b, k) => (k === i ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
     };
     views.forEach(([s, full], i) => {
       const b = el('button', full ? '' : 'film'),
         m = el('img');
-      if (s) m.src = s;
+      if (s) picture(m, s);
       m.alt = '';
       b.ariaLabel = full ? `Screenshot ${i + (film ? 0 : 1)}` : 'Trailer';
       b.onclick = () => pick(i);
@@ -77,7 +83,7 @@ ul{list-style:none;padding:12px;display:grid;gap:3px;align-content:start;align-s
     media.append(view, strip);
     const gl = el('div', 'gl'),
       art = el('img', 'art');
-    art.src = g.cover ?? g.art;
+    picture(art, g.cover ?? g.art);
     art.alt = '';
     gl.append(art, el('p', 'pitch', g.pitch));
     const dl = el('dl');

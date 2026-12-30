@@ -123,7 +123,13 @@ setInterval(newDay, 3e4);
 
 showMuted();
 
-boot();
+// Keep the unpositioned controls out of the first paint. A slow font server
+// shouldn't hold up a playable round. Late fonts still trigger layout below.
+const fonts = Promise.race([document.fonts?.ready, new Promise(resolve => setTimeout(resolve, 900))]);
+Promise.all([boot(), fonts]).then(() => {
+  layout();
+  $('opening')?.remove();
+});
 
 addEventListener('hashchange', () => {
   if (play.day && decode(location.hash)) {
