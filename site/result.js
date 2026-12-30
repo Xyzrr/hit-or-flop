@@ -181,7 +181,7 @@ function showRecent(history, count) {
   row.hidden = false;
 }
 
-export function land() {
+export function land({ emptyFinish = false } = {}) {
   const my = ++play.token,
     o = play.outcome,
     first = play.mode !== 'result',
@@ -234,7 +234,7 @@ export function land() {
   if (calm) return;
   if (!o.jackpot) Sound.land[o.tier]();
   if (o.effect === 'chime') Sound.bell();
-  if (o.tier === 0 && !o.low) {
+  if (o.tier === 0 && !o.low && !emptyFinish) {
     const go = t0 => {
       const t = performance.now() - t0;
       if (my !== play.token || t > 5200) {

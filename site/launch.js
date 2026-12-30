@@ -120,7 +120,6 @@ function climb(my, steps) {
     ended = 0,
     lull = 0;
   Sound.motorOn();
-  // The path is empty before each beat, for as long either way, so the pause gives nothing away. How thick the crowd is when it comes into view does.
   const travel = view.phone ? 0.8 : 1.05;
   const begin = () => {
     const x = steps[++i],
@@ -129,8 +128,9 @@ function climb(my, steps) {
     p = 0;
     h0 = height(x.from);
     h1 = height(x.to);
-    dur = any ? 0.6 + (h1 - h0) * 3.5 : 0.3;
-    wait = travel + 0.25;
+    // Give an empty period a short pause, then roll across before changing the label or dimming.
+    dur = any ? 0.6 + (h1 - h0) * 3.5 : 2.1;
+    wait = any ? travel + 0.25 : 0.55;
     // Space the rush out so late groups have time to cross the screen.
     if (x.to - x.from > 40) dur = Math.max(dur, 1.65);
     scene.walk = any ? { from: x.from, n: x.to - x.from, dur, travel } : null;
@@ -153,12 +153,9 @@ function climb(my, steps) {
       scene.moving = false;
       // Only dim after the final arrival. A lull can still hide another rush.
       scene.dim = Math.min(houseDim(play.outcome), scene.dim + dt * 2.5);
-      if (!play.guess && !play.outcome.count) {
-        scene.tumbleweed = -30 + (view.width + 60) * (2.1 - ended) / 2.1;
-      }
       if ((ended -= dt) <= 0) {
         Sound.motorOff();
-        return play.outcome.jackpot ? jackpot(my) : land();
+        return play.outcome.jackpot ? jackpot(my) : land({ emptyFinish: !scene.walk });
       }
     } else if (wait > 0) {
       scene.moving = false;
@@ -174,7 +171,11 @@ function climb(my, steps) {
       const speed = Math.min(1, Math.sqrt(remaining / 0.18));
       const distance = Math.abs(mark - s);
       const pace = play.guess >= 10 && rise > 0.08 ? 0.42 + 0.58 * Math.min(1, distance / 0.045) : 1;
-      p = Math.min(1, p + speed * pace * dt / dur);
+      if (scene.walk) p = Math.min(1, p + speed * pace * dt / dur);
+      else {
+        p = Math.min(1, p + dt / dur);
+        scene.tumbleweed = p < 1 ? -30 + (view.width + 60) * p : null;
+      }
       scene.step = p;
       const x = steps[i];
       const s1 = x.to - x.from > 40 ? height(x.from + (x.to - x.from) * p * p) : h0 + rise * p;
@@ -194,7 +195,6 @@ function climb(my, steps) {
               if (!play.outcome.low) Sound.cricket();
             } else if (!play.outcome.low) ended = 0.45;
           }
-          if (!play.guess && !play.outcome.count) ended = 2.1;
           if (play.outcome.exact && scene.count < play.guess) {
             scene.lastSeat = t;
             ended += 0.32;
@@ -202,7 +202,7 @@ function climb(my, steps) {
           if (play.outcome.tier >= 4) scene.wave = t + (scene.lastSeat ? 320 : 0);
           Sound.hush();
         } else {
-          lull = 1.15;
+          lull = scene.walk ? 1.15 : 0.35;
           Sound.hush();
           Sound.cricket();
         }

@@ -653,7 +653,11 @@ const crowds = [
     await page.keyboard.press('ArrowRight');
     assert.equal(await text(page, 'signNum'), guess.toLocaleString('en-US'));
     await page.waitForSelector('.launching');
-    await page.waitForTimeout(3500);
+    if (!guess && !count) {
+      await page.waitForFunction(() => window.testScene.tumbleweed != null && window.testScene.tumbleweed > innerWidth * 0.35);
+      assert.equal(await text(page, 'when'), 'Now');
+      await shot('empty');
+    } else await page.waitForTimeout(3500);
     const scales = await page.evaluate(() => [...window.projections]);
     assert.ok(scales.length > 2 && scales.at(-1) === 1 && scales.every((s, i) => !i || s > scales[i - 1]), 'venue scale: ' + scales);
     const venue = () => page.evaluate(async () => {
@@ -692,11 +696,6 @@ const crowds = [
       await page.waitForFunction(() => window.testScene.dim > 0);
       assert.equal(await text(page, 'count'), String(count));
     } else if (guess) await page.click('#skip');
-    else if (!count) {
-      await page.waitForFunction(() => window.testScene.tumbleweed != null);
-      await page.waitForTimeout(750);
-      await shot('empty');
-    }
     await landed(page);
     assert.ok(await page.isEnabled('#next'));
     await page.waitForTimeout(1300);
