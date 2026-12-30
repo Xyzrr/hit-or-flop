@@ -27,6 +27,23 @@ async function fixture() {
   await t.mutation(social.join,{session:bob.session,kind:'friend',token:alice.invite});
   return t;
 }
+test('editing a display name changes only the caller’s name',async()=>{
+  const t=await fixture(), session=alice.session;
+  const group=await t.mutation(social.makeGroup,{session,invite,name:'Team'});
+  await t.mutation(social.join,{session:bob.session,kind:'group',token:invite});
+  await t.mutation(social.sync,{session,rounds:[round(100)]});
+  const before=await t.query(social.board,{session,day,group});
+  const edit=(displayName:string)=>t.mutation(social.manage,{session,change:{displayName}});
+  await expect(edit('   ')).rejects.toThrow(/2–24/);
+  await expect(edit('a'.repeat(25))).rejects.toThrow(/2–24/);
+  await edit('  Ana   María ');
+  expect(await t.query(social.board,{session,day,group})).toEqual({...before,name:'Ana María',
+    rows:before.rows.map(r=>r.self?{...r,name:'Ana María'}:r)});
+  expect(await t.query(social.preview,{kind:'friend',token:alice.invite})).toBe('Ana María');
+  const friends=await t.query(social.board,{session:bob.session,day});
+  expect(friends.rows.map(r=>r.name)).toEqual(['Ana María','Bob']);
+});
+
 test('membership, invite rotation, early scores and guess visibility',async()=>{
   const t = await fixture(), session = bob.session;
   const group = await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});

@@ -118,6 +118,7 @@ export const makeGroup = mutation({
 });
 export const manage = mutation({
   args: { ...auth, change: v.union(
+    v.object({ displayName: v.string() }),
     v.object({ share: v.boolean() }), v.object({ remove: v.id("profiles") }),
     v.object({ leave: v.id("clubs") }), v.object({ rotate: v.string(), group: v.optional(v.id("clubs")) }),
     v.object({ group: v.id("clubs"), name: v.string() }),
@@ -125,6 +126,7 @@ export const manage = mutation({
   handler: async (ctx, { session, change }) => {
     const me = await user(ctx, session);
     await limit(ctx, me);
+    if ("displayName" in change) return ctx.db.patch("profiles", me._id, { name: label(change.displayName) });
     if ("share" in change) return ctx.db.patch(me._id, { share: change.share });
     if ("remove" in change) {
       const other = await ctx.db.get(change.remove);

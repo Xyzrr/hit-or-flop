@@ -236,7 +236,7 @@ function render(data, group) {
   identity.append(title('Friends'), el('small','profileName',profileLabel(data)));
   header.append(identity,icon('Settings',gear,settingsView));
   panel.replaceChildren(header);
-  const create = button(data.groups.length ? '+' : '+ Create group',()=>groupForm(create),data.groups.length ? 'addGroup' : 'quiet');
+  const create = button(data.groups.length ? '+' : '+ Create group',()=>nameForm(create,'Create group'),data.groups.length ? 'addGroup' : 'quiet');
   if (data.groups.length) {
     create.title = create.ariaLabel = 'Create group';
     const row = el('div','groupNav');
@@ -262,27 +262,28 @@ function render(data, group) {
   panel.append(actions);
   if (creating && dialog.open) {
     creating = false;
-    groupForm(create);
+    nameForm(create,'Create group');
   }
 
-  function groupForm(trigger, rename = false) {
+  function nameForm(trigger, heading, initial = '', personal = false) {
     view++;
-    const form = el('form','groupForm'), field = input('Group name',40);
-    if (rename) field.value = club.name;
+    const form = el('form','groupForm'), field = personal ? input('Your display name') : input('Group name',40);
+    field.value = initial;
     const previous = [...panel.children];
     const cancel = button('Cancel',()=>{
       panel.replaceChildren(...previous);
       trigger.focus();
     },'quiet');
     cancel.type = 'button';
-    const submit = el('button','primary',rename ? 'Save' : 'Create group');
+    const submit = el('button','primary',initial ? 'Save' : 'Create group');
     form.onsubmit = async e => {
       e.preventDefault();
       submit.disabled = cancel.disabled = true;
       try {
-        if (rename) {
-          await client.mutation(api.manage,{session:who,change:{group,name:field.value}});
-          boards.clear(); // Every cached board includes the group tabs.
+        if (initial) {
+          const change = personal ? {displayName:field.value} : {group,name:field.value};
+          await client.mutation(api.manage,{session:who,change});
+          boards.clear(); // All boards include our name and the group tabs.
           await show(group);
         } else {
           await show(await client.mutation(api.makeGroup,{session:who,invite:token(),name:field.value}));
@@ -291,9 +292,9 @@ function render(data, group) {
       catch (err) { error(err); submit.disabled = cancel.disabled = false; }
     };
     form.append(field,submit,cancel);
-    panel.replaceChildren(title(rename ? 'Rename group' : 'Create group'),form);
+    panel.replaceChildren(title(heading),form);
     field.focus();
-    if (rename) field.select();
+    if (initial) field.select();
   }
 
   async function settingsView() {
@@ -311,6 +312,7 @@ function render(data, group) {
     heading.append(back,title('Settings'));
     const identity = el('div','settingsIdentity');
     identity.append(el('b','',data.linked ? data.name + ' (Google account)' : profileLabel(data)));
+    identity.append(button('Edit name',b=>nameForm(b,'Edit name',data.name,true),'quiet'));
     account.append(identity);
     panel.replaceChildren(heading,account,privacy,settings);
     back.focus();
@@ -339,11 +341,11 @@ function render(data, group) {
     privacy.append(sharing,hint);
     settings.append(el('b','',club?.name || 'Friend invite link'),
       text(club ? 'Anyone with the group link can join and invite others.' : 'Anyone who accepts your link becomes your friend.'));
-    if (club?.owner) settings.append(button('Rename group',b=>groupForm(b,true)));
+    if (club?.owner) settings.append(button('Rename group',b=>nameForm(b,'Rename group',club.name)));
     if (!club || club.owner) settings.append(button('Reset invite link',()=>confirm('Invalidate the previous link?') && manage({rotate:token(),group})));
     if (club) settings.append(button('Leave group',()=>confirm('Leave this group?') && manage({leave:group},null),'remove'));
     else for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,()=>manage({remove:r.id}),'remove'));
-    if (data.linked) identity.append(button('Sign out',async () => {
+    if (data.linked) account.append(button('Sign out',async () => {
       await client.mutation(api.logout,{session:who});
       localStorage.removeItem('flopcastAccount');
       location.reload();
