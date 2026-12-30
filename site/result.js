@@ -115,7 +115,7 @@ export function land() {
     i = play.run.i;
   Sound.motorOff();
   setMode('result');
-  document.body.classList.toggle('miss', o.tier < 3);
+  document.body.classList.toggle('miss', o.miss);
   $('jack').className = '';
   scene.flame = false;
   scene.tumbleweed = null;
@@ -131,7 +131,7 @@ export function land() {
   scene.res = closeUp(o);
   if (o.low && o.tier < 4) scene.burst = true;
   $('signNum').textContent = num(o.guess);
-  scene.balloon = !o.low && o.tier < 3;
+  scene.balloon = !o.low && o.miss;
   scene.walk = null;
   $('tier').textContent = o.jackpot ? 'Called it exactly' : o.name;
   $('score').dataset.tier = o.tier;
@@ -157,7 +157,7 @@ export function land() {
   else showTotal(total());
   if (calm) return;
   if (!o.jackpot) Sound.land[o.tier]();
-  if (o.tier < 2 && !o.low) {
+  if (o.miss && !o.low) {
     const go = t0 => {
       const t = performance.now() - t0;
       if (my !== play.token || t > 5200) {

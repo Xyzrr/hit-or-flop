@@ -5,11 +5,12 @@
 // It uses the preview's saved games and its own server, so nothing reaches the live site. Screenshots go in .preview/shots/.
 import { chromium, webkit } from 'playwright';
 import { MIXES, band, pickSix, sample } from '../site/mix.js';
-import { estimate, outcome, scoreBands, height } from '../site/rules.js';
+import { outcome, scoreBands, height } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { GENRES, pack } from '../convex/catalog.ts';
 import { start, dayCounts, descriptions } from './server.mjs';
+import { estimate } from '../site/rules.js';
 
 const certain = estimate(Array(6).fill({ tiers: [0, 0, 0, 1, 0, 0] }));
 assert.equal(certain[60], 1);
@@ -412,12 +413,13 @@ const crowds = [
   [300, 30000],
   [100000, 250000],
   [3000, 14],
+  [300, 87],
   [5000, 5060],
   [0, 0],
   [0, 1],
   [0, 5000],
 ].map(([guess, count]) => [
-  guess ? `crowd${guess}` : `lot${count}`,
+  count === 87 ? 'in-area' : guess ? `crowd${guess}` : `lot${count}`,
   async ({ page, server, shot }) => {
     await page.goto(`${server.url}?guess=${guess}&count=${count}&show=read`);
     await page.waitForSelector('.reading #go:enabled');
@@ -473,7 +475,7 @@ const crowds = [
     if (guess === 100000) {
       await page.waitForSelector('#lamps.beyond');
       await shot('overshoot');
-    } else if (guess === 300 || guess === 20) {
+    } else if (count > guess && (guess === 300 || guess === 20)) {
       await page.waitForFunction(() => window.testScene.burstAt != null);
       await page.waitForTimeout(220);
       await shot('spill');
@@ -489,12 +491,13 @@ const crowds = [
     assert.equal(await text(page, 'count'), count.toLocaleString('en-US'));
     const result = outcome(guess, count);
     assert.equal(await page.evaluate(() => window.confettiCalls), result.tier >= 4 ? 1 : 0);
+    assert.equal(await page.locator('body.miss').count(), result.pts < 30 ? 1 : 0);
     assert.equal(await text(page, 'tier'), result.jackpot ? 'Called it exactly' : result.name);
     assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('#count')).color === getComputedStyle(document.querySelector('#tier')).color));
     const sizes = await page.evaluate(() => [...window.sizes]),
       zoom = await page.evaluate(async () => (await import('/world/canvas.js')).camera.z);
     assert.equal(sizes.length, 1, 'people changed size: ' + sizes);
-    assert.ok(guess > count ? zoom > 1.5 : zoom === 1, 'zoom: ' + zoom);
+    assert.ok(guess > count ? zoom > (result.miss ? 1.5 : 1) : zoom === 1, 'zoom: ' + zoom);
     if (page.viewportSize().width >= 700) {
       const next = await page.locator('#next').boundingBox();
       const x = launch.x + launch.width / 2, y = launch.y + launch.height / 2;

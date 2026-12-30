@@ -14,8 +14,8 @@ const nextDay = (day, n = 1) => new Date(Date.parse(day) + n * 864e5).toISOStrin
 
 // ---- the saved games: { days: { day: daily.get's answer }, pages: { app: ... }, guesses: { app: ... } } ----
 const copy = existsSync(COPY) ? JSON.parse(readFileSync(COPY, 'utf8')) : { days: {}, pages: {}, guesses: {} };
-async function live(path, args) {
-  const r = await fetch(LIVE + '/api/query', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path, args, format: 'json' }), signal: AbortSignal.timeout(20000) });
+async function live(path, args, timeout = 20000) {
+  const r = await fetch(LIVE + '/api/query', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path, args, format: 'json' }), signal: AbortSignal.timeout(timeout) });
   const body = await r.json();
   if (body.status !== 'success') throw new Error(`${path}: ${body.errorMessage}`);
   return body.value;
@@ -85,6 +85,13 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
     : [];
   const pages = new Map(extras.map(({ page }) => [page.app, page]));
   const answers = {
+    // Demo scores for the local recap. The cached pages only have per-game bars.
+    'guesses:scores': () => {
+      const bins = Array(121).fill(0);
+      for (const score of [90, 150, 180, 195, 215, 225, 235, 240, 250, 255, 265, 275,
+        280, 285, 290, 300, 300, 310, 320, 325, 335, 350, 360, 380, 400, 425, 470]) bins[score / 5]++;
+      return bins;
+    },
     'daily:get': async ({ day }) => {
       const savedDay = await dayFor(day, exact);
       if (!extras.length) return savedDay;
@@ -104,16 +111,31 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
       const page = copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app), game = library?.rowsByApp.get(app);
       return page ? { ...page, ...game && { game: { name: game.name, art: game.art, price: game.price } } } : null;
     },
-    // Demo scores for the local recap. The cached pages only have per-game bars.
-    'guesses:scores': () => {
-      const bins = Array(121).fill(0);
-      for (const score of [90, 150, 180, 195, 215, 225, 235, 240, 250, 255, 265, 275,
-        280, 285, 290, 300, 300, 310, 320, 325, 335, 350, 360, 380, 400, 425, 470]) bins[score / 5]++;
-      return bins;
-    },
     'guesses:histogram': ({ app }) => copy.guesses[app] ?? null,
     'guesses:save': guess => { saved.push(guess); return null; },
   };
+  // Interactive previews read current details for local games. Never forward
+  // guesses or player IDs. Automated tests use the saved fixtures exclusively.
+  if (!exact) {
+    const localPage = answers['games:page'];
+    const current = async (path, args, fallback) => {
+      try {
+        return await live(path, args, 3000);
+      } catch (e) {
+        console.log('Using saved data for', path, args.app, e.message);
+        return fallback;
+      }
+    };
+    answers['games:page'] = async ({ app }) => {
+      const page = localPage({ app });
+      if (!page) return null;
+      const fresh = await current('games:page', { app }, null);
+      return fresh?.answer ? { ...page, ...fresh } : page;
+    };
+    answers['guesses:histogram'] = ({ app }) => localPage({ app })
+      ? current('guesses:histogram', { app, player: 'preview' }, copy.guesses[app] ?? null)
+      : null;
+  }
   const files = { '/convex.js': 'node_modules/convex/dist/browser.bundle.js', '/dev/states.js': 'dev/states.js', '/dev': 'dev/states.html' };
   const server = createServer(async (req, res) => {
     const send = (code, type, body) => res.writeHead(code, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store' }).end(body);
