@@ -23,7 +23,9 @@ const total=(less=0)=>{const g=run?run.g:S.g;return points(result(less?g.slice(0
 const setMode=m=>{mode=m;B.remove('home','reading','launching','landed','reporting','peek','away','stamped');B.add({read:'reading',launch:'launching',result:'landed',report:'reporting',home:'home'}[m]);B.toggle('night',m==='launch'||m==='result')};
 
 // ---- layout: one camera for each screen. The scale runs from C.lx for C.lw pixels, on the desk and on launch night alike ----
-const camera=()=>({gb:ph&&mode==='result'?46:9999,...stage()});
+const camera=()=>({gb:ph&&mode==='result'?46:9999,z:mode==='result'?V.res:1,ax:W-4,...stage()});
+// After a forecast that was too high, the camera moves in on the few who came. The emptier the venue, the closer.
+const closeUp=o=>o.low||o.tier>3?1:Math.min(1.9,1+.45*Math.log10(o.guess/Math.max(1,o.count)));
 function stage(){const big=clamp(HH*.042,24,42);
   if(mode==='home'){if(ph){const g=HH-$('home').offsetHeight-62;return{g,lx:W+60,lw:300,ps:21,n:0,up:0,vx:W/2,vw:W-84,vh:Math.min(g-96,W*.95)}}
     const g=HH*.84,vw=Math.min(W*.46,760);return{g,lx:W*2,lw:900,ps:big,n:0,up:0,vx:W-vw/2-big*2.6,vw,vh:Math.min(g-96,vw*.78)}}
@@ -42,8 +44,10 @@ function boxes(){const p=$('panel').style,ho=$('home').style,f=$('file').style,r
     else{const px=Math.max(26,W*.03);p.left=px+'px';p.width=Math.min(W*.4,620)-px-24+'px';p.right=p.bottom='';p.top=mode==='launch'?HH*.2+'px':'50%';p.translate=mode==='launch'?'':'0 -52%'}}}
 // You, the walrus, and the number over the door sit on top of the canvas, so they follow the venue.
 function actors(){const C=World.C,b=World.venue();$('actor').hidden=mode==='report'&&W<1040;$('sign').hidden=mode==='home'||mode==='report';
-  const big=mode!=='read',set=V.cap!=null,bh=C.ps*(big?4.3:3.6),x=set?clamp(b.x+b.w-bh*(big?.3:.45),2,W-bh-2):C.vx-bh/2,y=big&&V.cap!=null?C.g+C.ps*.5:C.g+2;$('actor').style.cssText=`width:${bh}px;height:${bh}px;transform:translate(${x}px,${y-bh*.965}px)`;
-  const s=$('sign'),sw=s.offsetWidth,sh=s.offsetHeight;s.style.transform=`translate(${clamp((set?b.x+b.w/2:C.vx)-sw/2,4,W-sw-4)}px,${set?b.top-sh-3-C.up:C.g-bh-sh-4}px)`;
+  const big=mode!=='read',set=V.cap!=null,bh=C.ps*(big?4.3:3.6),x=set?clamp(b.x+b.w-bh*(big?.3:.45),2,W-bh-2):C.vx-bh/2,y=big&&V.cap!=null?C.g+C.ps*.5:C.g+2;
+  // Both are part of the scene, so they follow the camera's zoom.
+  const z=C.z,sx=v=>C.ax+(v-C.ax)*z,sy=v=>C.g+(v-C.g)*z;$('actor').style.cssText=`width:${bh*z}px;height:${bh*z}px;transform:translate(${sx(x)}px,${sy(y-bh*.965)}px)`;
+  const s=$('sign'),sw=s.offsetWidth,sh=s.offsetHeight;s.style.transform=`translate(${sx(clamp((set?b.x+b.w/2:C.vx)-sw/2,4,W-sw-4))}px,${sy(set?b.top-sh-3-C.up:C.g-bh-sh-4)}px) scale(${z})`;
   $('knob').style.left=16+(guess==null?.46:height(guess))*C.lw+'px'}
 World.onpaint=actors;
 
@@ -51,7 +55,7 @@ World.onpaint=actors;
 function bar(v=total(mode==='launch'||mode==='result'?1:0)){$('sum').textContent=v}
 const icon=()=>{$('mute').ariaLabel=Snd.muted?'Turn sound on':'Mute';$('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3 9.5v5h4l5 4v-13l-5 4z"/>${Snd.muted?'<path d="m16 9 5 6m0-6-5 6"/>':'<path d="M16 9q2 3 0 6m3-9q4 6 0 12"/>'}</svg>`};
 $('mute').onclick=e=>{e.stopPropagation();Snd.wake();Snd.mute();icon()};
-const reset=()=>{$('total').className='';Object.assign(V,{last:0,walk:null,ambient:false,cap:null,count:0,party:false,moving:false,flame:false,weed:null,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();World.pose();World.look(0);$('report').hidden=true;$('panel').style.visibility='';$('jack').className='';$('actor').className=''};
+const reset=()=>{$('total').className='';Object.assign(V,{last:0,res:1,walk:null,ambient:false,cap:null,count:0,party:false,moving:false,flame:false,weed:null,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();World.pose();World.look(0);$('report').hidden=true;$('panel').style.visibility='';$('jack').className='';$('actor').className=''};
 
 // ---- home ----
 const untilMidnight=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),t=Math.max(1,Math.round((m-n)/6e4));return t>=60?`${Math.floor(t/60)}h ${t%60}m`:`${t}m`};
@@ -137,11 +141,11 @@ function stats(g,n){const F=FACTS[g.id]||{},H=past(g.id),e=$('stats'),price=pars
   const c=$('past');c.innerHTML='';if(!H)return;const m=Math.max(...H.n),day=k=>{const d=new Date(H.from),w=H.by==='week';w?d.setUTCDate(d.getUTCDate()+k*7):d.setUTCMonth(d.getUTCMonth()+k);return`${MON[d.getUTCMonth()]} ${w?d.getUTCDate()+', ':''}${d.getUTCFullYear()}`};const bars=h('div','bars');H.n.forEach((x,i)=>{const b=h('i');b.style.height=x?Math.max(2,x/m*38)+'px':'0';b.style.setProperty('--up',x?H.up[i]/x*100+'%':'0%');bars.append(b)});const k=h('div','ends');k.append(h('span','',day(0)),h('span','',`reviews per ${H.by}`),h('span','',day(H.n.length-1)));c.append(bars,k);bars.ariaHidden='true'}
 const POSE=[o=>o.low?['shock']:['sulk'],o=>o.low?['shock']:['sulk'],()=>['meh'],()=>['glad'],()=>['joy'],()=>['joy']];
 function land(){const my=++token,o=out,first=mode!=='result',i=run.i;Snd.motorOff();setMode('result');$('jack').className='';V.flame=false;V.moving=false;World.C.up=0;sheet.reveal();
-  setCount(o.count);V.cap=o.guess;V.last=2;if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;V.walk=null;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.pts}`;
+  setCount(o.count);V.cap=o.guess;V.last=2;V.res=closeUp(o);if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;V.walk=null;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.pts}`;
   const rv=rival?outcome(rival.guesses[i],o.count):null;gap(o,rv);mood(FACTS[game.id]?.pct??null);stats(game,o.count);
   $('next').textContent=run.g.length>=6?'See your score':'Next game';$('steam').href=SteamPage.url(game);
   V.party=o.tier>=4;V.lit=1;World.pose(...POSE[o.tier](o));World.look(o.low?-1:0);
-  bar();boxes();World.go(camera(),ph&&!calm&&first?450:0);World.live(!calm);
+  bar();boxes();World.go(camera(),calm||!first?0:V.res>1?1000:ph?450:0);World.live(!calm);
   $('sr').textContent=`${num(o.count)} reviews. You forecast ${num(o.guess)}. ${o.how} ${o.name}, ${o.pts} points.`;$('next').focus({preventScroll:true});
   if(!first)return;tally(o.pts,my);if(calm)return;if(!o.jackpot)Snd.land[o.tier]();if(o.tier<2&&!o.low){const go=t0=>{const t=performance.now()-t0;if(my!==token||t>5200){V.weed=null;return}V.weed=W+30-(W+80)*t/5200;requestAnimationFrame(()=>go(t0))};go(performance.now()+700)}
   setTimeout(()=>{if(my!==token)return;const b=$('walrus').getBoundingClientRect(),n=[1,3,8,18,44,130][o.tier];if(o.tier===5){World.works(W/2,80);World.money(n,W/2,-20,W)}else if(o.tier>2)World.money(n,b.left+b.width/2,Math.max(20,b.top-190),300)},o.jackpot?100:350)}

@@ -151,19 +151,27 @@ const stories = [
   }, { reducedMotion: 'reduce' }],
 ];
 
-// The fullest launches, through the preview's shortcuts. Nobody may change size between launch night and the result.
-const crowds = [[20, 2000], [300, 30000], [100000, 250000]].map(([guess, count]) => [`crowd${guess}`, async ({ page, server, shot }) => {
+// The fullest and emptiest launches, through the preview's shortcuts.
+// Within a launch everyone must stay one size, in every frame from the first guest to the result. Only the camera may zoom, and it moves everything.
+const crowds = [[20, 2000], [300, 30000], [100000, 250000], [3000, 14]].map(([guess, count]) => [`crowd${guess}`, async ({ page, server, shot }) => {
   await page.goto(`${server.url}?guess=${guess}&count=${count}&show=launch`);
   await page.waitForSelector('.launching');
-  await page.waitForTimeout(3500);
-  const size = () => page.evaluate(() => World.S.size);
-  const before = await size();
+  await page.waitForTimeout(1100); // the camera is still arriving
+  await page.evaluate(() => {
+    window.sizes = new Set();
+    const look = () => { sizes.add(World.S.size.toFixed(2)); requestAnimationFrame(look); };
+    look();
+  });
+  await page.waitForTimeout(2400);
   await shot('launch');
   await page.keyboard.press('Escape');
   await landed(page);
-  await page.waitForTimeout(700);
+  assert.ok(await page.isEnabled('#next'));
+  await page.waitForTimeout(1300);
   assert.equal(await text(page, 'count'), count.toLocaleString('en-US'));
-  assert.ok(Math.abs(await size() - before) < .01, 'people changed size');
+  const sizes = await page.evaluate(() => [...window.sizes]), zoom = await page.evaluate(() => World.C.z);
+  assert.equal(sizes.length, 1, 'people changed size: ' + sizes);
+  assert.ok(guess > count ? zoom > 1.5 : zoom === 1, 'zoom: ' + zoom);
   await shot('result');
 }]);
 

@@ -18,14 +18,16 @@ const walrus=`<svg class="walrus" viewBox="0 0 120 116" aria-hidden="true"><g cl
 $('walrus').innerHTML=walrus;
 const cv=$('world');let c=cv.getContext('2d');let W=0,H=0;
 // Camera: g ground line, lx/lw the slider, vx/vw/vh the middle and biggest size of the venue, ps size of a person on the street, n night 0..1, up lift-off in px.
-const C={g:500,lx:0,lw:300,ps:14,n:0,up:0,vx:0,vw:300,vh:150,gb:9999},S={cap:null,count:0,flame:false,party:false,moving:false,burst:false,balloon:false,shake:0,walk:null,step:0,last:0,size:20};
+// z zooms the finished scene in, everything together, with the point (ax, g) staying where it is. Within a scene that's the only thing that may change how big people look.
+// S.res is the zoom to draw people sharply for.
+const C={g:500,lx:0,lw:300,ps:14,n:0,up:0,vx:0,vw:300,vh:150,gb:9999,z:1,ax:0},S={cap:null,count:0,flame:false,party:false,moving:false,burst:false,balloon:false,shake:0,walk:null,step:0,last:0,size:20,res:1};
 let from=null,to=null,t0=0,dur=0,raf=0,live=false;
 const mix=(a,b,t)=>a+(b-a)*t,hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),memo={};
 const col=(d,n)=>{const k=d+n+C.n.toFixed(2);if(memo[k])return memo[k];const a=hex(d),b=hex(n);return memo[k]=`rgb(${a.map((v,i)=>Math.round(mix(v,b[i],C.n)))})`};
 const R=(x,y,w,h,f,r=0)=>{c.fillStyle=f;if(r){c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}else c.fillRect(x,y,w,h)},O=(x,y,r,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,7);c.fill()},L=(p,s,w)=>{c.strokeStyle=s;c.lineWidth=w;c.lineCap='round';c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()};
 // ---- people ----
 const COATS=['#d92b3a','#1d6470','#ffcf3f','#f08da0','#4a1140','#fff1e6','#8fe0ea','#b9786f'],SKIN=['#f3c7a4','#b9786f','#7c4a38','#e3a57e'],HAIR=['#2a0a20','#7a3b22','#e2a03a','#4a1140'];let sheets=new Map();
-function people(size,back){const d=Math.min(devicePixelRatio||1,2),z=Math.max(3,Math.round(size*d)),key=back?-z:z;let q=sheets.get(key);if(q)return q;if(sheets.size>60)sheets.clear();q=[];for(let i=0;i<24;i++){const m=document.createElement('canvas');m.width=z;m.height=Math.ceil(z*1.5);const g=m.getContext('2d');g.scale(z/20,z/20);
+function people(size,back){const d=Math.min(devicePixelRatio||1,2),z=Math.max(3,Math.round(size*d*S.res)),key=back?-z:z;let q=sheets.get(key);if(q)return q;if(sheets.size>60)sheets.clear();q=[];for(let i=0;i<24;i++){const m=document.createElement('canvas');m.width=z;m.height=Math.ceil(z*1.5);const g=m.getContext('2d');g.scale(z/20,z/20);
   g.fillStyle='#32102a';g.fillRect(6.5,23,2.8,7);g.fillRect(10.7,23,2.8,7);g.fillStyle=COATS[i%8];g.beginPath();g.roundRect(4,11,12,14,5);g.fill();g.fillStyle=SKIN[(i*7+(i>>3))%4];g.beginPath();g.arc(10,7,4.6,0,7);g.fill();g.fillStyle=HAIR[(i*5+(i>>2))%4];g.beginPath();back?g.arc(10,6.4,4.9,0,7):g.arc(10,6.2,4.8,Math.PI,0);g.fill();if(back){g.fillStyle=SKIN[(i*7+(i>>3))%4];g.fillRect(8.2,10,3.6,2);g.fillStyle=HAIR[(i*5+(i>>2))%4]}if(i%5===0){g.fillRect(4,5,14,2)}q.push(m)}sheets.set(key,q);return q}
 const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5;return x-Math.floor(x)};
 // ---- the venue ----
@@ -33,14 +35,14 @@ const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5;return x-Math.floor(x)};
 // Past that the stands show the crowd in proportion, and the front row stays exact: the first eight guests, and the last eight seats to fill.
 const typeOf=n=>n<32?0:n<317?1:n<3163?2:n<31623?3:4,KINDS=[{lo:1,hi:31,wall:'#f6c7b1',step:'#e9b09c',seat:'#c0566f',shell:'#ee7d92'},{lo:32,hi:316,wall:'#6b2350',step:'#571a42',seat:'#a5476a',shell:'#b4395a'},{lo:317,hi:3162,wall:'#8f1f3c',step:'#7a1832',seat:'#c74058',shell:'#f0b7a6'},{lo:3163,hi:31622,wall:'#3f1c5c',step:'#33154c',seat:'#6d4390',shell:'#5fb0bf'},{lo:31623,hi:250000,wall:'#2c5563',step:'#234753',seat:'#4a7f8d',shell:'#f3c9cf'}];
 let box={x:0,w:0,h:0,top:0},plan=null,planKey='';
-function layout(n,w,h,cap=.36){const k=n+'|'+Math.round(w)+'|'+Math.round(h);if(k===planKey||plan?.n===n&&from&&plan.N>600)return plan;planKey=k;const cell=W<700?3.4:Math.max(4.2,W/300),max=Math.max(100,w*h/cell**2/1.1),N=Math.min(n,Math.floor(max));
+function layout(n,w,h,cap=.36){const k=[n,Math.round(w),Math.round(h),S.res].join('|');if(k===planKey||plan?.n===n&&plan.res===S.res&&from&&plan.N>600)return plan;planKey=k;const cell=W<700?3.4:Math.max(4.2,W/300),max=Math.max(100,w*h/cell**2/1.1),N=Math.min(n,Math.floor(max));
   let a=Math.min(Math.sqrt(w*h/Math.max(1,N)),h*cap,w*.3,C.ps*1.3);while(Math.floor(w/a)*Math.floor(h/a)<N)a*=.985;
   let cols=Math.floor(w/a),rows=Math.ceil(N/cols);if(rows>1&&N/cols<3){cols=Math.ceil(N/rows)}const px=Math.min(w/cols,a*1.35),py=Math.min(h/rows,a*1.25),X=new Float32Array(N),Y=new Float32Array(N),o=new Float32Array(N);
-  for(let i=0;i<N;i++){const row=Math.floor(i/cols),inRow=row===rows-1?N-row*cols:cols;X[i]=(i%cols-(inRow-1)/2)*px;Y[i]=-row*py;o[i]=row*.5/rows+rnd(i+n%97)}
+  for(let i=0;i<N;i++){const row=Math.floor(i/cols),inRow=row===rows-1?N-row*cols:cols;X[i]=(i%cols-(inRow-1)/2)*px;Y[i]=-row*py;o[i]=row/rows+Math.abs(X[i]/w-(W<700?.12:.27))*1.1+rnd(i+n%97)} // the first guests sit at the front, on the walrus's side
   const order=Uint32Array.from(X.keys()).sort((p,q)=>o[p]-o[q]),rank=new Uint32Array(N);order.forEach((i,j)=>rank[i]=j);
-  return plan={n,N,a:Math.min(a,px,py*1.15),py,px,rows,cols,X,Y,order,rank,w,h,still:N>600?stills(w,h):null}}
+  return plan={n,N,res:S.res,a:Math.min(a,px,py*1.15),py,px,rows,cols,X,Y,order,rank,w,h,still:N>600?stills(w,h):null}}
 // Past 600 seats, whoever has sat down is stamped on a still picture, so only new arrivals cost anything. Two pictures, so half can bounce while the other half lands.
-function stills(w,h){const d=Math.min(devicePixelRatio||1,2),pad=14,mk=()=>{const m=document.createElement('canvas');m.width=Math.ceil((w+pad*2)*d);m.height=Math.ceil((h+pad*2)*d);const g=m.getContext('2d');g.setTransform(d,0,0,d,(w/2+pad)*d,(h+pad)*d);return m};return{pad,seats:mk(),who:[mk(),mk()],done:0,painted:false,pct:null}}
+function stills(w,h){const d=Math.min(devicePixelRatio||1,2)*S.res,pad=14,mk=()=>{const m=document.createElement('canvas');m.width=Math.ceil((w+pad*2)*d);m.height=Math.ceil((h+pad*2)*d);const g=m.getContext('2d');g.setTransform(d,0,0,d,(w/2+pad)*d,(h+pad)*d);return m};return{pad,seats:mk(),who:[mk(),mk()],done:0,painted:false,pct:null}}
 function drawStill(P,K,fill,w,h,drop,t){const S0=P.still,a=P.a,g0=S0.seats.getContext('2d'),kx=w/P.w,ky=h/P.h,put=(m,dy=0)=>c.drawImage(m,(-P.w/2-S0.pad)*kx,(-P.h-S0.pad)*ky-drop-dy,(P.w+S0.pad*2)*kx,(P.h+S0.pad*2)*ky);
   if(!S0.painted){S0.painted=true;g0.fillStyle=K.seat;for(let i=0;i<P.N;i++)g0.fillRect(P.X[i]-a*.3,P.Y[i]-a*.42,a*.62,a*.34)}
   if(fill<S0.done||S0.pct!==S.pct&&S.pct!=null){if(fill<S0.done||S0.pct!=null||S0.done===0){for(const m of S0.who){const g=m.getContext('2d');g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,m.width,m.height);g.restore()}S0.done=0}S0.pct=S.pct}
@@ -129,7 +131,7 @@ function sky(){R(0,0,W,H,col('#fbd5cb','#2b1038'));const m=Math.min(W,900)*.05+1
   for(const[seed,hh,st,a,b]of[[7,.56,74,'#f6bfb9','#3d1a4c'],[91,.3,96,'#f0a6a8','#4b2057']]){c.fillStyle=col(a,b);let x=-20,k=seed;while(x<W+20){k=(k*9301+49297)%233280;const h=(Math.min(C.g,H*.87)-60)*hh*(.45+k/233280),w=st*(.7+(k%97)/97);c.fillRect(x,C.g-h,w+1,h);x+=w}}
   R(0,C.g,W,H-C.g,col('#7a1f46','#1b0826'));R(0,C.g,W,Math.max(3,C.ps*.16),col('#a23a5f','#5a2350'))}
 function paint(t=performance.now()){if(from){const k=Math.min(1,(t-t0)/dur),e=k<.5?4*k*k*k:1-(-2*k+2)**3/2;for(const i in to)C[i]=mix(from[i],to[i],e);if(k>=1)from=null}
-  const d=Math.min(devicePixelRatio||1,2);c.setTransform(d,0,0,d,0,0);c.save();if(S.shake>0){S.shake-=.4;c.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake)}sky();Crowd.begin(t,S.walk&&!S.ambient&&S.step<1);party(t);c.restore();if(S.weed!=null){const x=S.weed,y=C.g+C.ps*.7-14-Math.abs(Math.sin(t/160))*14;c.save();c.translate(x,y);c.rotate(t/130);for(let i=0;i<7;i++){c.strokeStyle='#d99f5c';c.lineWidth=1.8;c.beginPath();c.ellipse(0,0,14,5+i*1.3,i*.52,0,7);c.stroke()}c.restore()}api.onpaint?.();}
+  const d=Math.min(devicePixelRatio||1,2);c.setTransform(d,0,0,d,0,0);c.save();if(S.shake>0){S.shake-=.4;c.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake)}c.translate(C.ax,C.g);c.scale(C.z,C.z);c.translate(-C.ax,-C.g);sky();Crowd.begin(t,S.walk&&!S.ambient&&S.step<1);party(t);if(S.weed!=null){const x=S.weed,y=C.g+C.ps*.7-14-Math.abs(Math.sin(t/160))*14;c.save();c.translate(x,y);c.rotate(t/130);for(let i=0;i<7;i++){c.strokeStyle='#d99f5c';c.lineWidth=1.8;c.beginPath();c.ellipse(0,0,14,5+i*1.3,i*.52,0,7);c.stroke()}c.restore()}c.restore();api.onpaint?.();}
 function loop(t){paint(t);raf=live||from?requestAnimationFrame(loop):0}
 const wake=()=>{if(!raf)raf=requestAnimationFrame(loop)};
 const api={S,C,venue:()=>box,typeOf,size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;sheets.clear();Fx.fxSize();Crowd.size()},go(o,ms){if(ms){from={};to=o;for(const i in o)from[i]=C[i];t0=performance.now();dur=ms}else{from=null;Object.assign(C,o)}wake()},live(v){live=v;wake()},paint:wake,get moving(){return!!from}};
