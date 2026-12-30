@@ -136,6 +136,11 @@ export const saveAdded = internalMutation({
     const x = await mine(ctx, run);
     if (!x) return;
     for (const row of skipped) await ctx.db.insert("skipped", row);
+    for (const app of apps) {
+      const why = skipped.find(row => row.app === app)?.why;
+      for (const row of await ctx.db.query("suggestions").withIndex("by_app", q => q.eq("app", app)).take(100))
+        if (row.state === "queued") await ctx.db.patch("suggestions", row._id, why ? { state: "no", why } : { state: "added" });
+    }
     const queue = x.queue.filter(app => !apps.includes(app));
     await proceed(ctx, x, { queue, added: x.added + added, ...!queue.length && { phase: "idle", addedAt: Date.now() } });
   },

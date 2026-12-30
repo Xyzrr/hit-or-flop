@@ -379,10 +379,24 @@ details summary {
   margin-top: 16px;
   font-size: 14px;
 }
-#legal a {
+#legal a, .suggest {
   color: inherit;
   padding: 4px 0;
 }
+.suggest { font: inherit; text-decoration: underline; }
+#suggestBox { width: min(410px, 100vw - 24px); }
+#suggestBox h2 { font: 400 28px/1.1 var(--disp); }
+#suggestBox p { margin: 10px 0 0; }
+#suggestBox textarea {
+  display: block; box-sizing: border-box; width: 100%; min-height: 84px; margin: 14px 0 6px; padding: 10px 12px; resize: vertical;
+  font: 600 17px/1.4 "Albert Sans", sans-serif; color: inherit; background: #fff; border: 2px solid var(--ink); border-radius: 10px;
+}
+#suggestBox label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+#suggestBox label input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+#suggestBox .small { margin: 0 0 6px; font-size: 14px; color: #684d5f; }
+#suggestBox .small a { color: inherit; }
+#suggestBox .go { margin-top: 10px; }
+#suggestBox [role=alert]:empty { display: none; }
 #home.dare h1 {
   font-size: clamp(36px, 4.6vw, 60px);
   line-height: 1.03;
@@ -1555,6 +1569,7 @@ body:not(.recapping) #results { display: none; }
 #filters { margin: auto; width: min(410px, 100vw - 24px); max-height: 94dvh; padding: 20px 24px 26px; }
 #filters h2 { font: 400 34px var(--disp); }
 .filterHead { display: flex; align-items: center; justify-content: space-between; }
+#closeSuggest { float: right; font-size: 30px; line-height: 1; width: 44px; height: 44px; margin: -10px -10px 0 0; }
 #closeFilters { font-size: 30px; width: 44px; height: 44px; margin-right: -10px; }
 #choices { border: 0; margin: 0; padding: 10px 0 0; border-block: 1px dashed #32102a55; }
 #choices label { display: flex; align-items: center; min-height: 44px; gap: 10px; font-size: 16px; }

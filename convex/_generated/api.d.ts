@@ -18,6 +18,7 @@ import type * as load from "../load.js";
 import type * as plan from "../plan.js";
 import type * as social from "../social.js";
 import type * as steam from "../steam.js";
+import type * as suggestions from "../suggestions.js";
 import type * as upkeep from "../upkeep.js";
 
 import type {
@@ -37,6 +38,7 @@ declare const fullApi: ApiFromModules<{
   plan: typeof plan;
   social: typeof social;
   steam: typeof steam;
+  suggestions: typeof suggestions;
   upkeep: typeof upkeep;
 }>;
 

@@ -1,3 +1,4 @@
+import { suggestGame } from './suggest.js';
 import { celebrate } from './ceremony.js';
 import { socialRecap, refreshRecap, addChallenger, inviteOption, groupChallenge } from './social.js';
 import { openDetails } from './details.js';
@@ -98,6 +99,10 @@ export function recap(finished = false) {
     if (saved.exact.length) R0.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
     const f = el('div', 'foot');
     f.append(el('b', '', play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()), el('p', '', 'Not affiliated with Valve or Steam.'));
+    const suggest = el('button', 'suggest', 'Suggest a game');
+    suggest.setAttribute('aria-haspopup', 'dialog');
+    suggest.onclick = suggestGame;
+    f.append(suggest);
     R0.append(f);
   }
   refreshRecap();

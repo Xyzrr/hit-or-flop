@@ -7,9 +7,9 @@ import { band } from "../site/mix.js";
 
 // Reads Steam, one short step at a time. upkeep.ts decides what to do next and saves what comes back.
 // None of these addresses need a key. GetItems and Query aren't documented by Steam, so their answers are checked before use.
-class Busy extends Error { constructor(what: string, public wait: number | null) { super(what); } }
+export class Busy extends Error { constructor(what: string, public wait: number | null) { super(what); } }
 const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
-async function read(url: string) {
+export async function read(url: string) {
   let r: Response;
   try { r = await fetch(url, { signal: AbortSignal.timeout(30000) }); } catch (e) { throw new Busy(`No answer from Steam: ${e}`, null); }
   if (!r.ok) {
@@ -30,13 +30,13 @@ type Item = {
   basic_info?: { short_description?: string }; platforms?: { windows?: boolean; mac?: boolean; steamos_linux?: boolean };
 };
 // Reviews from people who bought the game on Steam, in every language: the number on the store page, and the one we score.
-function countOf(x: Item | undefined) {
+export function countOf(x: Item | undefined) {
   const got = x?.success === 1 ? x.reviews?.summary_filtered : undefined, n = got?.review_count, liked = got?.percent_positive;
   if (!Number.isInteger(n) || n! < 0) return null;
   // Steam gives no rating under 10 reviews.
   return { n: n!, pct: n! >= 10 && Number.isInteger(liked) ? liked! : null };
 }
-async function items(apps: string[], checkDemo = false) {
+export async function items(apps: string[], checkDemo = false) {
   const got = await api("IStoreBrowseService/GetItems", {
     ids: apps.map(x => ({ appid: Number(x) })), context, data_request: { include_reviews: true, include_platforms: true, ...checkDemo && { include_release: true, include_related_items: true } },
   });
@@ -45,7 +45,8 @@ async function items(apps: string[], checkDemo = false) {
 }
 
 // Steam leaves out quiet weeks. They're put back as zeros, up to today.
-const DAY = 864e5, WEEK = 7 * DAY, iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+export const DAY = 864e5;
+const WEEK = 7 * DAY, iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 export function historyFrom(got: any, now: number) {
   const rows: { date: number; recommendations_up: number; recommendations_down: number }[] = got?.results?.rollups ?? [];
   const by = got?.results?.rollup_type;
@@ -128,9 +129,10 @@ const shuffle = <T>(a: T[]) => { for (let i = a.length; i-- > 1;) { const j = Ma
 
 // How many games of each size to look at each day. About a third are passed over for their pages. The daily uses six a day.
 // The first week is left out, so launch night has a full first week to show.
-const YOUNGEST = 7, RECENT = 90;
+export const YOUNGEST = 7;
+const RECENT = 90;
 const WANT = { recent: { hit: 9, middling: 8, flop: 5 }, older: { hit: 8, middling: 3, flop: 0 } };
-const TOP = 100000; // the most the site's scale can show
+export const TOP = 100000; // the most the site's scale can show
 
 export const step = internalAction({
   args: { run: v.number() },
@@ -155,7 +157,7 @@ export const step = internalAction({
         }
         await ctx.runMutation(internal.upkeep.saveCounts, { run, next, asked: rows.length, answered: known.length, fresh, histories });
       } else if (job.phase === "pick") {
-        const now = Date.now(), queue: string[] = [];
+        const now = Date.now(), queue: string[] = await ctx.runQuery(internal.suggestions.next, {});
         // Older games come from three months at a time, somewhere in the last twelve years.
         const back = now - RECENT * DAY - Math.random() * 12 * 365 * DAY;
         for (const [want, from, to] of [[WANT.recent, now - RECENT * DAY, now - YOUNGEST * DAY], [WANT.older, back - RECENT * DAY, back]] as const) {

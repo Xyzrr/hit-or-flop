@@ -1,5 +1,6 @@
 import { recap } from './recap.js';
 import { initSocial } from './social.js';
+import { suggestGame } from './suggest.js';
 import './revisit.js';
 import { $, clamp, el } from './dom.js';
 import { beginRound, isDone, play, reloadScreen, resumeRound, saved, sendGuesses, setDaily, setMode } from './state.js';
@@ -20,6 +21,8 @@ $('start').onclick = () => {
   beginRound();
   readPage();
 };
+
+$('suggest').onclick = suggestGame;
 
 $('daily').onclick = () => {
   if (play.archived) return location.assign(location.pathname);

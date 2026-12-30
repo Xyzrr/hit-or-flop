@@ -423,7 +423,7 @@ const stories = [
       await page.route('**/api/mutation', r => (offline ? r.abort() : r.continue()));
       await page.goto(server.url);
       await ready(page);
-      assert.match(await text(page, 'home'), /^Flopcast Can you tell the Steam hits from the flops\? Start the daily six Privacy Terms$/);
+      assert.match(await text(page, 'home'), /^Flopcast Can you tell the Steam hits from the flops\? Start the daily six Suggest a game Privacy Terms$/);
       await shot('start');
       await page.click('#start');
       for (const [i, guess] of GUESSES.entries()) {
@@ -635,7 +635,7 @@ const stories = [
       });
       await page.goto(server.url + '?old' + hash.replace('dare-1-', 'dare-9-'));
       await ready(page);
-      assert.match(await text(page, 'home'), /^Flopcast Can you tell the Steam hits from the flops\? Start the daily six Privacy Terms$/);
+      assert.match(await text(page, 'home'), /^Flopcast Can you tell the Steam hits from the flops\? Start the daily six Suggest a game Privacy Terms$/);
     },
     { reducedMotion: 'reduce' },
   ],
