@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, watch } from 'node:fs';
 import { extname, normalize } from 'node:path';
-import { GENRES, pack } from '../convex/catalog.ts'; // needs Node 22.18 or newer
+import { GENRES, pack, appOf } from '../convex/catalog.ts'; // needs Node 22.18 or newer
 
 const root = new URL('../', import.meta.url), at = f => new URL(f, root);
 const LIVE = 'https://astute-puffin-984.convex.cloud', FIRST = '2026-12-29'; // the first daily
@@ -118,6 +118,7 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
   // guesses or player IDs. Automated tests use the saved fixtures exclusively.
   if (!exact) {
     const localPage = answers['games:page'];
+    const listed = new Set();
     const current = async (path, args, fallback) => {
       try {
         return await live(path, args, 3000);
@@ -126,13 +127,22 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
         return fallback;
       }
     };
+    answers['games:catalog'] = async () => {
+      const catalog = await current('games:catalog', {}, null);
+      if (!catalog?.rows) return freeLibrary().packed;
+      for (const row of catalog.rows.split(';')) listed.add(appOf(row));
+      return catalog;
+    };
     answers['games:page'] = async ({ app }) => {
       const page = localPage({ app });
-      if (!page) return null;
+      if (!page && !listed.has(app)) return null;
       const fresh = await current('games:page', { app }, null);
-      return fresh?.answer ? { ...page, ...fresh } : page;
+      if (fresh?.answer) return fresh;
+      if (page) return page;
+      freeLibrary();
+      return localPage({ app });
     };
-    answers['guesses:histogram'] = ({ app }) => localPage({ app })
+    answers['guesses:histogram'] = ({ app }) => listed.has(app) || localPage({ app })
       ? current('guesses:histogram', { app, player: 'preview' }, copy.guesses[app] ?? null)
       : null;
   }
