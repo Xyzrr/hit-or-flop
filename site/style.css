@@ -1436,7 +1436,8 @@ dialog .go {
 }
 .roundHeading {
   display: flex;
-  align-items: center;
+  justify-content: space-between;
+  align-items: baseline;
   flex-wrap: wrap;
   gap: 6px 22px;
   margin-bottom: 12px;
