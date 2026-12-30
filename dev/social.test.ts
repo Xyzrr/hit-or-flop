@@ -154,6 +154,44 @@ test('verified promotion retains profile, friendships, ownership and history, re
   await t.mutation(social.logout,{session:link.next});
   await expect(t.query(social.history,{session:link.next})).rejects.toThrow(/expired/);
 });
+test('linking a guest uses the name chosen on that screen, or keeps the old one if it’s blank',async()=>{
+  for(const [name,expected] of [[' New  name ','New name'],['','Alice']]){
+    const t=await fixture(), g=t.withIdentity(identity);
+    const id=await g.mutation(social.connect,{...link,name});
+    expect(await g.query(social.account,{})).toMatchObject({id,name:expected});
+    expect((await t.query(social.board,{session:bob.session,day})).rows.map(r=>r.name).sort()).toEqual([expected,'Bob'].sort());
+  }
+  const t=await fixture();
+  await expect(t.withIdentity(identity).mutation(social.connect,{...link,name:'x'})).rejects.toThrow(/2–24/);
+});
+test('merging a guest moves friends, groups and best scores, then removes the guest',async()=>{
+  const t=await fixture(), g=t.withIdentity(identity), next='d'.repeat(64);
+  const cara={session:'c'.repeat(64),name:'Cara',invite:'4'.repeat(32)}, dan={session:'e'.repeat(64),name:'Dan',invite:'5'.repeat(32)};
+  for(const p of [cara,dan]) await t.mutation(social.register,p);
+  // Alice has the account. Bob is the guest, friends with Alice and Cara, and runs a group with Dan.
+  const id=await g.mutation(social.connect,{...link,next:'f'.repeat(64)});
+  await t.mutation(social.join,{session:cara.session,kind:'friend',token:bob.invite});
+  const group=await t.mutation(social.makeGroup,{session:bob.session,invite,name:'Team'});
+  await t.mutation(social.join,{session:dan.session,kind:'group',token:invite});
+  await t.mutation(social.sync,{session:'f'.repeat(64),rounds:[round(10)]});
+  await t.mutation(social.sync,{session:bob.session,rounds:[round(100)]});
+  expect(await g.query(social.account,{session:bob.session})).toEqual({id,name:'Alice',days:[day],guest:{friends:1,groups:1}});
+  const merge={...link,session:bob.session,next,expected:id,choice:'merge' as const};
+  await expect(t.mutation(social.connect,merge)).rejects.toThrow(/Google/);
+  await expect(g.mutation(social.connect,{...merge,session:'f'.repeat(64)})).rejects.toThrow(/sign in again/);
+  expect(await g.mutation(social.connect,merge)).toBe(id);
+  const mine=await t.query(social.board,{session:next,day});
+  expect(mine.rows.map(r=>[r.name,r.score])).toEqual([['Alice',600],['Cara',null]]);
+  expect(mine.groups).toMatchObject([{id:group,owner:true}]);
+  expect((await t.query(social.board,{session:dan.session,day,group})).rows.map(r=>[r.name,r.organizer])).toEqual([['Alice',true],['Dan',false]]);
+  expect((await t.query(social.board,{session:cara.session,day})).rows.map(r=>r.name)).toEqual(['Alice','Cara']);
+  await expect(t.query(social.history,{session:bob.session})).rejects.toThrow(/expired/);
+  expect(await g.query(social.account,{session:bob.session})).toMatchObject({guest:null});
+  await t.run(async ctx=>{
+    expect(await ctx.db.query('profiles').collect()).toHaveLength(3);
+    expect(await ctx.db.query('finishes').collect()).toHaveLength(1);
+  });
+});
 test('account race fails closed, explicit import keeps best score and separate guest access',async()=>{
   const t=await fixture(), g=t.withIdentity(identity);
   await t.mutation(social.sync,{session:alice.session,rounds:[round(10)]});
@@ -161,7 +199,7 @@ test('account race fails closed, explicit import keeps best score and separate g
   const id=await g.mutation(social.connect,link);
   const next='d'.repeat(64), args={...link,session:bob.session,next};
   await expect(g.mutation(social.connect,args)).rejects.toThrow(/changed/);
-  expect(await g.query(social.account,{})).toEqual({id,name:'Alice'});
+  expect(await g.query(social.account,{})).toMatchObject({id,name:'Alice'});
   await expect(g.mutation(social.connect,{...args,expected:id})).rejects.toThrow(/exists/);
   await g.mutation(social.connect,{...args,expected:id,choice:'separate'});
   expect(await t.query(social.history,{session:next})).toEqual([round(10)]);
@@ -255,7 +293,7 @@ test('public accounts are told apart by Google subject, never email, and keep th
   expect(await t.query(social.history,{session:link.next})).toEqual([round(100)]);
   // Another account can't import into this one, and a changed address still finds the same profile.
   await expect(second.mutation(social.sync,{session:link.next,rounds:[round(10)],importing:true})).rejects.toThrow(/Sign in again/);
-  expect(await t.withIdentity({...identity,email:'renamed@example.com'}).query(social.account,{})).toEqual({id,name:'Alice'});
+  expect(await t.withIdentity({...identity,email:'renamed@example.com'}).query(social.account,{})).toMatchObject({id,name:'Alice'});
 });
 
 test('a burst of guests cannot block Google sign-in, and repeated sign-ins are limited',async()=>{

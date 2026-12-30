@@ -16,6 +16,7 @@ const modules = import.meta.glob('../convex/**/*.*s');
 test('guest group invite across browsers, promotion and returning to a separate guest', async () => {
   const t = convexTest(schema,modules);
   const signed = t.withIdentity({issuer:'https://accounts.google.com',subject:'test-user',email:'player@example.com',emailVerified:true});
+  const second = t.withIdentity({issuer:'https://accounts.google.com',subject:'second-user',email:'second@example.com',emailVerified:true});
   const browser = await chromium.launch();
   const server = await start({port:0,exact:true});
   try {
@@ -26,7 +27,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
         let callback;
         (window as any).google={accounts:{id:{
           initialize(options){callback=options.callback},
-          renderButton(host){const b=document.createElement('button');b.textContent='Mock Google';b.onclick=()=>callback({credential:'fixture'});host.append(b)}
+          renderButton(host){const b=document.createElement('button');b.textContent='Mock Google';b.onclick=()=>callback({credential:(window as any).credential??'fixture'});host.append(b)}
         }}};
       });
       await page.route('**/*',async route=>{
@@ -41,7 +42,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
           return route.fulfill({json:{status:'success',value,logLines:[]}});
         }
         const fn=path.split(':')[1];
-        const db=req.headers().authorization === 'Bearer fixture'?signed:t;
+        const db=({'Bearer fixture':signed,'Bearer second':second} as any)[req.headers().authorization] ?? t;
         const value=await db[req.url().endsWith('/mutation')?'mutation':'query'](api.social[fn],args[0]);
         return route.fulfill({json:{status:'success',value:value??null,logLines:[]}});
       });
@@ -144,14 +145,16 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await b.getByRole('button',{name:'+ Add friend'}).count()).toBe(1);
     expect(await b.locator('.standings tr').allInnerTexts()).toEqual(['0','15','30','50','75','100'].map((n,i)=>`Game ${i+1}\t+${n}`));
     await a.getByRole('button',{name:'Settings'}).click();
-    await a.getByText('Mock Google').click();
-    await Promise.all([a.waitForEvent('load'),a.getByText('Link my guest profile').click()]);
+    // A guest's first sign-in asks nothing and keeps everything.
+    await Promise.all([a.waitForEvent('load'),a.getByText('Mock Google').click()]);
+    expect(await a.evaluate(()=>localStorage.flopcastGuest)).toBeUndefined();
     expect(await a.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);
     await b.getByRole('button',{name:'Settings'}).click();
     expect(await b.getByRole('button',{name:'Rename group'}).count()).toBe(0);
     await b.getByText('Mock Google').click();
-    await b.getByText('Sign in as Alice?').waitFor();
-    await Promise.all([b.waitForEvent('load'),b.getByText('Keep separate',{exact:true}).click()]);
+    await b.getByText('Welcome back, Alice').waitFor();
+    await b.getByText('Add 1 group from this device?').waitFor();
+    await Promise.all([b.waitForEvent('load'),b.getByText('Not mine',{exact:true}).click()]);
     expect(await b.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);
     await b.locator('#friends').click();
     await b.getByText('Signed in as Alice').waitFor();
@@ -312,6 +315,32 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await e.locator('.socialTabs').getByText('Friends',{exact:true}).click();
     await e.locator('#social .player').getByText('Ella').waitFor();
     await e.close();
+
+    // Signing in to an account that exists can bring the guest's friends and groups along.
+    const h=await visit('Hank',new URL(url).hash);
+    await h.getByRole('button',{name:'Settings'}).click();
+    await h.getByText('Mock Google').click();
+    await h.getByText('Add 1 group from this device?').waitFor();
+    await Promise.all([h.waitForEvent('load'),h.getByRole('button',{name:'Add it'}).click()]);
+    expect(await h.evaluate(()=>[!!localStorage.flopcastAccount,!!localStorage.flopcastGuest])).toEqual([true,false]);
+    await t.run(async ctx=>{ expect((await ctx.db.query('profiles').collect()).some(p=>p.name==='Hank')).toBe(false); });
+    await h.close();
+    // Someone brand new only picks a name, and today's finished Daily comes with them.
+    const fresh=await visit('', '', false);
+    await fresh.locator('#start').waitFor();
+    await finish(fresh);
+    await fresh.goto(server.url+'?home');
+    await fresh.evaluate(()=>{ (window as any).credential='second'; });
+    await fresh.locator('#friends').click();
+    await fresh.getByText('Mock Google').click();
+    await fresh.getByText('What should we call you?').waitFor();
+    await fresh.getByPlaceholder('Your display name').fill('Nina');
+    await Promise.all([fresh.waitForEvent('load'),fresh.getByRole('button',{name:'Continue'}).click()]);
+    await t.run(async ctx=>{
+      const nina=(await ctx.db.query('profiles').collect()).find(p=>p.name==='Nina')!;
+      expect((await ctx.db.query('finishes').collect()).filter(f=>f.profile===nina._id)).toHaveLength(1);
+    });
+    await fresh.close();
 
     const narrow=await visit('LongDisplayNameForMobile');
     expect(await narrow.locator('#friends .navName').evaluate(e=>e.scrollWidth>e.clientWidth)).toBe(true);

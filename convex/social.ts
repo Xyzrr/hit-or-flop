@@ -276,17 +276,53 @@ async function googleAccount(ctx: QueryCtx) {
   const existing = await ctx.db.query("profiles").withIndex("google", q => q.eq("google", google)).unique();
   return { google, existing };
 }
+// The guest profile on this device, unless its session is gone or already belongs to an account.
+async function guestOf(ctx: QueryCtx, session?: string) {
+  const row = session && await sessionRow(ctx, session);
+  const guest = row && await ctx.db.get(row.profile);
+  return guest && !guest.google ? guest : null;
+}
 export const account = query({
-  args: {},
-  handler: async ctx => {
+  args: { session: v.optional(v.string()) },
+  handler: async (ctx, { session }) => {
     const { existing } = await googleAccount(ctx);
-    return existing ? { id: existing._id, name: existing.name } : null;
+    if (!existing) return null;
+    const guest = await guestOf(ctx, session);
+    const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", existing._id)).order("desc").take(2000);
+    return { id: existing._id, name: existing.name, days: rows.map(r => r.day), guest: guest && {
+      friends: guest.friends.filter(id => id !== existing._id).length, groups: guest.groups.length } };
   },
 });
+// Moves a guest's friends, groups and scores into an account, then removes the guest.
+// Lists can pass their usual limits here, so nobody is dropped along the way.
+async function absorb(ctx: MutationCtx, guest: Profile, into: User) {
+  const swap = (ids: User[]) => [...new Set(ids.map(id => id === guest._id ? into : id))];
+  for (const id of guest.friends) {
+    const other = await ctx.db.get(id);
+    if (other) await ctx.db.patch(id, { friends: swap(other.friends).filter(f => f !== id) });
+  }
+  for (const id of guest.groups) {
+    const group = await ctx.db.get(id);
+    if (group) await ctx.db.patch(id, { members: swap(group.members), owner: group.owner === guest._id ? into : group.owner });
+  }
+  const me = (await ctx.db.get(into))!;
+  await ctx.db.patch(into, {
+    friends: [...new Set([...me.friends, ...guest.friends])].filter(id => id !== into && id !== guest._id),
+    groups: [...new Set([...me.groups, ...guest.groups])],
+  });
+  const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", guest._id)).collect();
+  for (const row of rows) {
+    const old = await finish(ctx, into, row.day);
+    if (old && old.score >= row.score) { await ctx.db.delete(row._id); continue; }
+    if (old) await ctx.db.delete(old._id);
+    await ctx.db.patch(row._id, { profile: into });
+  }
+  await ctx.db.delete(guest._id);
+}
 
 export const connect = mutation({
   args: { session: v.optional(v.string()), next: v.string(), invite: v.string(), name: v.string(),
-    expected: v.union(v.id("profiles"), v.null()), choice: v.union(v.literal("link"), v.literal("separate"), v.literal("import")) },
+    expected: v.union(v.id("profiles"), v.null()), choice: v.union(v.literal("link"), v.literal("separate"), v.literal("import"), v.literal("merge")) },
   handler: async (ctx, { session, next, invite, name, expected, choice }) => {
     const { google, existing } = await googleAccount(ctx);
     check((existing?._id ?? null) === expected, "Account changed. Review your choice again.");
@@ -297,8 +333,14 @@ export const connect = mutation({
       const guest = await user(ctx, session);
       check(!guest.google, "Sign out before switching accounts.");
       profile = guest._id;
-      await ctx.db.patch(profile, { google });
+      await ctx.db.patch(profile, { google, name: name.trim() ? label(name) : guest.name });
       await ctx.db.delete((await sessionRow(ctx, session))!._id);
+    }
+    if (choice === "merge") {
+      const guest = await guestOf(ctx, session);
+      check(existing && guest, "Please sign in again.");
+      await absorb(ctx, guest, existing._id);
+      await ctx.db.delete((await sessionRow(ctx, session!))!._id);
     }
     profile ??= await create(ctx, name, invite, google);
     await limit(ctx, (await ctx.db.get(profile))!);

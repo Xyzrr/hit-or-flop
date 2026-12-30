@@ -438,45 +438,41 @@ async function googleButton(container,host,field) {
   return true;
 }
 
+// Signs straight in unless there's something only the player can answer: a name for a brand new
+// profile, or whether this device's progress belongs in an account that already has its own.
 async function review(credential, field) {
-  view++;
+  const turn = ++view;
+  panel.replaceChildren(title('Signing in…'));
+  $('socialError').textContent = '';
   const verified = new convex.ConvexHttpClient(CONVEX_URL);
   verified.setAuth(credential);
-  const existing = await verified.query(api.account,{});
-  if (!dialog.open || active()) return;
   const guest = session(), rounds = completed(saved);
-  const name = field || input('Your display name');
-  panel.replaceChildren(title(existing ? 'Sign in as ' + existing.name + '?' : 'Save your games?'),
-    text(rounds.length + ' completed Dailies on this device. Only add them if they’re yours. Matching Dailies count once, keeping the higher score. Your local copy stays here.'));
-  if (!existing) {
-    if (guest) panel.append(text('Choose a display name only if you want a separate profile.'));
-    panel.append(name);
-  }
-  if (guest) panel.append(text(existing ? 'Your guest name, friends and groups stay on the guest profile. Sign out to return to it.' :
-    'Linking keeps your guest name, friends, groups and invite link. Keeping separate starts a new profile.'));
-  async function choose(choice) {
+  let existing;
+  try { existing = await verified.query(api.account,{session:guest}); }
+  catch (e) { if (turn === view) retrySignIn(); throw e; }
+  if (turn !== view || !dialog.open || active()) return;
+  async function choose(choice, name = '') {
     if (active() || session() !== guest) return location.reload();
-    if (!existing && choice !== 'link' && !name.reportValidity()) return;
     const next = token(32);
     panel.querySelectorAll('button').forEach(b=>b.disabled=true);
     store();
     let id;
     try {
-      id = await verified.mutation(api.connect,{session:guest,next,invite:token(),name:name.value,expected:existing?.id ?? null,choice});
+      id = await verified.mutation(api.connect,{session:guest,next,invite:token(),name,expected:existing?.id ?? null,choice});
     } catch (e) {
-      panel.replaceChildren(title('Check your account'),text('Sign in again to check whether the account was connected. Your local games are still here.'),button('Back to Friends',()=>show()));
+      retrySignIn();
       throw e;
     }
-    if (choice === 'link') localStorage.removeItem('flopcastGuest');
+    if (choice === 'link' || choice === 'merge') localStorage.removeItem('flopcastGuest');
     const key = 'flopcast.' + id;
     async function finish() {
       const skipped = [];
-      if (choice !== 'separate') {
+      if (!existing || choice !== 'separate') {
         for (let i=0;i<rounds.length;i+=25)
           skipped.push(...await verified.mutation(api.sync,{session:next,rounds:rounds.slice(i,i+25),importing:true}));
       }
       const history = await verified.query(api.history,{session:next});
-      const base = choice === 'link' ? saved : readSave(localStorage[key]);
+      const base = existing ? readSave(localStorage[key]) : saved;
       localStorage[key] = JSON.stringify(restore(base,history,Data.today()));
       localStorage.flopcastAccount = JSON.stringify({id,session:next});
       if (skipped.length) alert('These Dailies could not be verified and remain in the guest save: ' + skipped.join(', '));
@@ -492,9 +488,30 @@ async function review(credential, field) {
     }
     await retry();
   }
-  if (!existing && guest) panel.append(button('Link my guest profile',()=>choose('link'),'primary'));
-  else if (rounds.length) panel.append(button('Add my history',()=>choose('import'),'primary'));
-  panel.append(button(guest || rounds.length ? 'Keep separate' : 'Continue',()=>choose('separate')),button('Cancel',()=>dialog.close()));
+  if (!existing && guest) return choose('link');
+  if (!existing) {
+    const form = el('form','guestProfile'), name = field || input('Your display name');
+    const proceed = el('button','primary','Continue');
+    form.append(name,proceed);
+    form.onsubmit = e => {
+      e.preventDefault();
+      if (!proceed.disabled) actionHandler(proceed,()=>choose('separate',name.value))();
+    };
+    panel.replaceChildren(title('What should we call you?'),form);
+    return name.focus();
+  }
+  const count = (n, one, many = one + 's') => n && n + ' ' + (n === 1 ? one : many);
+  const dailies = rounds.filter(r => !existing.days.includes(r.day)).length;
+  const { friends, groups } = existing.guest ?? { friends:0, groups:0 };
+  if (!(dailies + friends + groups)) return choose('separate');
+  const found = [count(dailies,'Daily','Dailies'),count(friends,'friend'),count(groups,'group')].filter(Boolean);
+  panel.replaceChildren(title('Welcome back, ' + existing.name),
+    text('Add ' + new Intl.ListFormat('en').format(found) + ' from this device?'),
+    button(dailies + friends + groups === 1 ? 'Add it' : 'Add them',()=>choose(existing.guest ? 'merge' : 'import'),'primary'),
+    button('Not mine',()=>choose('separate')));
+}
+function retrySignIn() {
+  panel.replaceChildren(title('Couldn’t sign in'),text('Your games are still on this device.'),button('Try again',()=>show()));
 }
 
 // A second device may have completed today's round since the last sign-in.
