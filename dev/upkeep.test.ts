@@ -11,10 +11,11 @@ const open = () => convexTest(schema, modules);
 type T = ReturnType<typeof open>;
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
 
+// Genres don't follow sizes: the planner takes at most two of a genre a day, so every size needs several.
 const row = (app: string, n: number, more: any = {}) => ({
   app, name: `Game ${app}`, art: 'https://x.steamstatic.com/header.jpg', price: 5, solo: true, coop: false, mac: false, demo: ['windows'],
   page: {
-    pitch: LONG.slice(0, 100), about: LONG, html: LONG, dev: `Dev ${app}`, pub: 'Pub', out: 'Jan 4, 2027', genres: [['Action', 'RPG', 'Puzzle', 'Racing'][+app % 4]],
+    pitch: LONG.slice(0, 100), about: LONG, html: LONG, dev: `Dev ${app}`, pub: 'Pub', out: 'Jan 4, 2027', genres: [['Action', 'RPG', 'Puzzle', 'Racing'][(+app + Math.floor(+app / 12)) % 4]],
     features: [], os: ['windows'], demo: '9' + app, shots: Array(5).fill(['a', 'b']), video: 'v', poster: 'p', bg: null, marketing: '', earlier: '', ...more.page,
   },
   answer: { n, pct: n < 10 ? null : 80, after: '', langs: [], play: null, week: null, now: null },
