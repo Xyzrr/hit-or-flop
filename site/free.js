@@ -11,7 +11,7 @@ const defaults = { demos: true, mac: false, genre: '', players: '', released: '0
 const genres = ['Action', 'Adventure', 'Casual', 'Early Access', 'Free To Play', 'Indie', 'Massively Multiplayer', 'Racing', 'RPG', 'Simulation', 'Sports', 'Strategy'];
 for (const name of genres) $('genre').append(el('option', '', name));
 let catalog, loading, request = 0;
-const listed = g => g.genres && 'out' in g && g.n != null;
+const listed = g => g.genres && 'day' in g && g.n != null;
 const filters = () => ({
   demos: $('demos').checked, mac: $('mac').checked, genre: $('genre').value,
   players: $('players').value, released: $('released').value,
@@ -24,13 +24,13 @@ function matches(g, f) {
   if (f.mac && (!g.mac || (f.demos && !g.demo.includes('mac')))) return false;
   if (f.players && !g[f.players]) return false;
   if (f.genre && g.genres && !g.genres.includes(f.genre)) return false;
-  if (+f.released && 'out' in g) {
-    const age = Date.parse(Data.today()) - Date.parse(g.out + ' UTC');
+  if (+f.released && 'day' in g) {
+    const age = Date.parse(Data.today()) - g.day * 864e5;
     if (!(age >= 0 && age < +f.released * 864e5)) return false;
   }
   return true;
 }
-const incomplete = (g, f) => (f.genre && !g.genres) || (+f.released && !('out' in g));
+const incomplete = (g, f) => (f.genre && !g.genres) || (+f.released && !('day' in g));
 function pool(f) {
   const daily = new Set(play.day?.games.map(g => g.id));
   return catalog.filter(g => !g.unavailable && !daily.has(g.app) && matches(g, f));
@@ -72,9 +72,6 @@ async function load() {
   if (!catalog) {
     loading ??= Data.catalog().finally(() => { loading = null; });
     catalog = await loading;
-    // Once the catalog has been filled in, a game still missing something can't be played.
-    const full = catalog.filter(listed);
-    if (full.length > catalog.length * .95) catalog = full;
   }
 }
 function openFilters() {
@@ -103,7 +100,7 @@ const RECENT = 90 * 864e5;
 // The catalog says how many reviews each game has, so the whole of it can be searched for the mix.
 async function drawListed(f, id, rank) {
   const mix = MIXES[Math.floor(Math.random() * MIXES.length)], now = Date.parse(Data.today());
-  const isOlder = g => now - Date.parse(g.out + ' UTC') > RECENT;
+  const isOlder = g => now - g.day * 864e5 > RECENT;
   for (let tries = 0; tries < 5; tries++) {
     const games = shuffled(pool(f)).sort((a, b) => rank(a) - rank(b));
     if (games.length < 6) return null;
@@ -146,7 +143,7 @@ async function draw(f, id) {
     for (const [i, p] of details.entries()) {
       const g = batch[i];
       if (!p?.answer) { g.unavailable = true; continue; }
-      Object.assign(g, { genres: p.genres, out: p.out });
+      Object.assign(g, { genres: p.genres, day: Date.parse(p.out + ' UTC') / 864e5 });
       if (matches(g, f) && (!f.demos || /^[1-9]\d*$/.test(p.demo))) {
         sample.push({ g, p, n: p.answer.n });
       }

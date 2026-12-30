@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, watch } from 'node:fs';
 import { extname, normalize } from 'node:path';
+import { GENRES, pack } from '../convex/catalog.ts'; // needs Node 22.18 or newer
 
 const root = new URL('../', import.meta.url), at = f => new URL(f, root);
 const LIVE = 'https://astute-puffin-984.convex.cloud', FIRST = '2026-12-29'; // the first daily
@@ -65,11 +66,12 @@ function freeLibrary() {
   const answers = new Map(rows('answers').map(a => [a.app, a]));
   const pages = new Map(rows('pages').filter(p => !hidden.has(p.app) && answers.has(p.app))
     .map(p => [p.app, { ...p, answer: answers.get(p.app) }]));
+  const rowsByApp = new Map(rows('games').map(g => [g.app, g]));
   const games = rows('games').filter(g => pages.has(g.app)).map(g => {
     const { genres, out } = pages.get(g.app);
     return { ...g, genres, out, n: answers.get(g.app).n };
   });
-  library = { games, pages };
+  library = { games, pages, rowsByApp, packed: { genres: GENRES, rows: games.map(pack).join(';') } };
   return library;
 }
 
@@ -96,7 +98,11 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
       const { games } = freeLibrary(), offset = Number(cursor), end = offset + numItems;
       return { page: games.slice(offset, end), continueCursor: String(end), isDone: end >= games.length };
     },
-    'games:page': ({ app }) => copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app) ?? null,
+    'games:catalog': () => freeLibrary().packed,
+    'games:page': ({ app }) => {
+      const page = copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app), game = library?.rowsByApp.get(app);
+      return page ? { ...page, ...game && { game: { name: game.name, art: game.art, price: game.price } } } : null;
+    },
     'guesses:histogram': ({ app }) => copy.guesses[app] ?? null,
     'guesses:save': guess => { saved.push(guess); return null; },
   };

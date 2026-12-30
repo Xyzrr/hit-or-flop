@@ -24,7 +24,27 @@ export const Data = (() => {
     }
   }
 
+  // One packed row per game. convex/catalog.ts has the format.
+  function unpack({ genres, rows }) {
+    return rows.split(';').filter(Boolean).map(row => {
+      const [app, n, flags, kinds, day] = row.split(',');
+      return {
+        app, n: +n, day: day === '' ? NaN : +day,
+        solo: !!(flags & 1), coop: !!(flags & 2), mac: !!(flags & 4),
+        demo: flags & 8 ? [flags & 16 ? 'mac' : 'windows'] : null,
+        genres: genres.filter((_, i) => kinds & (2 ** i)),
+      };
+    });
+  }
   async function catalog() {
+    // Until the database has a catalog, load every game's whole row instead.
+    const packed = await server.query(api.games.catalog, {}).catch(e => {
+      if (e instanceof TypeError) throw e; // offline
+      return null;
+    });
+    return packed?.rows ? unpack(packed) : wholeRows();
+  }
+  async function wholeRows() {
     const games = [];
     let cursor = null;
     do {
@@ -42,15 +62,16 @@ export const Data = (() => {
     ]);
     if (!p?.answer) throw new Error('No page or answer for ' + g.app);
     const { n, pct, play, week, now } = p.answer;
+    const { name, art, price } = p.game ?? g; // the packed catalog has none of these
     return {
       id: g.app,
-      name: g.name,
+      name,
       demo: /^[1-9]\d*$/.test(p.demo) ? p.demo : null,
-      art: g.art,
+      art,
       cover: p.cover,
       count: n,
       // A price of 0 means free only if Steam also lists the game as Free To Play. Otherwise the price is unknown.
-      price: g.price ? '$' + g.price.toFixed(2) : p.genres.includes('Free To Play') ? 'Free To Play' : null,
+      price: price ? '$' + price.toFixed(2) : p.genres.includes('Free To Play') ? 'Free To Play' : null,
       memo: p.marketing || (p.earlier && 'Earlier games: ' + p.earlier),
       pitch: p.pitch,
       about: p.about,

@@ -7,7 +7,7 @@
 // To fill in or change one thing about games we already have:
 //   change-days   replaces the games of planned days that haven't started
 //   notes, descriptions, covers, histories, free, unsafe, ai
-// To copy genres, release dates and review counts into the game list, which Free play picks from. It takes no file:
+// To fill in or repair the small catalog that Free play picks from. It takes no file:
 //   node load.mjs catalog <deployment> [--dry]
 // --dry prints counts and writes nothing. It works for games, days, change-days and catalog.
 // The deployment is always named, so nothing goes to the wrong one. "local" means this folder's local deployment.
@@ -19,15 +19,15 @@ const dry = process.argv.includes('--dry');
 if (args[0] === 'catalog') {
   if (args.length !== 2) throw new Error('Use: node load.mjs catalog <deployment> [--dry]');
   const total = { changed: 0, same: 0, missing: [] };
-  let cursor = null;
+  let part = 0;
   do {
-    const out = run(args[1], 'load:catalog', { cursor, ...dry && { dry } });
+    const out = run(args[1], 'load:catalog', { part, ...dry && { dry } });
     total.changed += out.changed;
     total.same += out.same;
     total.missing.push(...out.missing);
-    cursor = out.cursor;
+    part = out.next;
     console.log(total.changed + total.same + total.missing.length, 'games checked');
-  } while (cursor);
+  } while (part != null);
   console.log(dry ? 'Dry run, nothing written:' : 'Done: catalog', JSON.stringify(total));
   process.exit();
 }
