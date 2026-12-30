@@ -51,14 +51,14 @@ test('answers right away, and keeps anything else to read', async () => {
   add('16', { about_the_game: `<p>${LONG} A masterpiece.</p>` });
   delete counts[13];
   await t.run(ctx => ctx.db.insert('skipped', { app: '17', why: 'too little text' }));
-  expect(await suggest(link(11), true)).toEqual({ state: 'queued', name: 'Game 11' });
+  expect(await suggest(link(11), true)).toEqual({ state: 'review', name: 'Game 11' });
   expect(await suggest(link(12))).toMatchObject({ state: 'no', why: expect.stringContaining('trailer') });
   expect(await suggest(link(13))).toMatchObject({ state: 'no', why: expect.stringContaining('isn’t out yet') });
   expect(await suggest(link(14))).toMatchObject({ state: 'no', why: expect.stringContaining('slider') });
   expect(await suggest(link(99))).toMatchObject({ state: 'no', why: expect.stringContaining('couldn’t find') });
   // A name works too, whole or as the start of only one.
-  expect(await suggest('harbour the quiet light')).toEqual({ state: 'queued', name: 'Harbour: The Quiet Light' });
-  expect(await suggest('Harbour')).toMatchObject({ state: 'queued' });
+  expect(await suggest('harbour the quiet light')).toEqual({ state: 'review', name: 'Harbour: The Quiet Light' });
+  expect(await suggest('Harbour')).toMatchObject({ state: 'review' });
   expect(await suggest('Game')).toEqual({ state: 'note' });
   // The answer never repeats the hint it found.
   expect(JSON.stringify(await suggest(link(16)))).not.toContain('masterpiece');
@@ -67,35 +67,44 @@ test('answers right away, and keeps anything else to read', async () => {
   expect(asked).toEqual([]);
   await expect(suggest('x')).rejects.toThrow(/2–500/);
   await expect(suggest('x'.repeat(501))).rejects.toThrow(/2–500/);
-  expect(await t.query(internal.suggestions.list, {})).toMatchObject([{ text: 'Game', dev: false }]);
+  expect(await t.query(internal.suggestions.waiting, {})).toMatchObject({ notes: ['Game'], games: [
+    { app: '15', name: 'Harbour: The Quiet Light', times: 2, dev: false }, { app: '11', name: 'Game 11', times: 1, dev: true }] });
 });
 
 test('too many at once wait, and a busy Steam loses nothing', async () => {
   const t = convexTest(schema, modules);
   down = true;
-  expect(await t.action(api.suggestions.suggest, { text: link(11), dev: false })).toEqual({ state: 'queued' });
+  expect(await t.action(api.suggestions.suggest, { text: link(11), dev: false })).toEqual({ state: 'review' });
   expect(await t.action(api.suggestions.suggest, { text: 'Some name', dev: false })).toEqual({ state: 'note' });
   for (let i = 0; i < 8; i++) await t.action(api.suggestions.suggest, { text: `Please add\nmore games ${i}`, dev: false });
   await expect(t.action(api.suggestions.suggest, { text: 'One more', dev: false })).rejects.toThrow(/try again later/);
 });
 
-test('suggested games join the next intake, a week after launch, and never a day', async () => {
+test('nothing joins until it’s approved, then only a week after launch, and never a day', async () => {
   vi.useFakeTimers({ now: Date.parse('2027-03-01T12:00:00Z') });
   const t = convexTest(schema, modules);
   add('11'); add('12');
   launched[12] = Date.now() - 2 * DAY;
   for (const app of ['11', '11', '12']) await t.action(api.suggestions.suggest, { text: link(app), dev: false });
+  add('14');
+  await t.action(api.suggestions.suggest, { text: link(14), dev: true });
+  expect(await t.query(internal.suggestions.next, {})).toEqual([]);
+  expect(await t.mutation(internal.suggestions.decide, { approve: ['11', '12', '14', '77'], decline: ['14'] })).toEqual({ approved: ['11', '12'], declined: ['14'], notWaiting: ['77'] });
   expect(await t.query(internal.suggestions.next, {})).toEqual(['11']);
+  // A declined game stays declined, however often it's sent.
+  expect(await t.action(api.suggestions.suggest, { text: link(14), dev: true })).toMatchObject({ state: 'no' });
+  expect(await t.query(internal.suggestions.waiting, {})).toEqual({ games: [], notes: [] });
   // Its page changed between being suggested and being added.
   add('13');
   await t.action(api.suggestions.suggest, { text: link(13), dev: false });
+  await t.mutation(internal.suggestions.decide, { approve: ['13'] });
   store[13].movies = [];
   await t.mutation(internal.upkeep.start, {});
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   await t.run(async ctx => {
     expect((await ctx.db.query('games').collect()).map(x => x.app)).toEqual(['11']);
     expect(await ctx.db.query('days').collect()).toEqual([]);
-    expect((await ctx.db.query('suggestions').collect()).map(x => [x.app, x.state])).toEqual([['11', 'added'], ['11', 'added'], ['12', 'queued'], ['13', 'no']]);
+    expect((await ctx.db.query('suggestions').collect()).map(x => [x.app, x.state])).toEqual([['11', 'added'], ['11', 'added'], ['12', 'queued'], ['14', 'no'], ['14', 'no'], ['13', 'no']]);
   });
   expect(await t.action(api.suggestions.suggest, { text: link(11), dev: false })).toEqual({ state: 'here', name: 'Game 11' });
   vi.setSystemTime(Date.now() + 6 * DAY);
@@ -125,9 +134,9 @@ test('the box says what became of a suggestion', async () => {
     await box.getByRole('button', { name: 'Send' }).click();
     await box.getByText('Please try again later.').waitFor();
     expect(await what.inputValue()).toBe('My game');
-    answer = { state: 'queued', name: '<b>My game</b>' };
+    answer = { state: 'review', name: '<b>My game</b>' };
     await box.getByRole('button', { name: 'Send' }).click();
-    await box.getByText('<b>My game</b> will join Free play soon.').waitFor();
+    await box.getByText('<b>My game</b> is on our list to look at.').waitFor();
     expect(sent).toEqual({ text: 'My game', dev: true });
     await box.getByRole('button', { name: 'Suggest another' }).click();
     expect(await what.inputValue()).toBe('');

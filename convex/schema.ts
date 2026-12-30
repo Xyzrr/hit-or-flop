@@ -59,10 +59,10 @@ export default defineSchema({
   skipped: defineTable({ app: v.string(), why: v.string() }).index("by_app", ["app"]),
 
   // What people type into Suggest a game, one row each time. suggestions.ts says what becomes of them.
-  // due is when a queued game can join, a week after its launch at the earliest.
+  // due is when an approved game can join, a week after its launch at the earliest.
   suggestions: defineTable({
-    text: v.string(), dev: v.boolean(), app: v.optional(v.string()),
-    state: v.union(v.literal("note"), v.literal("here"), v.literal("queued"), v.literal("added"), v.literal("no")),
+    text: v.string(), dev: v.boolean(), app: v.optional(v.string()), name: v.optional(v.string()),
+    state: v.union(v.literal("note"), v.literal("here"), v.literal("review"), v.literal("queued"), v.literal("added"), v.literal("no")),
     why: v.optional(v.string()), due: v.optional(v.number()),
   }).index("by_state_due", ["state", "due"]).index("by_app", ["app"]),
 

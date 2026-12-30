@@ -51,7 +51,7 @@ export function suggestGame() {
         send.textContent = 'Send';
       }
     };
-    body.replaceChildren(title('Suggest a game'), el('p', '', 'If it fits, it joins Free play. It might even turn up in a Daily.'), form);
+    body.replaceChildren(title('Suggest a game'), el('p', '', 'We look at every one. If we pick yours, it joins Free play and might even turn up in a Daily.'), form);
     if (box.open) what.focus();
   }
 
@@ -59,7 +59,7 @@ export function suggestGame() {
     const game = name || 'That game';
     const [heading, words] = {
       here: ['Already in!', `${game} is in Flopcast.`],
-      queued: ['Good pick!', `${game} will join Free play soon.`],
+      review: ['Thanks!', `${name ?? 'Your suggestion'} is on our list to look at.`],
       no: ['Not this one', `${name ? name + ' doesn’t fit yet. ' : ''}${why}`],
       note: ['Thanks!', 'We’ll read it and take a look.'],
     }[state];

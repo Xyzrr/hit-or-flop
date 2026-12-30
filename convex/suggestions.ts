@@ -4,14 +4,15 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { Busy, countOf, DAY, gameFrom, items, read, TOP, YOUNGEST } from "./steam";
 
-// Games people suggest. One that suits the site goes to the front of the next daily intake in upkeep.ts, and joins the pool
-// like any other. Nothing here can put a game in the daily. Anything without a game in it is kept for us to read:
-//   npx convex run suggestions:list '{}' --prod
+// Games people suggest. Nothing joins until we approve it. Then it goes to the front of the next daily intake in upkeep.ts,
+// and joins the pool like any other. Nothing here can put a game in the daily. To see what's waiting, and decide:
+//   npx convex run suggestions:waiting '{}' --prod
+//   npx convex run suggestions:decide '{"approve": ["620"], "decline": ["440"]}' --prod
 const PER_MINUTE = 10, PER_DAY = 300, A_DAY = 12;
 
 const have = (ctx: QueryCtx, app: string) => ctx.db.query("games").withIndex("by_app", q => q.eq("app", app)).first();
 const passed = (ctx: QueryCtx, app: string) => ctx.db.query("skipped").withIndex("by_app", q => q.eq("app", app)).first();
-const state = v.union(v.literal("note"), v.literal("here"), v.literal("queued"), v.literal("added"), v.literal("no"));
+const state = v.union(v.literal("note"), v.literal("here"), v.literal("review"), v.literal("queued"), v.literal("added"), v.literal("no"));
 
 export const begin = internalMutation({
   args: { text: v.string(), dev: v.boolean() },
@@ -23,20 +24,22 @@ export const begin = internalMutation({
     return await ctx.db.insert("suggestions", { text, dev, state: "note" });
   },
 });
+const DECLINED = "declined by hand";
 // Whether we already have this game, or have already passed it over.
 export const known = internalMutation({
   args: { id: v.id("suggestions"), app: v.string() },
   handler: async (ctx, { id, app }): Promise<Verdict | null> => {
-    const game = await have(ctx, app), skipped = game ? null : await passed(ctx, app);
-    await ctx.db.patch("suggestions", id, { app, ...game && { state: "here" as const }, ...skipped && { state: "no" as const, why: skipped.why } });
-    return game ? { state: "here", name: game.name } : skipped && { state: "no", why: say(skipped.why) };
+    const game = await have(ctx, app), skipped = game ? null : await passed(ctx, app) ??
+      (await ctx.db.query("suggestions").withIndex("by_app", q => q.eq("app", app)).take(200)).find(x => x.why === DECLINED);
+    await ctx.db.patch("suggestions", id, { app, ...game && { state: "here" as const }, ...skipped && { state: "no" as const, why: skipped.why! } });
+    return game ? { state: "here", name: game.name } : skipped ? { state: "no", why: say(skipped.why!) } : null;
   },
 });
 export const settle = internalMutation({
-  args: { id: v.id("suggestions"), state, why: v.optional(v.string()), due: v.optional(v.number()) },
+  args: { id: v.id("suggestions"), state, name: v.optional(v.string()), why: v.optional(v.string()), due: v.optional(v.number()) },
   handler: async (ctx, { id, ...change }) => { await ctx.db.patch("suggestions", id, change); },
 });
-// The next ones for the daily intake, oldest first.
+// The next approved ones for the daily intake, oldest first.
 export const next = internalQuery({
   args: {},
   handler: async ctx => {
@@ -48,13 +51,38 @@ export const next = internalQuery({
     return apps;
   },
 });
-export const list = internalQuery({
-  args: { state: v.optional(state) },
-  handler: async (ctx, args) => (await ctx.db.query("suggestions").withIndex("by_state_due", q => q.eq("state", args.state ?? "note")).order("desc").take(200))
-    .map(({ _id, _creationTime, ...x }) => ({ at: new Date(_creationTime).toISOString().slice(0, 16), ...x })),
+// Each game once, most suggested first, then the notes.
+export const waiting = internalQuery({
+  args: {},
+  handler: async ctx => {
+    const all = (kind: "review" | "note") => ctx.db.query("suggestions").withIndex("by_state_due", q => q.eq("state", kind)).take(1000);
+    const games = new Map<string, { app: string; name?: string; link: string; times: number; dev: boolean; said: string[] }>();
+    for (const x of await all("review")) {
+      const game = games.get(x.app!) ?? { app: x.app!, name: x.name, link: `https://store.steampowered.com/app/${x.app}`, times: 0, dev: false, said: [] };
+      game.times++;
+      game.name ??= x.name;
+      game.dev ||= x.dev;
+      if (game.said.length < 5) game.said.push(x.text);
+      games.set(x.app!, game);
+    }
+    return { games: [...games.values()].sort((a, b) => b.times - a.times), notes: (await all("note")).map(x => x.text) };
+  },
+});
+export const decide = internalMutation({
+  args: { approve: v.optional(v.array(v.string())), decline: v.optional(v.array(v.string())) },
+  handler: async (ctx, { approve = [], decline = [] }) => {
+    const done = { approved: [] as string[], declined: [] as string[], notWaiting: [] as string[] };
+    for (const app of new Set([...approve, ...decline])) {
+      const rows = (await ctx.db.query("suggestions").withIndex("by_app", q => q.eq("app", app)).take(1000)).filter(x => x.state === "review");
+      const yes = !decline.includes(app); // in both lists, no wins
+      for (const x of rows) await ctx.db.patch("suggestions", x._id, yes ? { state: "queued", due: x.due ?? Date.now() } : { state: "no", why: DECLINED });
+      done[!rows.length ? "notWaiting" : yes ? "approved" : "declined"].push(app);
+    }
+    return done;
+  },
 });
 
-type Verdict = { state: "note" | "here" | "queued" | "no"; name?: string; why?: string };
+type Verdict = { state: "note" | "here" | "review" | "no"; name?: string; why?: string };
 // gameFrom's reasons, for the person who suggested the game.
 const REASONS: [RegExp, string][] = [
   [/safe to stream|sexual|nud/i, "Its store page is marked as adult."],
@@ -89,7 +117,7 @@ async function look(app: string): Promise<Verdict & { raw?: string; due?: number
   const raw = typeof game === "string" ? game : count!.n > TOP ? "too many reviews" : null;
   if (raw) return { state: "no", name, raw, why: say(raw) };
   // The reveal needs a full first week.
-  return { state: "queued", name, due: Math.max(Date.now(), (item?.release?.steam_release_date ?? 0) * 1000 + YOUNGEST * DAY) };
+  return { state: "review", name, due: Math.max(Date.now(), (item?.release?.steam_release_date ?? 0) * 1000 + YOUNGEST * DAY) };
 }
 
 export const suggest = action({
@@ -105,14 +133,14 @@ export const suggest = action({
       const had = await ctx.runMutation(internal.suggestions.known, { id, app });
       if (had) return had;
       const { raw, due, ...verdict } = await look(app);
-      await ctx.runMutation(internal.suggestions.settle, { id, state: verdict.state, why: raw, due });
+      await ctx.runMutation(internal.suggestions.settle, { id, state: verdict.state, name: verdict.name, why: raw, due });
       return verdict;
     } catch (e) {
       if (!(e instanceof Busy)) throw e;
-      // Steam is busy. The intake looks at the game itself anyway.
+      // Steam is busy. The intake looks at an approved game itself anyway.
       if (!app) return { state: "note" };
-      await ctx.runMutation(internal.suggestions.settle, { id, state: "queued", due: Date.now() });
-      return { state: "queued" };
+      await ctx.runMutation(internal.suggestions.settle, { id, state: "review", due: Date.now() });
+      return { state: "review" };
     }
   },
 });
