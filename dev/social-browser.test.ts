@@ -88,9 +88,13 @@ test('guest group invite across browsers, promotion and returning to a separate 
       await ctx.db.insert('finishes',{profile:alice!._id,day,apps,guesses:[1e4,1000,400,200,140,100],score:270});
     });
     await b.getByRole('button',{name:'Refresh'}).click();
-    await b.getByText('#1 · Alice',{exact:true}).waitFor();
-    expect(await b.locator('.roundPoints span').allTextContents()).toEqual(['0','15','30','50','75','100']);
-    expect(await b.locator('.standings details, .standings table').count()).toBe(0);
+    const row=b.locator('.standings summary');
+    expect((await row.innerText()).split(/\s+/)).toEqual(['1','Alice','270']);
+    expect(await b.locator('.squares i').evaluateAll(all=>all.map(e=>(e as HTMLElement).dataset.tier))).toEqual(['0','1','2','3','4','5']);
+    expect(await b.locator('.standings table').isVisible()).toBe(false);
+    await row.click();
+    // Points show before you play. Games, guesses and answers don't.
+    expect(await b.locator('.standings tr').allInnerTexts()).toEqual(['0','15','30','50','75','100'].map((n,i)=>`Game ${i+1}\t+${n}`));
     await a.getByRole('button',{name:'Settings'}).click();
     await a.getByText('Mock Google').click();
     await Promise.all([a.waitForEvent('load'),a.getByText('Link my guest profile').click()]);

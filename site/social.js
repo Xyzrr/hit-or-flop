@@ -54,40 +54,44 @@ async function board(group) {
   await syncToday();
   return client.query(api.board, { session: session(), day: Data.today(), group });
 }
+const PAY = [0,15,30,50,75,100];
+// One line per player. Opening it shows points for each game, plus the guesses once you've both finished the same six.
 function standings(data) {
   const list = el('div','standings');
-
+  const games = !play.archived && play.day?.day === Data.today() && play.day.games;
+  const mine = data.rows.find(r => r.self);
   let rank = 0;
   for (const [index, row] of data.rows.entries()) {
     if (row.score !== null && row.score !== data.rows[index - 1]?.score) rank = index + 1;
-    const line = el('div','standing');
-    const label = (row.score === null ? '' : '#' + rank + ' · ') + row.name + (row.self ? ' (you)' : '');
-    const score = row.score ?? (row.done ? 'Finished' : 'Yet to play');
-    line.append(el('b','',label), el('strong','',score));
-    list.append(line);
-    if (row.points) {
-      const strip = el('div','roundPoints');
-      row.points.forEach((points,i) => {
-        const cell = el('span','',points);
-        cell.dataset.points = points;
-        cell.ariaLabel = 'Game ' + (i + 1) + ', ' + points + ' points';
-        strip.append(cell);
-      });
-      list.append(strip);
+    const line = el(row.points ? 'summary' : 'div','player' + (row.self ? ' self' : ''));
+    const squares = el('span','squares');
+    squares.ariaHidden = 'true';
+    for (const points of row.points ?? []) {
+      const square = el('i');
+      square.dataset.tier = PAY.indexOf(points);
+      squares.append(square);
     }
-    if (row.guesses && !row.self && !play.archived && play.day?.day === Data.today()) {
-      const detail = el('details'), mine = data.rows.find(r => r.self);
-      detail.append(el('summary','','Compare guesses'));
-      const table = el('table');
-      for (const cells of [['Game','You', row.name, 'Actual'], ...play.day.games.map((g,i) =>
-        [g.name, mine.guesses[i], row.guesses[i], g.count])]) {
-        const tr = el('tr');
-        for (const value of cells) tr.append(el('td','', value?.toLocaleString()));
-        table.append(tr);
+    line.append(el('span','rank',row.score === null ? '' : rank),el('b','',row.name + (row.self ? ' (you)' : '')),squares,
+      el('strong',row.score === null ? 'waiting' : '',row.score ?? (row.done ? 'Finished' : 'Yet to play')));
+    if (!row.points) { list.append(line); continue; }
+    const detail = el('details'), table = el('table'), compare = games && row.guesses && mine?.guesses;
+    const add = (cells, points) => {
+      const tr = el('tr');
+      for (const value of cells) tr.append(el(points === undefined ? 'th' : 'td','',value?.toLocaleString()));
+      const pay = el(points === undefined ? 'th' : 'td');
+      if (points !== undefined) {
+        const award = el('span','award','+' + points);
+        award.dataset.tier = PAY.indexOf(points);
+        pay.append(award);
       }
-      detail.append(table);
-      list.append(detail);
-    }
+      tr.append(pay);
+      table.append(tr);
+    };
+    if (compare) add(row.self ? ['Game','You','Actual'] : ['Game',row.name,'You','Actual']);
+    row.points.forEach((points,i) => add([games && mine?.done ? games[i].name : 'Game ' + (i + 1),
+      ...compare ? [row.guesses[i],...row.self ? [] : [mine.guesses[i]],games[i].count] : []],points));
+    detail.append(line,table);
+    list.append(detail);
   }
   return list;
 }

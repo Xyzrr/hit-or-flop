@@ -1633,4 +1633,4 @@ dialog .go {
   width: 11px; height: 11px; background: var(--red); border-radius: 50%;
   box-shadow: 0 0 0 2px var(--cream);
 }
-.standing { color: var(--actual); font-weight: 800; margin-bottom: 16px; }
+.standing { padding: 10px 0; border-top: 1px solid #32102a33; color: var(--actual); font-weight: 800; margin-bottom: 16px; }
