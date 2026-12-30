@@ -21,7 +21,7 @@ const Data = (() => {
       price: g.price ? '$' + g.price.toFixed(2) : p.genres.includes('Free To Play') ? 'Free To Play' : null,
       memo: p.marketing || (p.earlier && 'Earlier games: ' + p.earlier),
       pitch: p.pitch, about: p.about, html: p.html, dev: p.dev, pub: p.pub, out: p.out, genres: p.genres, features: p.features,
-      shots: p.shots, video: p.video, poster: p.poster,
+      shots: p.shots.filter(sizes => !sizes.some(Skip.has)), video: [p.video, p.poster].some(Skip.has) ? null : p.video, poster: p.poster,
       facts: { pct, play, week, now, guesses, history: p.history },
     };
   }

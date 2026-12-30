@@ -48,8 +48,9 @@ async function dayFor(day, exact) {
   return from ? { ...copy.days[from], day } : null;
 }
 
-// The real review counts of a day's six games, for check.mjs.
+// For check.mjs: the real review counts of a day's six games, and every full description.
 export const dayCounts = async day => (await dayFor(day, true)).games.map(g => copy.pages[g.app].answer.n);
+export const descriptions = () => Object.values(copy.pages).flatMap(p => p.html ?? []);
 
 export async function start({ port = 5190, exact = false, reload = false } = {}) {
   const saved = [], open = new Set();
@@ -76,6 +77,8 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
         open.add(res);
         return req.on('close', () => open.delete(res));
       }
+      // Forgets the saved day and goes back to the start screen. The sound setting stays.
+      if (path === '/reset') return send(200, 'text/html', '<!DOCTYPE html><script>delete localStorage.flopcast; location.replace("/")</script>');
       if (path === '/config.js') return send(200, 'text/javascript', 'const CONVEX_URL = location.origin;\n');
       const file = files[path] ?? 'site' + (path === '/' ? '/index.html' : path);
       if (file.includes('..') || !existsSync(at(file))) return send(404, 'text/plain', 'Not found');

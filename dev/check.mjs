@@ -6,7 +6,7 @@
 import { chromium, webkit } from 'playwright';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { start, dayCounts } from './server.mjs';
+import { start, dayCounts, descriptions } from './server.mjs';
 
 const began = Date.now(), quick = process.argv[2] === 'quick';
 const shots = new URL('../.preview/shots/', import.meta.url).pathname;
@@ -128,6 +128,12 @@ const stories = [
     assert.equal(await text(page, 'start'), 'Start');
     const saved = JSON.parse(await page.evaluate(() => localStorage.flopcast));
     assert.deepEqual([saved.day, saved.g, saved.streak, saved.unsent], ['2026-12-30', [], 1, []]);
+    // The preview's reset forgets the day.
+    await page.evaluate(() => { localStorage.flopcast = localStorage.flopcast.replace('"g":[]', '"g":[5]'); });
+    await page.goto(server.url + 'reset');
+    await page.waitForURL(server.url);
+    await ready(page);
+    assert.equal(await text(page, 'start'), 'Start');
   }],
   // A friend opens a dare and wins, with reduced motion on.
   ['dare', async ({ page, server, shot }) => {
@@ -149,6 +155,18 @@ const stories = [
     await ready(page);
     assert.match(await text(page, 'home'), /^Flopcast Start$/);
   }, { reducedMotion: 'reduce' }],
+  // Nothing on the list of media to skip may show, on any page we have.
+  ['skip', async ({ page, server }) => {
+    await page.goto(server.url);
+    await ready(page);
+    const found = await page.evaluate(html => html.map(x => {
+      const e = document.createElement('div');
+      e.append(...describe(x));
+      return [Skip.has(x), [...e.querySelectorAll('img, video, source')].some(m => Skip.has(m.src) || Skip.has(m.poster))];
+    }), descriptions());
+    assert.ok(found.some(([listed]) => listed), 'no page here has listed media, so this checked nothing');
+    assert.ok(found.every(([, shown]) => !shown));
+  }],
 ];
 
 // The fullest and emptiest launches, through the preview's shortcuts.

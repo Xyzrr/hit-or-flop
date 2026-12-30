@@ -17,11 +17,12 @@ const describe = (() => {
     if (node.tagName === 'IMG') {
       // A moving picture brings a still of itself, for people who've asked for less motion.
       const src = still.matches && url(node.getAttribute('poster')) || url(node.getAttribute('src'));
-      return src ? [size(node, make('img', { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer', src }))] : [];
+      return src && ![src, node.getAttribute('src')].some(Skip.has) ? [size(node, make('img', { loading: 'lazy', alt: '', referrerPolicy: 'no-referrer', src }))] : [];
     }
     if (node.tagName === 'VIDEO') {
       const files = [...node.querySelectorAll('source')].map(x => url(x.getAttribute('src'))).filter(Boolean);
-      if (!files.length) return [];
+      // A clip comes in several formats. If one is on the list, they all show the same thing.
+      if (!files.length || [...files, node.getAttribute('poster')].some(Skip.has)) return [];
       const v = size(node, make('video', { muted: true, loop: true, playsInline: true, preload: 'none', controls: still.matches, poster: url(node.getAttribute('poster')) }));
       v.append(...files.map(src => make('source', { src })));
       seen.observe(v);
