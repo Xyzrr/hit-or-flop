@@ -1524,8 +1524,27 @@ dialog .go {
 #choices input { width: 21px; height: 21px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 #choices .check { cursor: pointer; }
 #choices select {
-  margin: 4px 0 4px auto; width: 64%; padding: 8px; border: 1px solid #32102a66;
-  border-radius: 8px; background: white; color: inherit; font: 600 16px 'Albert Sans', sans-serif;
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 4px 0 4px auto;
+  width: 64%;
+  height: 44px;
+  padding: 0 36px 0 14px;
+  border: 2px solid #32102a33;
+  border-radius: 14px;
+  background: #fffdfa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%2332102a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+  color: inherit;
+  font: 700 16px 'Albert Sans', sans-serif;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+#choices select:has(option:checked:not(:first-child)) {
+  background-color: #dcf6ef;
+  border-color: #12646288;
+}
+#choices select:enabled:is(:hover, :focus-visible) { border-color: var(--ink); }
+@media (forced-colors: active) {
+  #choices select { appearance: auto; background-image: none; padding-right: 0; }
 }
 #filters .link { font-size: 15px; }
 #matches { margin: 14px 0; font-weight: 700; min-height: 1.45em; }
