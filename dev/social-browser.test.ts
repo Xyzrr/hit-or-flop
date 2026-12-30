@@ -49,9 +49,26 @@ test('guest group invite across browsers, promotion and returning to a separate 
       await page.goto(server.url+hash);
       if (!setup) return page;
       if(!hash) await page.locator('#friends').click();
+      if (hash) {
+        // An invited newcomer hears what the game is, picks a name and lands in the first game.
+        await page.getByText('Guess how popular six Steam games got.').waitFor();
+        if (hash.includes('~')) {
+          await page.getByRole('heading',{name:'Lucia invited you to Cinema club'}).waitFor();
+          await page.getByText('You’ll also be friends with Lucia. Group members can see your scores.').waitFor();
+        } else await page.getByRole('heading',{name:'Join Cinema?'}).waitFor();
+        expect(await page.locator('.googleButton').count()).toBe(0);
+        await page.getByPlaceholder('Your display name').fill(name);
+        await page.getByRole('button',{name:'Join and play'}).click();
+        await page.locator('.reading #range').waitFor({state:'attached'});
+        expect(new URL(page.url()).hash).toBe('');
+        await page.goto(server.url+'?home');
+        await page.locator('#friends').click();
+        await page.locator('.socialTabs').getByText(/^Cinema/).click();
+        await page.locator('#social .player.self').waitFor();
+        return page;
+      }
       await page.getByText('Save your progress').waitFor();
       expect(await page.evaluate(()=>document.activeElement?.id)).toBe('socialBody');
-      if (hash.includes('~')) await page.getByText('You’ll also be friends with Lucia. Friends can see your scores.').waitFor();
       await page.getByText('Continue as guest').click();
       expect(await page.getByText('Friends can see your scores.').count()).toBe(0);
       const displayName = page.getByPlaceholder('Your display name');
@@ -218,13 +235,17 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await finish(b);
     await b.reload();
     const recapBoard=b.locator('.socialRecap');
+    // Results open on the group they joined.
+    await recapBoard.locator('.player.self').waitFor();
+    expect(await recapBoard.locator('.socialTabs [aria-pressed=true]').innerText()).toBe('Cinema club');
+    expect(await recapBoard.locator('.player').count()).toBe(2);
+    await recapBoard.getByText('Save your scores and streak').click();
+    await b.locator('#social').getByRole('button',{name:'Mock Google'}).waitFor();
+    await b.locator('#closeSocial').click();
+    await recapBoard.getByRole('button',{name:'Friends',exact:true}).click();
     await recapBoard.getByRole('button',{name:'Invite friends'}).waitFor();
     expect(await recapBoard.locator('.socialTabs button').first().innerText()).toBe('Friends');
-    expect(await recapBoard.locator('[aria-pressed=true]').innerText()).toBe('Friends');
-    expect(await recapBoard.locator('.fullBoard').isVisible()).toBe(false);
-    await recapBoard.getByText('Cinema club').click();
-    await recapBoard.locator('.player.self').waitFor();
-    expect(await recapBoard.locator('.player').count()).toBe(2);
+    expect(await recapBoard.locator('.groupNav .fullBoard').isVisible()).toBe(false);
     await b.locator('#challengeFriend').click();
     await b.locator('#copyResult').click();
     const copied=()=>b.evaluate(()=>navigator.clipboard.readText());
@@ -260,7 +281,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await c.locator('#closeSocial').click();
     await c.locator('.socialRecap').getByText('Indie club').click();
     await c.getByText('Only you so far').waitFor();
-    expect(await c.locator('.fullBoard').isVisible()).toBe(false);
+    expect(await c.locator('.groupNav .fullBoard').isVisible()).toBe(false);
     await c.getByRole('button',{name:'Copy invite'}).click();
     expect(await c.evaluate(()=>navigator.clipboard.readText())).toMatch(/#group-[0-9a-f]{32}~[0-9a-f]{32}$/);
     for (const name of ['Ella','Finn']) {
@@ -316,6 +337,25 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await e.locator('#social .player').getByText('Ella').waitFor();
     await e.close();
 
+    // Someone with a profile sees the group first, with playing as the next step.
+    const ivy=await visit('Ivy');
+    await ivy.goto(server.url+new URL(url).hash);
+    await ivy.reload();
+    await ivy.getByRole('button',{name:'Join group'}).click();
+    await ivy.locator('#social .player.self').waitFor();
+    expect(await ivy.locator('.inviteActions button').allTextContents()).toEqual(['Play today’s six']);
+    await ivy.getByRole('button',{name:'Play today’s six'}).click();
+    await ivy.locator('.reading #range').waitFor({state:'attached'});
+    await ivy.close();
+    // A newcomer with an account can sign in from the invitation.
+    const jo=await visit('', '', false);
+    await jo.goto(server.url+new URL(url).hash);
+    await jo.reload();
+    await jo.getByRole('button',{name:'Already have an account? Sign in'}).click();
+    await jo.getByRole('button',{name:'Mock Google'}).waitFor();
+    await jo.getByRole('button',{name:'Continue as guest'}).click();
+    await jo.getByRole('button',{name:'Join and play'}).waitFor();
+    await jo.close();
     // Signing in to an account that exists can bring the guest's friends and groups along.
     const h=await visit('Hank',new URL(url).hash);
     await h.getByRole('button',{name:'Settings'}).click();
@@ -368,4 +408,4 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await guest.locator('#copyResult').click();
     expect(await guest.evaluate(()=>navigator.clipboard.readText())).toMatch(/~[0-9a-f]{32}$/);
   } finally { server.close(); await browser.close(); }
-},25000);
+},35000);

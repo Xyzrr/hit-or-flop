@@ -154,3 +154,4 @@
 }
 .emptyBoard .primary { flex:none; margin:0; padding:12px 0; color:var(--actual); background:none; font-size:15px }
 .emptyBoard .primary:hover { text-decoration:underline }
+.socialRecap .saveScores { display:block; margin:0 auto }

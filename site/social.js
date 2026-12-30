@@ -229,54 +229,93 @@ async function show(group) {
       return show(joined.id);
     }
     if (link && !name) return panel.replaceChildren(title('Invitation expired'),text('Ask for a new link.'));
-    const field = input('Your display name');
-    const action = !link ? 'Continue as guest' : link.kind === 'group' && !joined ? 'Join group' : 'Add friend';
-    const signIn = el('div','saveProfile');
-    const guest = el('form','guestProfile');
-    const note = el('p','socialNote',(sender && !joined ? 'You’ll also be friends with ' + sender + '. ' : '') + 'Friends can see your scores.');
-    panel.replaceChildren(title(!link ? (creating ? 'Create a group' : 'Friends') : link.kind === 'friend' || joined ? 'Add ' + (joined ? sender : name) + '?' : 'Join ' + name + '?'));
-    if (!who) panel.append(signIn);
-    panel.append(guest);
-    const proceed = el('button','primary',action);
-    const submit = actionHandler(proceed, async () => {
-      if (!session()) {
-        if (!field.reportValidity()) return;
-        await registerGuest(field.value);
-      }
-      if (link) {
-        group = await client.mutation(api.join,{ session:session(), ...link }) || undefined;
-        history.replaceState(null,'',location.pathname + location.search);
-      }
-      await show(group);
-    });
-    proceed.type = 'submit';
-    guest.onsubmit = event => {
-      event.preventDefault();
-      if (!proceed.disabled) submit();
-    };
-    if (who) guest.append(proceed);
-    else {
-      const fallback = button('Continue as guest',()=>{
-        if (signIn.isConnected) note.remove(); // it was on the step before
-        signIn.remove();
-        fallback.replaceWith(field,proceed);
-        proceed.textContent = link ? action : 'Create guest profile';
-        guest.append(el('p','socialNote','Your guest profile stays in this browser. Clearing site data can remove access.'));
-        field.focus();
-      },'quiet');
-      fallback.type = 'button';
-      guest.replaceChildren(fallback);
-      google(signIn,field).catch(()=>false).then(available=>{
-        if (!available && fallback.isConnected) fallback.click();
-      });
-    }
-    panel.append(note);
+    if (!link) return start();
+    if (!who) return welcome(link,name,sender);
+    const adding = link.kind === 'friend' || joined;
+    panel.replaceChildren(title(adding ? 'Add ' + (joined ? sender : name) + '?' : 'Join ' + name + '?'),
+      button(adding ? 'Add friend' : 'Join group',async () => {
+        group = await join(link);
+        playNext = !!group && canPlay();
+        await show(group);
+      },'primary'),
+      el('p','socialNote',(sender && !joined ? 'You’ll also be friends with ' + sender + '. ' : '') + 'Friends can see your scores.'));
     return;
   }
   const data = await board(group);
   if (turn === view) render(data,group);
 }
 
+// Opening Friends without a profile.
+function start() {
+  const field = input('Your display name');
+  const signIn = el('div','saveProfile'), guest = el('form','guestProfile');
+  const note = el('p','socialNote','Friends can see your scores.');
+  const proceed = el('button','primary','Create guest profile');
+  const submit = actionHandler(proceed, async () => {
+    if (!session()) await registerGuest(field.value);
+    await show();
+  });
+  guest.onsubmit = event => {
+    event.preventDefault();
+    if (!proceed.disabled) submit();
+  };
+  const fallback = button('Continue as guest',()=>{
+    if (signIn.isConnected) note.remove(); // it was on the step before
+    signIn.remove();
+    fallback.replaceWith(field,proceed);
+    guest.append(el('p','socialNote','Your guest profile stays in this browser. Clearing site data can remove access.'));
+    field.focus();
+  },'quiet');
+  fallback.type = 'button';
+  guest.append(fallback);
+  panel.replaceChildren(title(creating ? 'Create a group' : 'Friends'),signIn,guest,note);
+  google(signIn,field).catch(()=>false).then(available=>{
+    if (!available && fallback.isConnected) fallback.click();
+  });
+}
+
+// Accepting an invitation without a profile: pick a name and go straight into today's six.
+// There's nothing to save yet, so signing in waits until they've finished.
+function welcome(link, name, sender) {
+  const field = input('Your display name'), form = el('form','guestProfile');
+  const from = link.kind === 'friend' ? name : sender;
+  const proceed = el('button','primary',canPlay() ? 'Join and play' : 'Join');
+  const submit = actionHandler(proceed, async () => {
+    if (!session()) await registerGuest(field.value);
+    const group = await join(link);
+    if (!canPlay()) return show(group);
+    fetchBoard().catch(()=>{});
+    dialog.close();
+    $('start').click();
+  });
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!proceed.disabled) submit();
+  };
+  form.append(field,proceed);
+  const account = button('Already have an account? Sign in',async () => {
+    const box = el('div');
+    const back = button('Continue as guest',()=>show(),'quiet');
+    panel.replaceChildren(title('Sign in'),box,back);
+    if (!await google(box,field,[text('Then you can join with your account.')]).catch(()=>false) && back.isConnected)
+      back.before(text('Google sign-in isn’t available right now.'));
+  },'quiet');
+  panel.replaceChildren(title(link.kind === 'friend' ? from + ' invited you to Flopcast' : from ? from + ' invited you to ' + name : 'Join ' + name + '?'));
+  if (!completed(saved).length && !saved.g.length)
+    panel.append(text('Guess how popular six Steam games got. Everyone plays the same six each day.'));
+  panel.append(form,el('p','socialNote',link.kind === 'friend' ? 'Friends can see your scores.' :
+    (from ? 'You’ll also be friends with ' + from + '. ' : '') + 'Group members can see your scores.'),account);
+}
+const canPlay = () => play.mode === 'home' && !play.free && !completed(saved).some(r => r.day === Data.today());
+async function join(link) {
+  const group = await client.mutation(api.join,{ session:session(), ...link }) || undefined;
+  history.replaceState(null,'',location.pathname + location.search);
+  if (group) localStorage.flopcastGroup = group;
+  return group;
+}
+
+// Set for the first look at a group you've just joined, where playing comes before inviting.
+let playNext = false;
 function render(data, group) {
   const who = session();
   const club = data.groups.find(g => g.id === group);
@@ -310,8 +349,12 @@ function render(data, group) {
   const empty = !club && data.rows.length === 1 && !data.rows[0].done;
   panel.append(heading,empty ? el('p','emptyFriends','Invite friends to compare scores.') : standings(data));
   const actions = el('div','inviteActions');
-  actions.append(share(data,club));
-  if (club) actions.append(el('p','socialNote','People who join with your invite become your friends too.'));
+  if (playNext) actions.append(button(saved.g.length ? 'Keep going' : 'Play today’s six',()=>{
+    dialog.close();
+    $('start').click();
+  },'primary'));
+  else actions.append(share(data,club));
+  if (club && !playNext) actions.append(el('p','socialNote','People who join with your invite become your friends too.'));
   if (!data.groups.length) actions.append(create);
   panel.append(actions);
   if (creating && dialog.open) {
@@ -404,18 +447,14 @@ function render(data, group) {
       localStorage.removeItem('flopcastAccount');
       location.reload();
     },'quiet'));
-    else await google(signIn);
+    else await google(signIn,null,[text('Sign in to keep your scores, friends and groups across devices.')]);
   }
 }
 
-async function google(container,field) {
+async function google(container,field,intro = [el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.')]) {
   // Lay everything out first. Only the button itself arrives late, into space kept for it.
   const host = el('div','googleButton');
-  if (container.closest('.settingsSection')) {
-    container.append(text('Sign in to keep your scores, friends and groups across devices.'),host);
-  } else {
-    container.append(el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.'),host);
-  }
+  container.append(...intro,host);
   try {
     if (await googleButton(container,host,field)) return true;
     container.remove();
@@ -540,7 +579,7 @@ export function initSocial() {
   $('friends').onclick = () => open();
   $('activity').onclick = () => open();
   dialog.onclose = () => {
-    creating = false;
+    creating = playNext = false;
     view++;
     if (play.mode === 'recap' && session()) refreshRecap();
   };
@@ -656,6 +695,18 @@ async function registerGuest(name) {
   return invite;
 }
 
+// Offered on the results, once a guest has something worth keeping.
+function saveScores() {
+  view++;
+  const box = el('div');
+  panel.replaceChildren(title('Save your scores'),box);
+  $('socialError').textContent = '';
+  dialog.showModal();
+  google(box,null,[text('Sign in to keep your scores, streak, friends and groups on any device.')]).catch(()=>false).then(available => {
+    if (!available && !box.isConnected) panel.append(text('Google sign-in isn’t available right now.'));
+  });
+}
+
 export function socialRecap() {
   const box = el('div','socialRecap');
   box.hidden = true;
@@ -708,10 +759,19 @@ export function refreshRecap() {
         if (current === group) rows.textContent = 'Couldn’t load scores. Try again.';
       }
     }
-    for (const group of choices) tabs.append(button(group.name,()=>select(group)));
+    for (const group of choices) tabs.append(button(group.name,()=>{
+      localStorage.flopcastGroup = group.id ?? '';
+      return select(group);
+    }));
     const nav = el('div','groupNav');
     nav.append(choices.length > 1 ? tabs : el('b','','Friends'),more);
     box.replaceChildren(nav,rows);
-    select(choices[0]);
+    if (!data.linked) {
+      const save = el('button','fullBoard saveScores','Save your scores and streak ›');
+      save.onclick = saveScores;
+      box.append(save);
+    }
+    // Opens on the group you joined or looked at last.
+    select(choices.find(g => g.id && g.id === localStorage.flopcastGroup) ?? choices[0]);
   }).catch(()=>{});
 }
