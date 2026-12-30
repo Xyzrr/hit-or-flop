@@ -24,6 +24,7 @@ function section(tier, left, right) {
 }
 
 export function setMarquee(guess) {
+  $('verdict').before($('marquee'));
   target = guess;
   $('marquee').style.setProperty('--target', position(guess) * 100 + '%');
   bands = scoreBands(guess);
@@ -65,4 +66,16 @@ export function lightMarquee(count, final) {
   $('lamps').style.setProperty('--at', at * 100 + '%');
   $('panel').classList.toggle('sellout', perfect && final);
   scene.marquee = perfect ? (final ? 2 : 1) : 0;
+}
+
+// Keep the live bulbs and marker when the scorecard takes over the panel.
+export function finishMarquee(o) {
+  // Reduced motion skips the entire launch.
+  if (target !== o.guess || $('marquee').parentNode !== $('panel')) setMarquee(o.guess);
+  lightMarquee(o.count, true);
+  const sign = $('finalSign');
+  sign.dataset.tier = o.tier;
+  $('finalCount').textContent = num(o.count);
+  sign.querySelector('span').textContent = o.count === 1 ? 'review' : 'reviews';
+  sign.append($('marquee'));
 }

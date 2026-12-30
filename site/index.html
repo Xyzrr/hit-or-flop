@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="modulepreload" href="app.js">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600;700;800&family=Yeseva+One&display=swap">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="details.css"></head>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="details.css"><link rel="stylesheet" href="revisit.css"></head>
 <body class="home">
 <div id="opening" role="status">
   <svg viewBox="0 0 64 52" aria-hidden="true"><rect y="34" width="17" height="18" fill="#32102a"/><rect x="23" y="17" width="17" height="35" fill="#d92b3a"/><rect x="46" width="17" height="52" fill="#ffd968"/></svg>
@@ -40,13 +40,14 @@
 <div id="commit"><button id="less" class="icon" aria-label="One review fewer">−</button><button id="go" class="go" disabled>Launch</button><button id="more" class="icon" aria-label="One review more">+</button></div>
 <aside id="memo"><svg viewBox="0 0 24 60" aria-hidden="true"><path d="M7 16v30a5 5 0 0 0 10 0V11a7 7 0 0 0-14 0v34"/></svg><h2>Marketing notes</h2><p id="memoText"></p></aside>
 
+<div id="finalSign" aria-hidden="true"><div><b id="finalCount"></b> <span></span></div></div>
 <section id="panel" aria-live="off"><p id="when"></p><p id="score"><span id="tier"></span><span id="pay"></span></p>
   <div id="big"><div id="rating"></div><div id="review-total"><span id="mood" hidden></span><b id="count">0</b></div><span id="unit">reviews</span><div id="recent" hidden></div></div>
   <div id="marquee">
     <div id="lamps" aria-hidden="true"></div>
     <div id="plate">You <b id="forecast"></b></div>
   </div>
-  <div id="verdict"><div id="how" role="img"></div><p id="comparison"></p><button id="next" class="go"></button><div id="stats"></div><div id="past"></div><div id="languages"></div><p class="links"><a id="steam" target="_blank" rel="noreferrer">View on Steam</a></p></div></section>
+  <div id="verdict"><div id="how" role="img"></div><p id="comparison"></p><button id="next" class="go"></button><button id="revisit" class="link" aria-expanded="false" aria-controls="file">Revisit game page</button><div id="stats"></div><div id="past"></div><div id="languages"></div><p class="links"><a id="steam" target="_blank" rel="noreferrer">View on Steam</a></p></div></section>
 <div id="jack" aria-hidden="true"><b></b><span>To the exact review.</span></div>
 <p id="sr" role="status"></p>
 

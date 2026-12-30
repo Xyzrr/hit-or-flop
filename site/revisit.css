@@ -1,0 +1,25 @@
+#revisit {
+  display: block;
+  margin: 4px auto 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.revisiting #file { display: block; background: transparent; }
+.revisiting #sign, .revisiting #fx { visibility: hidden; }
+.revisiting #folder { background: var(--cream); }
+.revisiting #folder #memo { margin: 5px 6px 14px; }
+.revisiting #tab { background: var(--sun); }
+.revisiting #file:focus-visible { outline: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .revisiting #file { animation: reopen 280ms cubic-bezier(.2,.8,.25,1); }
+  @keyframes reopen {
+    from { opacity: 0; transform: translateY(22px) rotate(-.6deg); }
+  }
+}
+@media (max-width: 699px) {
+  .revisiting #panel { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .revisiting #panel > :not(#verdict), .revisiting #verdict > :not(#next, #revisit) { display: none; }
+  .revisiting #verdict { display: flex; align-items: center; gap: 8px; }
+  .revisiting #revisit { order: -1; margin: 0; flex: 1; font-size: 15px; }
+  .revisiting #next { width: 52%; padding: 0 8px; font-size: 17px; }
+}

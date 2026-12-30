@@ -1,0 +1,41 @@
+import { $, bodyClass } from './dom.js';
+import { play } from './state.js';
+import { layout } from './layout.js';
+import { num } from './rules.js';
+
+const toggle = $('revisit');
+let scroll = 0;
+
+function closeRevisit() {
+  play.page.stop();
+  bodyClass.remove('revisiting');
+  toggle.textContent = 'Revisit game page';
+  toggle.setAttribute('aria-expanded', 'false');
+  $('tab').textContent = `${play.run.i + 1} of 6`;
+  $('panel').scrollTop = scroll;
+}
+
+toggle.onclick = () => {
+  if (play.mode !== 'result') return;
+  if (bodyClass.contains('revisiting')) {
+    closeRevisit();
+    layout();
+    toggle.focus({ preventScroll: true });
+    return;
+  }
+  scroll = $('panel').scrollTop;
+  bodyClass.add('revisiting');
+  toggle.textContent = 'Back to results';
+  toggle.setAttribute('aria-expanded', 'true');
+  const o = play.outcome;
+  $('tab').textContent = `You guessed ${num(o.guess)} · +${o.pts} pts`;
+  layout();
+  $('folder').scrollTop = 0;
+  $('file').focus({ preventScroll: true });
+};
+
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && bodyClass.contains('revisiting') && !document.querySelector('dialog[open]') && !document.fullscreenElement) {
+    toggle.click();
+  }
+});

@@ -109,7 +109,9 @@ export function layout(ms = 0) {
   view.phone = view.width < 700;
   World.size();
   const m = $('memo');
-  if (view.phone !== (m.parentNode === $('folder'))) view.phone ? $('folder').prepend(m) : document.body.insertBefore(m, $('panel'));
+  const inFolder = view.phone || document.body.classList.contains('revisiting');
+  if (inFolder) m.style.left = m.style.width = m.style.top = '';
+  if (inFolder !== (m.parentNode === $('folder'))) inFolder ? $('folder').prepend(m) : document.body.insertBefore(m, $('panel'));
   boxes();
   World.go(cameraNow(), calm ? 0 : ms);
   signs();
@@ -166,8 +168,7 @@ export function boxes() {
     c.width = (view.phone ? view.width - 24 : 320) + 'px';
     c.top = g.g + (view.phone ? 74 : 78) + 'px';
     const m = $('memo').style;
-    if (view.phone) m.left = m.width = m.top = '';
-    else {
+    if (!view.phone) {
       m.left = view.width - 344 + 'px';
       m.width = '320px';
       m.top = g.g + 154 + 'px';
@@ -178,9 +179,11 @@ export function boxes() {
   } else if (play.mode === 'result') {
     p.transform = '';
     if (view.phone) {
+      if (document.body.classList.contains('revisiting')) f.bottom = 'calc(86px + env(safe-area-inset-bottom))';
       Object.assign(p, { left: '0', right: '0', width: '', translate: '', top: '', bottom: '0' });
     } else {
       const inset = clamp(view.width * 0.03, 22, 40);
+      f.width = view.width - Math.min(view.width * 0.4, 620) - 20 + 'px';
       p.right = inset + 'px';
       p.width = Math.min(view.width * 0.4, 620) - inset - 24 + 'px';
       p.left = p.bottom = p.translate = '';
@@ -193,13 +196,22 @@ export function boxes() {
 
 // The number over the door, and the slider's handle, sit on top of the canvas, so they follow the scene and its zoom. Before there's a forecast the sign stands on the empty lot.
 function signs() {
-  $('sign').hidden = play.mode === 'home' || play.mode === 'recap' || play.mode === 'launch';
+  $('sign').hidden = play.mode !== 'read';
   const C = camera,
     b = World.venue(),
     s = play.mode === 'launch' ? $('panel') : $('sign'),
     w = s.offsetWidth,
     h = s.offsetHeight,
     set = scene.seats != null;
+  if (play.mode === 'result') {
+    const board = $('finalSign');
+    const roof = C.g + (b.top - C.up - C.g) * C.z;
+    const right = view.phone ? view.width : $('panel').offsetLeft;
+    const x = clamp(C.vx, board.offsetWidth / 2 + 10, right - board.offsetWidth / 2 - 10);
+    const y = Math.max(62, roof - board.offsetHeight - 9);
+    board.style.transform = `translate(${x - board.offsetWidth / 2}px,${y}px)`;
+    return;
+  }
   if (play.mode === 'launch') {
     const x = clamp(C.vx, w / 2 + 9, view.width - w / 2 - 9);
     const y = b.top - 8 - C.up;

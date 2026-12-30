@@ -31,6 +31,7 @@ img.pending{opacity:0}.big{display:block;width:100%;aspect-ratio:16/9;object-fit
 .art{display:block;width:100%;aspect-ratio:460/215;object-fit:cover}
 .pitch{margin:10px 10px 12px 0;line-height:18px}
 dl{display:grid;grid-template-columns:100px 1fr;gap:1px 5px;margin:12px 10px 12px 0;font:12px/16px Arial}
+dl .reviews{color:#67c1f5;font-weight:700}
 dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#67c1f5}dd:first-of-type{color:#acb7c2;margin-bottom:10px}
 .tags{display:flex;flex-wrap:wrap;gap:3px;margin:3px 8px 0 0}
 .tags span{padding:0 7px;line-height:19px;font-size:11px;border-radius:2px;color:#8bd3fc;background:#67c1f533}
@@ -236,6 +237,9 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
       setMuted: value => film?.setMuted(value),
       reveal() {
         if (price.querySelector('a')) return;
+        const pct = g.count && g.facts?.pct != null ? ' · ' + g.facts.pct + '% positive' : '';
+        dl.prepend(el('dt', '', 'All reviews:'), el('dd', 'reviews',
+          g.count.toLocaleString('en-US') + (g.count === 1 ? ' review' : ' reviews') + pct));
         const a = el('a', '', 'View on Steam');
         a.href = url(g);
         a.target = '_blank';

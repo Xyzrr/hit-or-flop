@@ -91,9 +91,10 @@ export function resultMood(o) {
 }
 
 export const setMode = m => {
+  if (bodyClass.contains('revisiting')) play.page.stop();
   delete document.body.dataset.mood;
   play.mode = m;
-  bodyClass.remove('home', 'reading', 'launching', 'landed', 'recapping', 'away', 'stamped', 'miss');
+  bodyClass.remove('home', 'reading', 'launching', 'landed', 'recapping', 'away', 'stamped', 'miss', 'revisiting');
   bodyClass.add({ read: 'reading', launch: 'launching', result: 'landed', recap: 'recapping', home: 'home' }[m]);
   bodyClass.toggle('night', m === 'launch' || m === 'result');
 };

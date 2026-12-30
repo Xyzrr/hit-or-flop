@@ -564,7 +564,7 @@ details summary {
 #when, #marquee {
   display: none;
 }
-.launching #panel {
+.launching #panel, #finalSign {
   width: min(92vw, clamp(330px, 34vw, 510px));
   transform-origin: bottom center;
   container-type: inline-size;
@@ -579,8 +579,10 @@ details summary {
   color: var(--cream);
   text-align: center;
   pointer-events: none;
-  animation: openSign 370ms 120ms backwards;
   transition: border-color 180ms, box-shadow 180ms;
+}
+.launching #panel {
+  animation: openSign 370ms 120ms backwards;
 }
 @keyframes openSign {
   from { opacity: 0; clip-path: inset(0 39% round 12px); }
@@ -606,7 +608,7 @@ details summary {
 .launching #big span {
   font-size: min(5cqw, 19px);
 }
-.launching #marquee {
+.launching #marquee, #finalSign #marquee {
   display: block;
   text-align: left;
   position: relative;
@@ -691,6 +693,34 @@ details summary {
   font-size: clamp(11px, 4cqw, 15px);
 }
 #forecast { font: 400 1.25em var(--disp); }
+#finalSign {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  font-weight: 700;
+}
+.landed:not(.revisiting) #finalSign { display: block; }
+#finalSign > div:first-child { margin-bottom: 10px; font-size: min(5cqw, 19px); }
+#finalCount { font: 400 min(11cqw, 48px)/.95 var(--disp); color: var(--award); }
+#finalSign #lamps .on { box-shadow: 0 0 9px color-mix(in srgb, currentColor 65%, transparent); }
+#finalSign[data-tier="5"] {
+  border-color: var(--sun);
+  box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 2px #b46536, 0 6px 0 #b46536, 0 0 26px #ffbd5266;
+}
+#finalSign[data-tier="5"] #lamps .on { box-shadow: 0 0 14px var(--sun); }
+@media (max-width: 699px), (max-height: 620px) {
+  .landed:not(.revisiting) #finalSign {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+  }
+  #finalSign > div:first-child { margin: 0; font-size: 13px; }
+  #finalCount { display: block; font-size: min(7cqw, 24px); }
+  #finalSign #marquee { flex: 1; }
+}
 .launching #panel.inRange { border-color: var(--sun); }
 .launching #panel.sellout {
   box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 2px #b46536, 0 6px 0 #b46536, 0 0 30px #ffbd5266;

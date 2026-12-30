@@ -294,6 +294,23 @@ const stories = [
           String(POINTS.slice(0, i + 1).reduce((a, b) => a + b)),
         );
         await shot('result' + (i + 1));
+        if (i === 0 || i === 5) {
+          const score = await text(page, 'sum');
+          await page.click('#revisit');
+          await page.waitForSelector('.revisiting #page .reviews');
+          assert.match(await page.locator('#page .reviews').innerText(), /reviews?/);
+          assert.ok(await page.isVisible('#next'));
+          await page.waitForTimeout(350);
+          if (await page.isVisible('#memo')) {
+            const memo = await page.locator('#memo').boundingBox(), folder = await page.locator('#folder').boundingBox();
+            assert.ok(memo.x >= folder.x && memo.x + memo.width <= folder.x + folder.width);
+          }
+          await shot('revisit' + i);
+          await page.keyboard.press('Escape');
+          await page.waitForSelector('#file', { state: 'hidden' });
+          assert.equal(await text(page, 'sum'), score);
+          await page.click('#revisit');
+        }
         await page.click('#next');
       }
       await page.waitForSelector('#recap:not([hidden])');
@@ -525,6 +542,13 @@ const crowds = [
     await page.waitForTimeout(1300);
     assert.equal(await text(page, 'count'), count.toLocaleString('en-US'));
     const result = outcome(guess, count);
+    assert.ok(await page.isVisible('#finalSign #marquee'));
+    assert.equal(await text(page, 'finalCount'), count.toLocaleString('en-US'));
+    assert.equal(await text(page, 'forecast'), guess.toLocaleString('en-US'));
+    assert.equal(await page.getAttribute('#finalSign', 'data-tier'), String(result.tier));
+    assert.ok(await page.isHidden('#when'));
+    const board = await page.locator('#finalSign').boundingBox(), card = await page.locator('#panel').boundingBox();
+    assert.ok(board.y >= 56 && (board.x + board.width <= card.x || board.y + board.height <= card.y));
     assert.equal(await page.evaluate(() => window.confettiCalls), result.tier >= 4 ? 1 : 0);
     assert.equal(await page.locator('body.miss').count(), result.pts < 30 ? 1 : 0);
     assert.equal(await page.getAttribute('body', 'data-mood'), String(result.tier));

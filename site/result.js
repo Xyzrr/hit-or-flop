@@ -5,6 +5,7 @@ import { outcomes, play, points, resultMood, setMode, total } from './state.js';
 import { MONTHS, historyOf } from './history.js';
 import { Sound } from './sound.js';
 import { camera, scene } from './world/canvas.js';
+import { finishMarquee } from './marquee.js';
 import { showCount, showLiked } from './launch.js';
 import { boxes, cameraNow, closeUp, showTotal } from './layout.js';
 import { SteamPage } from './steam.js';
@@ -196,6 +197,7 @@ export function land() {
   camera.up = 0;
   play.page.reveal();
   showCount(o.count);
+  finishMarquee(o);
   scene.seats = o.guess;
   scene.last = 2;
   scene.marquee = o.tier === 5 && !calm ? 2 : o.tier >= 3 ? 1 : 0;

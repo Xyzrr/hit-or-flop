@@ -1,3 +1,4 @@
+import './revisit.js';
 import { $, clamp } from './dom.js';
 import { dailyGuesses, isDone, play, reconcileLineup, saved, sendGuesses, setMode, store } from './state.js';
 import { Sound } from './sound.js';

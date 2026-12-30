@@ -38,6 +38,8 @@ export function readPage(i = play.run.i) {
   $('memo').hidden = !play.game.memo;
   scene.lit = 0;
   scene.art = art(play.game);
+  $('revisit').textContent = 'Revisit game page';
+  $('revisit').setAttribute('aria-expanded', 'false');
   $('tab').textContent = `${i + 1} of 6`;
   $('commit').className = '';
   $('sign').className = 'ask';
