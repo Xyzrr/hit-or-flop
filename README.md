@@ -58,6 +58,14 @@ Free play picks from `games:catalog`, one packed answer of about 25 bytes a game
 
 Run it after `seed` too. Until it has run, the site falls back to loading every game's whole row and opening up to 48 pages a round, which costs far more traffic and misses many hits.
 
+## Playing together
+
+**Copy result** copies the Daily number, score, six symbols and an anonymous challenge link. **Share…** opens the device share sheet or falls back to copying the same result. Dated links reopen past lineups with separate progress and no streak credit. Older links without a date still work on their original day. A friend who already finished sees the comparison immediately.
+
+The per-game comparison counts guesses in strictly lower scoring tiers. Ties don't count as wins. The chart and comparison use the same sample, excluding the current player.
+
+The Daily recap plots scores from 0 to 600. It matches completed rounds from the most recent 1,000 guesses per game, excluding the current player and seeded rows. With at least ten other finishes, the percentage counts strictly lower totals. Only the drawing is smoothed. With fewer finishes it estimates the distribution from the six per-game histograms when available. The local preview uses sample totals.
+
 ## The daily
 
 Everyone gets the same six games each day, planned ahead. A day starts at each player's own midnight. Without a planned day in Convex, the site has nothing to show.
@@ -121,7 +129,7 @@ This only adds. A game we already have, even in part, is skipped and counted as 
 
 `covers` are for games whose Steam header hints at what happened after launch, such as an update banner. Each line is `{ app, replace }`, and the site shows that screenshot instead, with the game's name on the venue's screen.
 
-`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `history.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. Guests walk in from the left. A game without one still works, but its launch night plays as one beat with no label.
+`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `history.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If history is missing or the opening period is unclear, the reveal shows only “Now” and counts up to the full review total.
 
 `free` lists free games that Steam doesn't tag Free To Play, one `{ app }` per line. The site shows no price for a game at 0 without that genre.
 

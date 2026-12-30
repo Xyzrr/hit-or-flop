@@ -88,9 +88,9 @@ export const Data = (() => {
     };
   }
   // { day, number, games }, or an error if today can't be played.
-  async function load(me) {
-    const found = await server.query(api.daily.get, { day: today() });
-    if (found?.games.length !== 6) throw new Error('No games for ' + today());
+  async function load(me, day = today()) {
+    const found = await server.query(api.daily.get, { day });
+    if (found?.games.length !== 6) throw new Error('No games for ' + day);
     return { day: found.day, number: found.number, games: await Promise.all(found.games.map(g => game(g, me))) };
   }
   // Sends guesses, oldest first, and returns the ones to try again later. The first guess for a game counts, so repeats are harmless.
@@ -104,5 +104,6 @@ export const Data = (() => {
     }
     return [];
   }
-  return { today, player, load, send, catalog, page, game };
+  const scores = (day, player) => server.query(api.guesses.scores, { day, player });
+  return { today, player, scores, load, send, catalog, page, game };
 })();

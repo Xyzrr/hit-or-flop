@@ -76,7 +76,8 @@ function freeLibrary() {
 }
 
 export async function start({ port = 5190, exact = false, reload = false } = {}) {
-  const saved = [], open = new Set();
+  const saved = [];
+  const revision = { version: String(Date.now()), style: '0' };
   // Keep playable games from the saved day. Fill the other slots with unscheduled
   // demos without changing the saved fixtures or the live schedule.
   const extras = !exact && existsSync(at('added/games.jsonl'))
@@ -103,6 +104,13 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
       const page = copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app), game = library?.rowsByApp.get(app);
       return page ? { ...page, ...game && { game: { name: game.name, art: game.art, price: game.price } } } : null;
     },
+    // Demo scores for the local recap. The cached pages only have per-game bars.
+    'guesses:scores': () => {
+      const bins = Array(121).fill(0);
+      for (const score of [90, 150, 180, 195, 215, 225, 235, 240, 250, 255, 265, 275,
+        280, 285, 290, 300, 300, 310, 320, 325, 335, 350, 360, 380, 400, 425, 470]) bins[score / 5]++;
+      return bins;
+    },
     'guesses:histogram': ({ app }) => copy.guesses[app] ?? null,
     'guesses:save': guess => { saved.push(guess); return null; },
   };
@@ -118,24 +126,23 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
         if (!answers[call.path]) return send(200, 'application/json', JSON.stringify({ status: 'error', errorMessage: 'Not in the preview: ' + call.path, logLines: [] }));
         return send(200, 'application/json', JSON.stringify({ status: 'success', value: await answers[call.path](args), logLines: [] }));
       }
-      if (path === '/dev/reload') {
-        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }).write(':\n\n');
-        open.add(res);
-        return req.on('close', () => open.delete(res));
-      }
+      if (path === '/dev/version') return send(200, 'application/json', JSON.stringify(revision));
+      // Migrate already-open tabs from the old live reload stream.
+      if (path === '/dev/reload') return send(200, 'text/event-stream', 'data: restart\n\n');
       // Forgets the saved day and goes back to the start screen. The sound setting stays.
       if (path === '/reset') return send(200, 'text/html', '<!DOCTYPE html><script>delete localStorage.flopcast; location.replace("/")</script>');
       if (path === '/config.js') return send(200, 'text/javascript', 'const CONVEX_URL = location.origin;\n');
       const file = files[path] ?? 'site' + (path === '/' ? '/index.html' : path);
       if (file.includes('..') || !existsSync(at(file))) return send(404, 'text/plain', 'Not found');
       let body = readFileSync(at(file));
-      if (path === '/' || path === '/index.html') body = String(body).replace('<script src="hls.min.js">', `<script src="/dev/states.js"${reload ? ' data-reload' : ''}></script>$&`);
+      if (path === '/' || path === '/index.html') body = String(body).replace('<script src="hls.min.js">', `<script src="/dev/states.js"${reload ? ` data-reload="${revision.version}" data-style="${revision.style}"` : ''}></script>$&`);
       send(200, TYPES[extname(file)] ?? 'application/octet-stream', body);
     } catch (e) { console.log(req.url, e.message); if (!res.headersSent) send(500, 'text/plain', e.message); else res.end(); }
   });
   if (reload) {
-    let soon;
-    const changed = (_, file) => { clearTimeout(soon); soon = setTimeout(() => { for (const r of open) r.write(`data: ${file}\n\n`); }, 80); };
+    const changed = (_, file) => {
+      revision[file === 'style.css' ? 'style' : 'version'] = String(Date.now());
+    };
     for (const dir of ['site/', 'dev/']) watch(at(dir), changed);
   }
   await new Promise((ok, no) => server.once('error', no).listen(port, '127.0.0.1', ok));

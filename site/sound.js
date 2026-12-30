@@ -192,7 +192,6 @@ export const Sound = (() => {
         nz(t, 'lowpass', 2200, 90, 0.7, 0.6, 1.1);
         osc(t, 'sine', 120, 34, 0.5, 1);
         for (let i = 0; i < 7; i++) nz(t + 0.1 + Math.random() * 0.5, 'bandpass', 500 + Math.random() * 900, 300, 4, 0.06, 0.4);
-        clap(t + 0.1, 14, 0.6, 0.12);
       }),
     ding: () =>
       go(t => {
@@ -211,34 +210,26 @@ export const Sound = (() => {
       }),
     // Six landings, worst to best.
     land: [
+      // The power cuts out, then a loose shutter hits the ground.
       () =>
         go(t => {
-          osc(t, 'sine', 130, 38, 0.5, 0.8);
-          [233, 220, 208].forEach((f, i) => brass(t + 0.35 + i * 0.3, f, 0.24, 0.13));
-          brass(t + 1.25, 185, 0.9, 0.15);
-          coin(t + 2.2);
+          nz(t, 'lowpass', 2400, 120, 1, 0.23, 0.65);
+          osc(t, 'sawtooth', 130, 28, 0.68, 0.2);
+          osc(t + 0.64, 'sine', 94, 31, 0.38, 0.9);
+          nz(t + 0.64, 'bandpass', 730, 160, 2, 0.22, 0.55);
+          nz(t + 0.91, 'bandpass', 650, 180, 2, 0.11, 0.2);
         }),
       () =>
         go(t => {
-          osc(t, 'sine', 150, 46, 0.32, 0.7);
-          brass(t + 0.3, 233, 0.26, 0.14);
-          brass(t + 0.62, 196, 0.6, 0.14);
-          coin(t + 1.3);
+          osc(t, 'triangle', 230, 48, 0.7, 0.5);
+          nz(t + 0.28, 'lowpass', 1100, 120, 1, 0.42, 0.4);
         }),
       () =>
         go(t => {
-          bell(t, 784, 0.3, 0.8);
-          osc(t + 0.3, 'triangle', 392, 392, 0.18, 0.3);
-          osc(t + 0.5, 'triangle', 440, 440, 0.3, 0.3);
-          coin(t + 0.9);
+          osc(t, 'triangle', 260, 85, 0.4, 0.4);
+          nz(t, 'lowpass', 900, 140, 1, 0.22, 0.24);
         }),
-      () =>
-        go(t => {
-          bell(t, 988, 0.34);
-          [523, 659, 784].forEach((f, i) => osc(t + 0.22 + i * 0.13, 'triangle', f, f, 0.24, 0.32));
-          coin(t + 0.75);
-          clap(t + 0.5, 14, 0.9, 0.12);
-        }),
+      () => go(t => osc(t, 'sine', 330, 300, 0.18, 0.24)),
       () =>
         go(t => {
           bell(t, 1175, 0.36);

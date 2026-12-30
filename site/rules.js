@@ -1,7 +1,6 @@
 // The scale, the six tiers and the dare code.
 
 export const TOP = 100000;
-export const CALLED = 3; // a launch counts as "called" from tier 3 up: within 2.5x
 // [closest-within ratio, points, name, share symbol], farthest first. Index = tier 0..5.
 export const TIERS = [
   [Infinity, 0, 'Way off', '⬛'],
@@ -91,4 +90,21 @@ export function scoreBands(guess) {
       high: Math.max(guess + CLOSE, Math.floor(base * factor + 1e-9)),
     };
   }).reverse();
+}
+
+// Each bin is five points. Until there are enough completed rounds, combine
+// the six independent score distributions without inventing player records.
+export function estimate(samples) {
+  let totals = [1];
+  for (const sample of samples) {
+    const tiers = sample?.tiers;
+    const n = tiers?.reduce((a, b) => a + b, 0);
+    if (!n) return null;
+    const next = Array(totals.length + 20).fill(0);
+    for (const [i, mass] of totals.entries()) {
+      tiers.forEach((count, t) => { next[i + TIERS[t][1] / 5] += mass * count / n; });
+    }
+    totals = next;
+  }
+  return totals;
 }

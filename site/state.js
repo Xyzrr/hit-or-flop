@@ -1,5 +1,5 @@
 import { Data } from './data.js';
-import { CALLED, outcome } from './rules.js';
+import { outcome } from './rules.js';
 import { bodyClass } from './dom.js';
 
 // What's on screen now. run is the round: { g: guesses, i: which game }. rival is the friend from a dare link.
@@ -7,6 +7,7 @@ import { bodyClass } from './dom.js';
 export const play = {
   day: null,
   free: false,
+  archived: false,
   games: [],
   facts: {},
   run: null,
@@ -26,7 +27,7 @@ const KEY = 'flopcast';
 
 export const dayNumber = () => Date.parse(play.day.day) / 864e5;
 
-export const saved = { free: null, player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
+export const saved = { history: {}, free: null, player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
 
 try {
   const o = JSON.parse(localStorage[KEY] || 'null');
@@ -54,23 +55,22 @@ export async function sendGuesses() {
   if (!left.length && saved.unsent.length) sendGuesses();
 }
 
-export const isDone = () => saved.g.length >= 6;
+export const dailyGuesses = () => play.archived ? saved.history[play.day.day] ?? [] : saved.g;
+export const isDone = () => dailyGuesses().length >= 6;
 
 export const outcomes = g => g.map((v, i) => outcome(v, play.games[i].count));
 
 export const points = o => o.reduce((a, b) => a + b.pts, 0);
 
-export const called = o => o.filter(x => x.tier >= CALLED).length;
-
 // The score so far. While a launch is running it leaves that one out, so nothing on screen gives the ending away.
 export const total = (less = 0) => {
-  const g = play.run ? play.run.g : saved.g;
+  const g = play.run ? play.run.g : dailyGuesses();
   return points(outcomes(less ? g.slice(0, -less) : g));
 };
 
 export const setMode = m => {
   play.mode = m;
-  bodyClass.remove('home', 'reading', 'launching', 'landed', 'recapping', 'away', 'stamped');
+  bodyClass.remove('home', 'reading', 'launching', 'landed', 'recapping', 'away', 'stamped', 'miss');
   bodyClass.add({ read: 'reading', launch: 'launching', result: 'landed', recap: 'recapping', home: 'home' }[m]);
   bodyClass.toggle('night', m === 'launch' || m === 'result');
 };

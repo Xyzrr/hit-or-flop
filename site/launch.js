@@ -14,25 +14,26 @@ export async function commit() {
   if (play.mode !== 'read' || play.guess == null || bodyClass.contains('stamped')) return;
   Sound.wake();
   const my = ++play.token;
+  play.page.stop();
   play.outcome = outcome(play.guess, play.game.count);
   play.startedAt = performance.now();
-  play.page.stop();
   play.run.g.push(play.guess);
   if (play.free) saved.free.g = [...play.run.g];
+  else if (play.archived) saved.history[play.day.day] = [...play.run.g];
   else saved.g = [...play.run.g];
   saved.unsent.push({ app: play.game.id, reviews: play.guess });
-  if (!play.free && isDone()) {
+  if (!play.free && !play.archived && isDone()) {
     const t = dayNumber();
     saved.streak = saved.last === t - 1 ? saved.streak + 1 : 1;
     saved.last = t;
   }
-  if (!play.free && play.outcome.jackpot) saved.exact.push({ n: play.outcome.count, day: dayNumber() });
+  if (!play.free && !play.archived && play.outcome.jackpot) saved.exact.push({ n: play.outcome.count, day: dayNumber() });
   store();
   sendGuesses();
   document.activeElement?.blur();
   $('ink').firstChild.textContent = num(play.guess);
   $('commit').className = '';
-  $('sr').textContent = 'Launch night.';
+  $('sr').textContent = 'Revealing reviews.';
   if (calm) {
     land();
     return;
@@ -48,7 +49,8 @@ export async function commit() {
   void $('file').offsetWidth;
   bodyClass.add('away');
   scene.count = 0;
-  showWhen('');
+  const steps = beats(play.game, play.outcome.count);
+  showWhen(steps[0].label);
   showLiked(null);
   setMarquee(play.guess);
   showCount(0);
@@ -69,7 +71,7 @@ export async function commit() {
   requestAnimationFrame(illuminate);
   await wait(560);
   if (my !== play.token) return;
-  climb(my);
+  climb(my, steps);
 }
 
 export const showCount = v => {
@@ -87,17 +89,22 @@ export const showLiked = p => {
   if (p != null) e.lastChild.textContent = p + '%';
 };
 
-const showWhen = t => {
+// Keep the time and the capacity warning in one place above the count.
+function showWhen(label) {
   const e = $('when');
-  e.textContent = t || 'Launch night';
-  e.className = '';
-  void e.offsetWidth;
-  e.className = 'pop' + (t.length > 12 ? ' long' : '');
-};
+  e.textContent = label;
+  e.className = 'pop';
+}
 
-function climb(my) {
-  const steps = beats(play.game, play.outcome.count),
-    mark = height(play.guess);
+function call(text) {
+  const e = $('when');
+  if (e.textContent === text) return;
+  e.className = 'capacity';
+  e.textContent = text;
+}
+
+function climb(my, steps) {
+  const mark = height(play.guess);
   let i = -1,
     p = 0,
     s = 0,
@@ -108,7 +115,6 @@ function climb(my) {
     last = performance.now(),
     beat = 0,
     step = 0,
-    over = false,
     ended = 0,
     lull = 0;
   Sound.motorOn();
@@ -157,11 +163,12 @@ function climb(my) {
       if ((lull -= dt) <= 0) begin();
     } else {
       const rise = h1 - h0;
-      // Coast to a stop only at the end of a beat. Passing a score boundary
-      // never changes speed, whether the count falls short or overshoots.
+      // Briefly slow the whole crowd as the last seats fill, even on a near miss.
       const remaining = 1 - p;
       const speed = Math.min(1, Math.sqrt(remaining / 0.18));
-      p = Math.min(1, p + speed * dt / dur);
+      const distance = Math.abs(mark - s);
+      const pace = play.guess >= 10 && rise > 0.08 ? 0.42 + 0.58 * Math.min(1, distance / 0.045) : 1;
+      p = Math.min(1, p + speed * pace * dt / dur);
       scene.step = p;
       const s1 = h0 + rise * p;
       v = (s1 - s) / dt;
@@ -171,6 +178,13 @@ function climb(my) {
         if (i === steps.length - 1) {
           // Hold the final empty seat for a beat before an exact sellout.
           ended = 0.9;
+          if (play.outcome.tier < 3) {
+            // Let the room go quiet before showing the score.
+            Sound.motorOff();
+            document.body.classList.add('miss');
+            if (play.outcome.tier === 0) scene.lit = 0;
+            if (!play.outcome.low) Sound.cricket();
+          }
           if (!play.guess && !play.outcome.count) ended = 2.1;
           if (play.outcome.exact && scene.count < play.guess) {
             scene.lastSeat = t;
@@ -191,9 +205,21 @@ function climb(my) {
         : s >= h1 - 1e-9 && p >= 1
           ? x.to
           : Math.max(scene.count, Math.min(x.to, Math.floor(valueAt(s) + 1e-6)));
-    if (val !== scene.count) showCount(val);
+    if (val !== scene.count) {
+      showCount(val);
+      const multiple = val / Math.max(1, play.guess);
+      if (val > play.guess) {
+        const milestone = [1000, 100, 50, 20, 10, 5, 3, 2].find(n => multiple >= n);
+        call(milestone && play.guess ? milestone + '× your guess' : 'Over capacity');
+      }
+    }
+    if (ended && val === play.outcome.count) {
+      const gap = play.guess - val;
+      call(!gap ? 'Exact hit!' : gap > 0 ? num(gap) + (gap === 1 ? ' empty seat' : ' empty seats') :
+        num(-gap) + ' over capacity');
+    }
     if (ended && val === play.outcome.count && scene.marquee === 1) lightMarquee(val, true);
-    if (s * 26 > step + 1) {
+    if (!ended && s * 26 > step + 1) {
       step = Math.floor(s * 26);
       Sound.count(s);
     }
@@ -201,11 +227,7 @@ function climb(my) {
     const d = mark - s,
       ov = val - play.guess;
     if (!scene.burst && ov > 6 && outcome(play.guess, val).tier < 4) burst();
-    else if (!over && ov > 0) {
-      over = true;
-      Sound.whoosh();
-    }
-    if (Math.abs(d) < 0.1 && !scene.burst && t - beat > (Math.abs(d) < 0.04 ? 430 : 620)) {
+    if (!ended && Math.abs(d) < 0.1 && !scene.burst && t - beat > (Math.abs(d) < 0.04 ? 430 : 620)) {
       beat = t;
       Sound.heart(0.55);
     }

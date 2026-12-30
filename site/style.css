@@ -592,6 +592,8 @@ details summary {
   color: #f6bfb9;
 }
 #when.pop { animation: rise 240ms; }
+.launching #when.capacity { color: var(--sun); }
+.launching.miss #when.capacity { color: #f5b7ad; }
 .launching #big {
   gap: 1.6cqw;
   justify-content: center;
@@ -1038,44 +1040,24 @@ dialog .go {
 }
 
 .dareBox {
-  background: var(--red);
-  color: #fff;
-  border-radius: 16px;
-  padding: 20px 22px;
-  margin: 4px 0 24px;
+  display: grid;
+  grid-template-columns: 1fr minmax(100px, 22%);
+  gap: 12px;
+  margin-bottom: 16px;
 }
-#recap .dareBox { margin-bottom: 14px; }
-#keepPlaying { width: 100%; margin-bottom: 24px; }
-.dareBox p {
-  margin: 4px 0 14px;
-}
-.dareBox .go {
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 4px 0 #8f1626;
+.dareBox .go { padding-inline: 10px; }
+#shareResult { background: var(--ink); box-shadow: 0 4px 0 #17061a; }
+#keepPlaying {
   width: 100%;
-}
-.dareBox :focus-visible {
-  outline-color: #fff;
-}
-.dareBox .link {
-  margin-right: 20px;
-}
-.dareBox label {
-  font-weight: 700;
-  display: block;
-}
-.dareBox input {
-  width: 100%;
-  font:
-    600 17px 'Albert Sans',
-    Arial;
-  padding: 11px 14px;
-  border-radius: 10px;
-  border: 0;
-  margin: 6px 0 12px;
+  margin-bottom: 22px;
+  background: #9ce6da;
   color: var(--ink);
+  box-shadow: 0 4px 0 var(--actual);
 }
+#shareResult:active, #keepPlaying:active { box-shadow: none; }
+.shareStatus, .dareBox .note { grid-column: 1 / -1; }
+.shareStatus { text-align: center; font-weight: 700; color: var(--actual); }
+.shareStatus:empty { display: none; }
 .note {
   white-space: pre-line;
   background: #0000001f;
@@ -1260,14 +1242,16 @@ dialog .go {
   font-size: 22px;
 }
 #stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px 14px;
   margin-top: 18px;
 }
+/* Wrap whole stats before a long value can run into the next one. */
+#stats > div { flex: 1 0 max-content; }
 #stats b {
   display: block;
-  font: 400 19px/1.15 var(--disp);
+  font: 400 17px/1.15 var(--disp);
   white-space: nowrap;
 }
 #stats span {
@@ -1331,13 +1315,6 @@ dialog .go {
   .landed #mood {
     font-size: 20px;
   }
-}
-#stats {
-  grid-template-columns: repeat(auto-fit, minmax(88px, auto));
-  justify-content: space-between;
-}
-#stats b {
-  font-size: 17px;
 }
 @media (min-width: 700px) and (max-width: 1199px) {
   #stats {
@@ -1435,3 +1412,43 @@ dialog .go {
   #modes button { padding-inline: 7px; }
   #freeplay svg { margin-left: 3px; }
 }
+
+.launching #total { display: none; }
+#comparison { font-size: 15px; color: var(--actual); text-align: center; }
+#comparison span { display: block; font-weight: 800; color: var(--ink); }
+.dailySummary { font-weight: 700; margin: 0 0 12px; }
+
+/* The venue loses its color as the final count settles. Keep the controls clear. */
+.miss :is(#world, #crowd) {
+  filter: saturate(.32) brightness(.77);
+  transition: filter 480ms ease-out;
+}
+.landed.miss #comparison { color: #684d5f; }
+.landed.miss #big, .landed.miss #score { animation: none; }
+.miss #tier { white-space: normal; }
+.miss #pay { rotate: 8deg; }
+.miss #pay::before { background: #c4b6bb; }
+.miss #score[data-tier="0"] #pay::before { background: var(--ink); }
+
+.distribution {
+  position: relative;
+  margin: 16px 16px 32px;
+  height: clamp(82px, 14vw, 124px);
+  border-bottom: 1px solid #32102a33;
+}
+.distribution svg { width: 100%; height: 100%; display: block; }
+.distribution span, .distribution b {
+  position: absolute; top: 100%; translate: -50% 0; padding-top: 5px;
+  font-size: 13px; font-weight: 700; color: #6a5565;
+}
+.distribution b { color: #b51e34; font-weight: 800; text-transform: uppercase; }
+.scoreMarker {
+  position: absolute; bottom: 0; width: 3px; translate: -50% 0;
+  background: var(--red);
+}
+.scoreMarker::before {
+  content: ''; position: absolute; top: 0; left: 50%; translate: -50% -50%;
+  width: 11px; height: 11px; background: var(--red); border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--cream);
+}
+.standing { color: var(--actual); font-weight: 800; margin-bottom: 16px; }

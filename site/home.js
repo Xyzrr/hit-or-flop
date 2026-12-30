@@ -3,7 +3,7 @@ import { scene } from './world/canvas.js';
 import { $, calm, view } from './dom.js';
 import { layout, reset } from './layout.js';
 import { World } from './world/world.js';
-import { isDone, outcomes, play, points, saved, setMode } from './state.js';
+import { dailyGuesses, isDone, outcomes, play, points, setMode } from './state.js';
 
 export const untilMidnight = () => {
   const n = new Date(),
@@ -30,7 +30,7 @@ export const fullHouse = () => {
 
 export function home() {
   if (isDone()) {
-    play.run = { g: [...saved.g], i: saved.g.length };
+    play.run = { g: [...dailyGuesses()], i: dailyGuesses().length };
     return recap();
   }
   play.token++;
@@ -44,8 +44,8 @@ export function home() {
   $('home').classList.toggle('dare', !!d);
   $('hTitle').textContent = d ? `${nm} scored ${points(d)}.` : 'Flopcast';
   $('hText').textContent = d
-    ? 'Guess how many Steam reviews the same six games got.'
+    ? `Daily #${play.day.number} · Guess the reviews for the same six games. Beat ${nm === 'A friend' ? 'their' : nm + '’s'} score.`
     : 'Guess the review count for six Steam games. Each review brings one guest to your launch party.';
-  $('start').textContent = d ? 'Take the dare' : saved.g.length ? 'Keep going' : 'Start';
+  $('start').textContent = d ? 'Take the dare' : dailyGuesses().length ? 'Keep going' : 'Start';
   fullHouse();
 }
