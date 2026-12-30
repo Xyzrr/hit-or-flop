@@ -1,7 +1,6 @@
 import { $, clamp } from './dom.js';
 import { isDone, play, saved, sendGuesses, setMode, store } from './state.js';
 import { Sound } from './sound.js';
-import { recap } from './recap.js';
 import { aim, exact, readPage } from './forecast.js';
 import { commit, skip } from './launch.js';
 import { STOPS, decode, height, nearest } from './rules.js';
@@ -15,10 +14,6 @@ $('start').onclick = () => {
   if (newDay()) return;
   Sound.wake();
   Sound.start();
-  if (isDone()) {
-    play.run = { g: saved.g, i: 6 };
-    return recap();
-  }
   play.run = { g: [...saved.g], i: saved.g.length };
   readPage();
 };
@@ -70,7 +65,8 @@ async function boot() {
   $('freeplay').disabled = true;
   const b = $('start');
   $('hTitle').textContent = 'Flopcast';
-  $('hText').textContent = $('hNote').textContent = '';
+  $('hText').textContent = '';
+  $('home').hidden = isDone() && saved.day === Data.today();
   b.hidden = true;
   layout();
   fullHouse();
@@ -83,6 +79,7 @@ async function boot() {
   } catch (e) {
     console.error(e);
     $('freeplay').disabled = false;
+    $('home').hidden = false;
     b.textContent = 'Try again';
     b.hidden = false;
     $('hText').textContent = 'Couldn’t load today’s games.';
@@ -94,6 +91,7 @@ async function boot() {
     saved.day = play.day.day;
     store();
   }
+  $('home').hidden = false;
   b.hidden = false;
   fromHash();
   home();

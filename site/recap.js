@@ -125,6 +125,12 @@ export function recap() {
     box.append(l, pre, copy);
     inp.focus();
   };
+  const keep = el('button', 'go', 'Keep playing');
+  keep.id = 'keepPlaying';
+  keep.setAttribute('aria-haspopup', 'dialog');
+  keep.setAttribute('aria-controls', 'filters');
+  keep.onclick = () => $('freeplay').click();
+  R0.append(keep);
   if (saved.exact.length) R0.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
   const f = el('div', 'foot');
   f.append(el('b', '', `New games in ${untilMidnight()}`), el('p', '', 'Not affiliated with Valve or Steam.'));

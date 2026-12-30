@@ -46,7 +46,8 @@
 
     addEventListener('load', async () => {
       if (show === 'home') return;
-      await until(() => !$('start').hidden && $('start').textContent);
+      await until(() => is('recapping') || (!$('start').hidden && $('start').textContent));
+      if (is('recapping')) return;
       $('start').click();
       if (show === 'recap' || guess == null) return;
       await until(() => is('reading'));

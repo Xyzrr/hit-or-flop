@@ -315,8 +315,7 @@ body:has(#range:focus-visible) #knob {
 #mute {
   margin-left: auto;
 }
-#hText:empty,
-#hNote:empty {
+#hText:empty {
   display: none;
 }
 details summary {
@@ -390,11 +389,6 @@ details summary {
   min-height: 62px;
   padding: 0 38px;
   border-radius: 31px;
-}
-#hNote {
-  margin-top: 20px;
-  font-weight: 600;
-  font-size: 16px;
 }
 
 /* file */
@@ -1050,6 +1044,8 @@ dialog .go {
   padding: 20px 22px;
   margin: 4px 0 24px;
 }
+#recap .dareBox { margin-bottom: 14px; }
+#keepPlaying { width: 100%; margin-bottom: 24px; }
 .dareBox p {
   margin: 4px 0 14px;
 }
@@ -1176,10 +1172,6 @@ dialog .go {
   }
   #start {
     width: 100%;
-  }
-  #hNote {
-    margin-top: 14px;
-    text-align: center;
   }
   #folder {
     padding: 7px;

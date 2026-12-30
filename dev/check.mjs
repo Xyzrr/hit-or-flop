@@ -270,6 +270,16 @@ const stories = [
         GUESSES,
         'every guess should be sent once, in order, even after going offline',
       );
+      await page.reload();
+      await page.waitForSelector('.recapping #keepPlaying');
+      assert.ok((await text(page, 'recap')).startsWith(`${TOTAL} / 600`));
+      assert.ok(await page.isHidden('#home'));
+      await page.click('.dareBox + #keepPlaying');
+      await page.waitForSelector('#filters[open]');
+      await page.click('#closeFilters');
+      await page.click('#daily');
+      await page.waitForSelector('.recapping #keepPlaying');
+      await shot('return');
       // Left open past midnight, the page moves on by itself.
       await page.clock.setFixedTime(TOMORROW);
       await Promise.all([page.waitForEvent('load'), page.evaluate(() => dispatchEvent(new Event('visibilitychange')))]);

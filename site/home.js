@@ -1,3 +1,4 @@
+import { recap } from './recap.js';
 import { scene } from './world/canvas.js';
 import { $, calm, view } from './dom.js';
 import { layout, reset } from './layout.js';
@@ -28,6 +29,10 @@ export const fullHouse = () => {
 };
 
 export function home() {
+  if (isDone()) {
+    play.run = { g: [...saved.g], i: saved.g.length };
+    return recap();
+  }
   play.token++;
   setMode('home');
   play.run = null;
@@ -35,17 +40,12 @@ export function home() {
   play.outcome = null;
   reset();
   const d = play.rival && outcomes(play.rival.guesses),
-    nm = play.rival?.name || 'A friend',
-    done = isDone();
+    nm = play.rival?.name || 'A friend';
   $('home').classList.toggle('dare', !!d);
   $('hTitle').textContent = d ? `${nm} scored ${points(d)}.` : 'Flopcast';
   $('hText').textContent = d
     ? 'Guess how many Steam reviews the same six games got.'
-    : done
-      ? `${points(outcomes(saved.g))} / 600 today`
-      : 'Guess the review count for six Steam games. Each review brings one guest to your launch party.';
-  $('start').textContent =
-    d && done ? 'See who won' : d ? 'Take the dare' : done ? 'See your score' : saved.g.length ? 'Keep going' : 'Start';
-  $('hNote').textContent = done && !d ? `New games in ${untilMidnight()}` : '';
+    : 'Guess the review count for six Steam games. Each review brings one guest to your launch party.';
+  $('start').textContent = d ? 'Take the dare' : saved.g.length ? 'Keep going' : 'Start';
   fullHouse();
 }
