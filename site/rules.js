@@ -29,7 +29,14 @@ const off = (a, b) => {
   return Math.max(a, b) / Math.min(a, b);
 };
 const CLOSE = 3;
-const JACKPOT = 100; // 3 reviews out always counts as called, so tiny games aren't harsher. Exact hits only pay off from 100 real reviews.
+// Exact matches change the celebration only. A slider stop is easier to
+// land on, even when the player typed it in.
+function celebration(count) {
+  if (count < 10) return null;
+  if (count < 100) return 'chime';
+  return count >= 1000 && !STOPS.includes(count) ? 'freeze' : 'launch';
+}
+const exactNames = { chime: 'Spot on!', launch: 'Exactly right!', freeze: 'WTF.' };
 export function outcome(guess, count) {
   const ratio = off(guess, count),
     d = guess - count,
@@ -48,7 +55,9 @@ export function outcome(guess, count) {
         : ratio <= 1.15
           ? `Within 15%, a touch ${side}.`
           : `${x} times too ${side}.`;
-  return { guess, count, ratio, tier, miss: tier < 2, low, exact, jackpot: exact && count >= JACKPOT, how, pts: TIERS[tier][1], name: TIERS[tier][2] };
+  const effect = exact ? celebration(count) : null;
+  const jackpot = effect === 'launch' || effect === 'freeze';
+  return { guess, count, ratio, tier, miss: tier < 2, low, exact, effect, jackpot, how, pts: TIERS[tier][1], name: exactNames[effect] ?? TIERS[tier][2] };
 }
 // A dare link holds the six forecasts, scrambled so they can't be read at a glance. No game names or counts.
 // Each number takes up to 250,000, the slider's top when the first links went out. Changing that would break them.
@@ -132,8 +141,8 @@ export function comparisonText(bins, index, estimated = false) {
   const p = percentile(bins, index);
   if (p == null) return null;
   if (estimated) {
-    if (p < 1) return 'We estimate fewer than 1% of players scored lower';
-    return `You outscored an estimated ${p}% of players`;
+    if (p < 1) return 'Fewer than 1% of players scored lower';
+    return `You outscored ${p}% of players`;
   }
   if (p === 0) return 'Everyone scored the same or higher';
   if (p < 1) return 'Fewer than 1% of players scored lower';

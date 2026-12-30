@@ -148,8 +148,38 @@ async function forecast(page, guess) {
 // A full two-beat jackpot also plays the takeoff and return under parallel browser load.
 const landed = page => page.waitForSelector('.landed #next', { timeout: 45000 });
 
+for (const [count, name] of [[0, 'Nailed it'], [9, 'Nailed it'], [10, 'Spot on!'], [99, 'Spot on!'],
+  [100, 'Exactly right!'], [999, 'Exactly right!'], [1000, 'Exactly right!'], [10000, 'Exactly right!'], [11362, 'WTF.']]) {
+  assert.equal(outcome(count, count).name, name);
+  assert.equal(outcome(count, count).pts, 100);
+  assert.equal(outcome(count + 1, count).effect, null);
+}
+
 // Free play works from the packed catalog, and from whole rows when the database has no packed catalog yet.
 const stories = [
+  ...[[150, 'launch'], [11362, 'freeze'], [1001, 'skip'], [11362, 'calm']].map(([guess, mode]) => [
+    'exact-' + mode,
+    async ({ page, server, shot }) => {
+      await page.goto(`${server.url}?guess=${guess}&count=${guess}&show=read`);
+      await page.click('#go');
+      if (mode === 'freeze' || mode === 'skip') {
+        await page.waitForSelector('#jack.freeze');
+        assert.equal(await page.isVisible('#jack span'), false);
+        if (mode === 'skip') await page.click('#skip');
+        else {
+          await page.waitForSelector('#jack.reveal');
+          assert.equal(await text(page, 'jack'), '11,362 WTF.');
+          await shot('freeze');
+        }
+      }
+      if (mode === 'launch' || mode === 'freeze') await page.waitForSelector('#jack.on');
+      await landed(page);
+      assert.ok(await page.isHidden('#jack'));
+      assert.equal(await text(page, 'tier'), mode === 'launch' ? 'Exactly right!' : 'WTF.');
+      assert.equal(await text(page, 'pay'), '+100');
+    },
+    mode === 'calm' ? { reducedMotion: 'reduce' } : {},
+  ]),
   ...['free', 'free-old'].map(name => [
     name,
     async ({ page, server, shot }) => {
@@ -237,9 +267,10 @@ const stories = [
       }
       await page.waitForSelector('#again');
       assert.match(await text(page, 'recap'), /^600 \/ 600/);
-      assert.equal(await page.locator('.roundTitle').innerText(), 'Oracle');
+      assert.equal(await page.locator('.roundTitle.perfect').innerText(), 'Oracle');
+      assert.equal(await page.locator('.roundTitle').getAttribute('data-tier'), '5');
       await shot('recap');
-      if (name === 'free') assert.equal(await page.locator('.standing').innerText(), 'You outscored an estimated 98% of players');
+      if (name === 'free') assert.equal(await page.locator('.standing').innerText(), 'You outscored 98% of players');
       else {
         assert.equal(await page.locator('.distribution').count(), 0);
         assert.equal(await page.locator('#comparison').innerText(), '');
@@ -388,6 +419,7 @@ const stories = [
           sum => document.getElementById('sum').textContent === sum,
           String(POINTS.slice(0, i + 1).reduce((a, b) => a + b)),
         );
+        if (i === 0) assert.equal(await text(page, 'tier'), 'Spot on!');
         await shot('result' + (i + 1));
         if (i === 0 || i === 5) {
           const score = await text(page, 'sum');
@@ -412,7 +444,7 @@ const stories = [
       const words = await text(page, 'recap');
       assert.ok(words.startsWith(`${TOTAL} / 600`), words);
       // At 350, 42 of 64 equally likely zero-or-100 combinations score lower.
-      assert.equal(await page.locator('.standing').innerText(), 'You outscored an estimated 66% of players');
+      assert.equal(await page.locator('.standing').innerText(), 'You outscored 66% of players');
       assert.ok(!queries.includes('guesses:scores'));
       assert.equal(await page.locator('.distribution b').innerText().then(s => s.toLowerCase()), 'you');
       assert.doesNotMatch(words, /of 6 called/);
@@ -673,7 +705,7 @@ const crowds = [
     assert.equal(await page.getAttribute('body', 'data-mood'), String(result.tier));
     assert.equal(await page.evaluate(() => window.testScene.balloon), !result.low && result.tier === 0);
     assert.equal(await page.evaluate(() => window.testScene.party), result.tier >= 4);
-    assert.equal(await text(page, 'tier'), result.jackpot ? 'Called it exactly' : result.name);
+    assert.equal(await text(page, 'tier'), result.name);
     assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#tier')).fontSize) > parseFloat(getComputedStyle(document.querySelector('#count')).fontSize)));
     const sizes = await page.evaluate(() => [...window.sizes]);
     assert.equal(sizes.length, 1, 'people changed size: ' + sizes);

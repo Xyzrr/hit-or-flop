@@ -201,7 +201,7 @@ export function land() {
   scene.dim = houseDim(o);
   scene.balloon = !o.low && o.tier === 0;
   scene.walk = null;
-  $('tier').textContent = o.jackpot ? 'Called it exactly' : o.name;
+  $('tier').textContent = o.name;
   $('score').dataset.tier = o.tier;
   $('score').classList.toggle('win', o.tier >= 4);
   $('pay').textContent = `+${o.pts}`;
@@ -229,6 +229,7 @@ export function land() {
   else showTotal(total());
   if (calm) return;
   if (!o.jackpot) Sound.land[o.tier]();
+  if (o.effect === 'chime') Sound.bell();
   if (o.tier === 0 && !o.low) {
     const go = t0 => {
       const t = performance.now() - t0;
@@ -249,7 +250,7 @@ export function land() {
         n = [1, 3, 8, 18, 44, 130][o.tier];
       if (o.tier === 5) {
         Effects.fireworks(view.width / 2, 80);
-        Effects.confetti(n, view.width / 2, -20, view.width);
+        Effects.confetti(o.effect === 'chime' ? 190 : n, view.width / 2, -20, view.width);
       } else Effects.confetti(n, b.x + b.w / 2, Math.max(20, b.top - 60), b.w * 0.7);
     },
     o.jackpot ? 100 : 350,

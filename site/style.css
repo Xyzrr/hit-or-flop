@@ -951,6 +951,8 @@ details summary {
 
 /* the exact hit */
 #jack {
+  pointer-events: none;
+  row-gap: 12px;
   position: fixed;
   inset: 0;
   z-index: 4;
@@ -960,12 +962,19 @@ details summary {
   color: var(--cream);
   padding: 20px;
 }
+#jack.freeze {
+  display: grid;
+  background: #180a24db;
+}
+#jack.freeze:not(.reveal) span { visibility: hidden; }
+#jack.freeze.reveal span { animation: thump 250ms ease-out; }
+.launching #bar { z-index: 5; }
 #jack.on {
   display: grid;
   animation: rise 0.5s;
 }
 #jack b {
-  font: 400 clamp(76px, 16vw, 210px)/0.95 var(--disp);
+  font: 400 clamp(52px, 16vw, 210px)/0.95 var(--disp);
   color: var(--sun);
 }
 #jack span {
@@ -1419,9 +1428,10 @@ dialog .go {
   gap: 6px 22px;
   margin-bottom: 12px;
 }
+.roundTitle.perfect::before { content: '★ '; }
 .roundTitle {
   display: block;
-  color: var(--actual);
+  color: var(--verdict);
   font: 400 clamp(26px, 3vw, 36px)/1.1 var(--disp);
   letter-spacing: -.025em;
 }

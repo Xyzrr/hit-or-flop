@@ -51,7 +51,7 @@ export function openDetails(index, results, rivals) {
     const rating = result.count && pct != null ? pct + '% positive' : null;
     find('.detail-game span').textContent = [game.price, game.out, rating].filter(Boolean).join(' · ');
     find('strong').textContent = num(result.count) + (result.count === 1 ? ' review' : ' reviews');
-    find('.detail-result b').textContent = `${result.jackpot ? '★ Exact' : result.name} · +${result.pts}`;
+    find('.detail-result b').textContent = `${(result.jackpot ? '★ ' : '') + result.name} · +${result.pts}`;
     drawChart(result, rivals?.[i], game, target);
     showFacts(game, result.count, target);
     find('footer a').href = SteamPage.url(game);

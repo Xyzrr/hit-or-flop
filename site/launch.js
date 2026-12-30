@@ -258,13 +258,32 @@ function burst() {
 
 // The exact review count, on a game with 100 or more. The whole party takes off.
 async function jackpot(my) {
+  const { count, effect, name } = play.outcome;
+  const jack = $('jack');
+  jack.firstChild.textContent = num(count);
+  jack.lastChild.textContent = name;
+  if (effect === 'freeze') {
+    World.live(false);
+    $('panel').style.visibility = 'hidden';
+    jack.className = 'freeze';
+    await wait(1000);
+    if (my !== play.token) return;
+    jack.classList.add('reveal');
+    await wait(650);
+    if (my !== play.token) return;
+    jack.className = '';
+    World.live(true);
+    Effects.fireworks(view.width / 2, view.height * 0.25);
+    Effects.confetti(240, view.width / 2, -20, view.width);
+  } else {
+    await wait(300);
+    if (my !== play.token) return;
+    Sound.heart(0.9);
+    await wait(460);
+    if (my !== play.token) return;
+  }
   scene.party = true;
-  await wait(300);
-  if (my !== play.token) return;
-  Sound.heart(0.9);
-  await wait(460);
-  if (my !== play.token) return;
-  showCount(play.outcome.count);
+  showCount(count);
   scene.flame = true;
   Sound.land[5]();
   Sound.whoosh();
@@ -292,13 +311,13 @@ async function jackpot(my) {
   await anim(1500, k => (C.up = 2 + view.height * 1.5 * k ** 3));
   if (my !== play.token) return;
   $('panel').style.visibility = 'hidden';
-  $('jack').firstChild.textContent = num(play.outcome.count);
-  $('jack').className = 'on';
+  if (effect === 'freeze') jack.lastChild.textContent = 'To the exact review.';
+  jack.className = 'on';
   Effects.fireworks(view.width / 2, view.height * 0.16);
   await wait(2250);
   $('panel').style.visibility = '';
   if (my !== play.token) return;
-  $('jack').className = '';
+  jack.className = '';
   await anim(820, k => (C.up = view.height * 1.5 * (1 - k) ** 2));
   if (my !== play.token) return;
   C.up = 0;

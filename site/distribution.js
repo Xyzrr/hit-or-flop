@@ -34,6 +34,8 @@ export function curve(score, bins) {
   you.style.left = score / 6 + '%';
   chart.append(you);
   const note = el('p', 'standing', comparisonText(bins, at, true));
+  note.title = 'Estimated from the guess distributions for these six games.';
+  note.setAttribute('aria-description', note.title);
   const figure = el('div', 'scoreCurve');
   figure.append(chart, note);
   return figure;

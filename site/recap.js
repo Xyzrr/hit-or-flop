@@ -10,6 +10,13 @@ import { World } from './world/world.js';
 
 const PAGE = 'https://www.flopcast.io/';
 
+function titleLabel(score) {
+  const label = el('strong', 'roundTitle', roundTitle(score));
+  label.dataset.tier = Math.min(5, Math.floor(score / 100));
+  if (score === 600) label.classList.add('perfect');
+  return label;
+}
+
 export function recap() {
   play.token++;
   reset();
@@ -40,7 +47,7 @@ export function recap() {
         continue;
       }
       const c = el('div', w ? 'win' : '');
-      c.append(el('b', '', v), el('span', '', who), el('strong', 'roundTitle', roundTitle(v)));
+      c.append(el('b', '', v), el('span', '', who), titleLabel(v));
       d.append(c);
     }
     R0.append(d);
@@ -48,7 +55,7 @@ export function recap() {
     const t = el('h1', 'sum', num(sum));
     t.append(el('small', '', ' / 600'));
     const heading = el('div', 'roundHeading');
-    heading.append(t, el('strong', 'roundTitle', roundTitle(sum)));
+    heading.append(t, titleLabel(sum));
     R0.append(heading);
   }
   const key = el('div', 'nums key');
