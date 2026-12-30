@@ -1397,7 +1397,18 @@ dialog .go {
   border-radius: 8px; background: white; color: inherit; font: 600 16px 'Albert Sans', sans-serif;
 }
 #filters .link { font-size: 15px; }
-#matches { margin: 14px 0; font-weight: 700; }
+#matches { margin: 14px 0; font-weight: 700; min-height: 1.45em; }
+#choices:disabled ~ #matches::before {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: .85em;
+  margin-right: .5em;
+  background: linear-gradient(var(--ink) 0 0) left bottom / 25% 35%,
+              linear-gradient(var(--red) 0 0) center bottom / 25% 65%,
+              linear-gradient(#cb8700 0 0) right bottom / 25% 100%;
+  background-repeat: no-repeat;
+}
 #filters .go:disabled, #again:disabled { background: #69485e; color: white; }
 #restart, #again + button { display: block; margin: 10px auto 0; }
 #again { width: 100%; margin-top: 12px; }
