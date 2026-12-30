@@ -50,7 +50,6 @@ export async function commit() {
   bodyClass.add('away');
   scene.count = 0;
   showWhen('');
-  call('Doors open');
   showLiked(null);
   setMarquee(play.guess);
   showCount(0);
@@ -89,20 +88,18 @@ export const showLiked = p => {
   if (p != null) e.lastChild.textContent = p + '%';
 };
 
-const showWhen = t => {
+// Keep the time and the capacity warning in one place above the count.
+function showWhen(label) {
   const e = $('when');
-  e.textContent = t || 'Launch night';
-  e.className = '';
-  void e.offsetWidth;
-  e.className = 'pop' + (t.length > 12 ? ' long' : '');
-};
+  e.textContent = label || 'Launch night';
+  e.className = 'pop';
+}
 
-// The headline follows only the guests already inside. No hint of the final count.
 function call(text) {
-  const e = $('liveCall');
+  const e = $('when');
   if (e.textContent === text) return;
+  e.className = 'capacity';
   e.textContent = text;
-  e.animate([{ transform: 'translateY(5px) scale(.94)' }, { transform: 'none' }], 160);
 }
 
 function climb(my) {
@@ -214,7 +211,7 @@ function climb(my) {
       if (val > play.guess) {
         const milestone = [1000, 100, 50, 20, 10, 5, 3, 2].find(n => multiple >= n);
         call(milestone && play.guess ? milestone + '× your guess' : 'Over capacity');
-      } else call(val === play.guess ? 'Full house!' : 'Filling up…');
+      }
     }
     if (ended && val === play.outcome.count) {
       const gap = play.guess - val;

@@ -133,10 +133,7 @@ export function land() {
   $('signNum').textContent = num(o.guess);
   scene.balloon = !o.low && o.tier < 3;
   scene.walk = null;
-  const gap = Math.abs(o.guess - o.count);
-  $('tier').textContent = o.tier < 3
-    ? num(gap) + (o.low ? ' too low' : ' too high')
-    : o.jackpot ? 'Called it exactly' : o.name;
+  $('tier').textContent = o.jackpot ? 'Called it exactly' : o.name;
   $('score').dataset.tier = o.tier;
   $('score').classList.toggle('win', o.tier >= 4);
   $('pay').textContent = `+${o.pts}`;

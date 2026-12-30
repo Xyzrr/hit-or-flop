@@ -466,7 +466,7 @@ const crowds = [
     assert.equal(await text(page, 'count'), count.toLocaleString('en-US'));
     const result = outcome(guess, count);
     assert.equal(await page.evaluate(() => window.confettiCalls), result.tier >= 4 ? 1 : 0);
-    if (result.tier < 3) assert.match(await text(page, 'tier'), result.low ? /too low/ : /too high/);
+    assert.equal(await text(page, 'tier'), result.jackpot ? 'Called it exactly' : result.name);
     assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('#count')).color === getComputedStyle(document.querySelector('#tier')).color));
     const sizes = await page.evaluate(() => [...window.sizes]),
       zoom = await page.evaluate(async () => (await import('/world/canvas.js')).camera.z);

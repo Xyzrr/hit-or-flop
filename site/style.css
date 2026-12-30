@@ -592,6 +592,8 @@ details summary {
   color: #f6bfb9;
 }
 #when.pop { animation: rise 240ms; }
+.launching #when.capacity { color: var(--sun); }
+.launching.miss #when.capacity { color: #f5b7ad; }
 .launching #big {
   gap: 1.6cqw;
   justify-content: center;
@@ -1240,14 +1242,16 @@ dialog .go {
   font-size: 22px;
 }
 #stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px 14px;
   margin-top: 18px;
 }
+/* Wrap whole stats before a long value can run into the next one. */
+#stats > div { flex: 1 0 max-content; }
 #stats b {
   display: block;
-  font: 400 19px/1.15 var(--disp);
+  font: 400 17px/1.15 var(--disp);
   white-space: nowrap;
 }
 #stats span {
@@ -1311,13 +1315,6 @@ dialog .go {
   .landed #mood {
     font-size: 20px;
   }
-}
-#stats {
-  grid-template-columns: repeat(auto-fit, minmax(88px, auto));
-  justify-content: space-between;
-}
-#stats b {
-  font-size: 17px;
 }
 @media (min-width: 700px) and (max-width: 1199px) {
   #stats {
@@ -1416,8 +1413,7 @@ dialog .go {
   #freeplay svg { margin-left: 3px; }
 }
 
-#liveCall, .launching #total { display: none; }
-.launching #liveCall { display: block; color: var(--sun); font: clamp(15px, 4vw, 28px)/1.1 var(--disp); }
+.launching #total { display: none; }
 #comparison { font-size: 15px; color: var(--actual); text-align: center; }
 #comparison span { display: block; font-weight: 800; color: var(--ink); }
 .dailySummary { font-weight: 700; margin: 0 0 12px; }
@@ -1427,7 +1423,6 @@ dialog .go {
   filter: saturate(.32) brightness(.77);
   transition: filter 480ms ease-out;
 }
-.miss #liveCall, .miss #comparison { color: #f5b7ad; }
 .landed.miss #comparison { color: #684d5f; }
 .landed.miss #big, .landed.miss #score { animation: none; }
 .miss #tier { white-space: normal; }
