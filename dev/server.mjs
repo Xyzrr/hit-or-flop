@@ -13,8 +13,8 @@ const nextDay = (day, n = 1) => new Date(Date.parse(day) + n * 864e5).toISOStrin
 
 // ---- the saved games: { days: { day: daily.get's answer }, pages: { app: ... }, guesses: { app: ... } } ----
 const copy = existsSync(COPY) ? JSON.parse(readFileSync(COPY, 'utf8')) : { days: {}, pages: {}, guesses: {} };
-async function live(path, args) {
-  const r = await fetch(LIVE + '/api/query', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path, args, format: 'json' }), signal: AbortSignal.timeout(20000) });
+async function live(path, args, timeout = 20000) {
+  const r = await fetch(LIVE + '/api/query', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path, args, format: 'json' }), signal: AbortSignal.timeout(timeout) });
   const body = await r.json();
   if (body.status !== 'success') throw new Error(`${path}: ${body.errorMessage}`);
   return body.value;
@@ -97,7 +97,20 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
       const { games } = freeLibrary(), offset = Number(cursor), end = offset + numItems;
       return { page: games.slice(offset, end), continueCursor: String(end), isDone: end >= games.length };
     },
-    'games:page': ({ app }) => copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app) ?? null,
+    'games:page': async ({ app }) => {
+      const page = copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app) ?? null;
+      // Older fixtures and the Free play import only have plain text. Keep their
+      // answers and the offline test fixtures intact when filling in Steam markup.
+      if (page && !page.html && !exact) {
+        try {
+          const fresh = await live('games:page', { app }, 3000);
+          if (fresh?.html) page.html = fresh.html;
+        } catch (e) {
+          console.log('Using plain description for', app, e.message);
+        }
+      }
+      return page;
+    },
     // Demo scores for the local recap. The cached pages only have per-game bars.
     'guesses:scores': () => {
       const bins = Array(121).fill(0);

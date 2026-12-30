@@ -44,7 +44,7 @@ export function outcome(guess, count) {
         : ratio <= 1.15
           ? `Within 15%, a touch ${side}.`
           : `${x} times too ${side}.`;
-  return { guess, count, ratio, tier, low, exact, jackpot: exact && count >= JACKPOT, how, pts: TIERS[tier][1], name: TIERS[tier][2] };
+  return { guess, count, ratio, tier, miss: tier < 2, low, exact, jackpot: exact && count >= JACKPOT, how, pts: TIERS[tier][1], name: TIERS[tier][2] };
 }
 // A dare link holds the six forecasts, scrambled so they can't be read at a glance. No game names or counts.
 // Each number takes up to 250,000, the slider's top when the first links went out. Changing that would break them.

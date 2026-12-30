@@ -178,7 +178,7 @@ function climb(my, steps) {
         if (i === steps.length - 1) {
           // Hold the final empty seat for a beat before an exact sellout.
           ended = 0.9;
-          if (play.outcome.tier < 3) {
+          if (play.outcome.miss) {
             // Let the room go quiet before showing the score.
             Sound.motorOff();
             document.body.classList.add('miss');
