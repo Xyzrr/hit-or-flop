@@ -1,3 +1,4 @@
+import { initAnalytics } from './analytics.js';
 import { recap } from './recap.js';
 import { initSocial } from './social.js';
 import { suggestGame } from './suggest.js';
@@ -40,7 +41,7 @@ $('next').onclick = () => {
 };
 
 addEventListener('keydown', e => {
-  if ($('social').open || $('exact').open || $('filters').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('analyticsChoices').open || $('social').open || $('exact').open || $('filters').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (play.mode === 'launch') {
     if ([' ', 'Enter', 'Escape'].includes(k) && !e.repeat) {
@@ -145,6 +146,7 @@ addEventListener('visibilitychange', () => {
 
 setInterval(newDay, 3e4);
 
+initAnalytics();
 showMuted();
 
 // Keep the unpositioned controls out of the first paint. A slow font server

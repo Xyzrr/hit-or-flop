@@ -9,10 +9,12 @@
     "build": "node build.mjs",
     "preview": "node --watch dev/server.mjs",
     "check": "node dev/check.mjs",
+    "check:analytics": "node dev/analytics-check.mjs",
     "test": "vitest run"
   },
   "dependencies": {
-    "convex": "^1.52.0"
+    "convex": "^1.52.0",
+    "posthog-js": "1.468.0"
   },
   "devDependencies": {
     "convex-test": "^0.0.76",

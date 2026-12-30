@@ -208,7 +208,24 @@ A push to `main` puts `site/` live in under a minute. Changes in `convex/` need 
 
 To run the site against a Convex deployment of your own, use `npx convex dev`, then `npm run build`, and serve `site/`.
 
+## Gameplay analytics and replay
+
+Flopcast uses [US project 858686](https://us.posthog.com/project/858686). The public ingestion token is in the build. No management key is needed. Keep the organization on the free plan without a payment method. If billing changes, confirm zero spend limits for both products first. Check usage under Billing and use the replay sampling control if the monthly recording allowance gets low. A sample is not a billing cap.
+
+The home and recap **Analytics & replay** button opens two independent choices. Both start off. The browser stores choices for the guest or current account, and suppresses collection for Global Privacy Control or Do Not Track. The SDK loads after consent. Replay captures visible content, including typed text, console output, invite links, request timings and game canvases (2 fps at half resolution). No custom text, input or URL masking. No request bodies, headers or cross-origin iframe capture. Dashboard recording must be on. Canvas capture is enabled in the SDK. Analytics-only sessions never import the recorder. Replay-only sessions use an anonymous ID for that page and send no gameplay events.
+
+Run `npm run check:analytics` to exercise the pinned SDK against intercepted requests. It uses a test token and uncompressed replay events for assertions. `npm run preview` keeps PostHog off. `npm run build` produces the configured site, including the SDK and recorder.
+
+Useful PostHog views, restricted to the production hostname to exclude localhost tests
+
+- Daily funnel, same session and `mode = daily` — `round_started` → `game_viewed` → `guess_submitted` → `round_completed` → `recap_viewed` → `share_opened` → `result_shared`. Completion is the sixth saved guess. Sharing measures a successful copy or native share action, not message delivery.
+- Inspect drop-offs from a game view to a guess, and from `reveal_viewed` to the next view for turns 1–5 grouped by points or tier. `game_left` is a best-effort page exit and can include reloads. Mobile browsers can omit it.
+- Compare `investigation_ms` (foreground time), `watched_trailer` (playback started), `trailer_played`, `reveal_viewed.skipped`, and `game_revisited` by game and turn. Revisited sources are the result or recap.
+- For next-day retention use a daily retention insight on `game_opened` or `guess_submitted` by unique person. Guests have a random ID per consenting browser. Signed-in players use a separate stable pseudonymous account ID on each opted-in device. Sign-in and sign-out reload the app without merging guest histories. PostHog sessions restart on reload.
+
 ## Third-party software
+
+The build copies the pinned PostHog JS SDK, replay extension and license from the npm package into the static site.
 
 `site/hls.min.js` is the unmodified full build of [hls.js 1.5.17](https://github.com/video-dev/hls.js/tree/v1.5.17), licensed under the Apache License, Version 2.0. Copyright (c) 2017 Dailymotion. Parts are derived from the HLS library for video.js, Copyright (c) 2013-2015 Brightcove, under the same license. See `site/hls.LICENSE.txt` for the full notice.
 

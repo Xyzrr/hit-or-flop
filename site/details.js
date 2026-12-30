@@ -1,3 +1,4 @@
+import { track } from './analytics.js';
 import { releaseDate } from './format.js';
 import { el } from './dom.js';
 import { play } from './state.js';
@@ -42,6 +43,7 @@ export function openDetails(index, results, rivals) {
   function show(i) {
     if (!results[i]) return;
     index = i;
+    track('game_revisited', { source: 'recap', turn: i + 1, game_id: play.games[i].id });
     const game = play.games[i], result = results[i];
     // Keep keyboard focus on the navigation buttons at either end.
     prev.setAttribute('aria-disabled', i === 0);

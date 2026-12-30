@@ -1,3 +1,4 @@
+import { track } from './analytics.js';
 import { $, bodyClass } from './dom.js';
 import { play } from './state.js';
 import { layout } from './layout.js';
@@ -24,6 +25,7 @@ toggle.onclick = () => {
     return;
   }
   scroll = $('panel').scrollTop;
+  track('game_revisited', { source: 'result', turn: play.run.i + 1, game_id: play.game.id });
   bodyClass.add('revisiting');
   toggle.textContent = 'Back to results';
   toggle.setAttribute('aria-expanded', 'true');

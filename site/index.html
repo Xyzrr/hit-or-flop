@@ -73,6 +73,18 @@
     <button type="button" id="restart" class="link" hidden>Start a new round</button>
   </form>
 </dialog>
+<dialog id="analyticsChoices" aria-labelledby="analyticsTitle">
+  <form>
+    <h2 id="analyticsTitle">Help improve Flopcast</h2>
+    <p>Both choices are optional. You can play without sharing anything with PostHog.</p>
+    <label><input type="checkbox" id="allowStats"><span><b>Gameplay analytics</b>Share guesses, scores, time spent and return visits using a pseudonymous player ID.</span></label>
+    <label><input type="checkbox" id="allowReplay"><span><b>Session replay</b>Record the game screen, taps, typed text, names and links, plus console logs and request timings. Leave out private details.</span></label>
+    <p>PostHog processes this data in the US. Change your choices here or on the recap. <a href="/privacy" target="_blank" rel="noopener">Privacy policy</a></p>
+    <p id="privacySignal" hidden>Your browser’s privacy signal keeps both options off.</p>
+    <p id="storageError" hidden>Storage is unavailable. Analytics and replay are off.</p>
+    <div><button value="no">Decline both</button><button value="save">Save choices</button></div>
+  </form>
+</dialog>
 <dialog id="exact"><form method="dialog"><label for="exactIn">Your forecast</label><input id="exactIn" inputmode="numeric" autocomplete="off" maxlength="12" required><button class="go">Set forecast</button></form></dialog>
 <canvas id="fx" aria-hidden="true"></canvas>
 <script src="hls.min.js"></script><script src="convex.js"></script><script src="config.js"></script><script type="module" src="app.js"></script>

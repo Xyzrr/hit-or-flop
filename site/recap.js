@@ -1,4 +1,5 @@
 import { suggestGame } from './suggest.js';
+import { track, analyticsButton } from './analytics.js';
 import { celebrate } from './ceremony.js';
 import { socialRecap, refreshRecap, addChallenger, inviteOption, groupChallenge } from './social.js';
 import { openDetails } from './details.js';
@@ -31,6 +32,7 @@ export function recap(finished = false) {
     R0 = $('recap'),
     them = play.rival && outcomes(play.rival.guesses),
     nm = play.rival?.name || 'Your friend';
+  track('recap_viewed', { score: sum, just_finished: finished });
   R0.innerHTML = '';
   R0.hidden = false;
   $('results').scrollTop = 0;
@@ -105,6 +107,7 @@ export function recap(finished = false) {
     f.append(suggest);
     R0.append(f);
   }
+  R0.append(analyticsButton());
   refreshRecap();
   layout();
   World.live(false);
@@ -146,6 +149,7 @@ function sharing(g, o, sum) {
   copy.onclick = async () => {
     try {
       await navigator.clipboard.writeText(message());
+      track('result_shared', { method: 'copy', score: sum });
       preview.hidden = true;
       status.textContent = 'Result and challenge link copied';
     } catch {
@@ -159,6 +163,7 @@ function sharing(g, o, sum) {
     if (navigator.share) {
       try {
         await navigator.share({ text: message() });
+        track('result_shared', { method: 'native', score: sum });
         return;
       } catch (e) {
         if (e.name === 'AbortError') return;
@@ -168,6 +173,7 @@ function sharing(g, o, sum) {
   };
   const resetMessage = () => { preview.hidden = true; status.textContent = ''; };
   launch.onclick = () => {
+    track('share_opened', { score: sum });
     resetMessage();
     option.reset();
     actions.append(box);

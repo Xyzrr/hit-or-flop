@@ -1,3 +1,4 @@
+import { viewGame } from './analytics.js';
 import { forecastDigits } from './format.js';
 import { World } from './world/world.js';
 import { play, setMode } from './state.js';
@@ -19,6 +20,8 @@ export const venueArt = g => {
       m.title = g.name;
       if (shot) m.src = shot;
     };
+  // Keep the venue canvas readable for snapshots when drawing Steam CDN artwork.
+  m.crossOrigin = 'anonymous';
   m.alt = g.name;
   m.onload = World.paint;
   m.onerror = show;
@@ -35,6 +38,7 @@ export function readPage() {
   play.outcome = null;
   reset();
   setMode('read');
+  viewGame();
   World.live(false);
   play.page = SteamPage.mount($('page'), play.game, Sound.muted);
   $('folder').scrollTop = 0;

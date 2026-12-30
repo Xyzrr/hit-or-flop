@@ -1,3 +1,4 @@
+import { trailerStarted } from './analytics.js';
 import { num } from './rules.js';
 import { releaseDate } from './format.js';
 import { describe } from './about.js';
@@ -280,6 +281,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     let hls = null;
     play.ariaLabel = 'Play trailer';
     play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18l15-9z"/></svg>';
+    v.addEventListener('playing', trailerStarted);
     v.playsInline = true;
     v.muted = muted;
     box.append(v, play, bad);

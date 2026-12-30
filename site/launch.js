@@ -1,3 +1,4 @@
+import { guessed } from './analytics.js';
 import { languageGroups } from './languages.js';
 import { setMarquee, lightMarquee, showCount, showLiked } from './marquee.js';
 import { dayNumber, isDone, play, resultMood, roundIsCurrent, saveRound, saved, screenLight, sendGuesses, setMode, store } from './state.js';
@@ -40,6 +41,7 @@ export async function commit() {
   }
   if (!play.free && !play.archived && play.outcome.jackpot) saved.exact.push({ n: play.outcome.count, day: dayNumber() });
   if (!store()) return location.reload();
+  guessed();
   sendGuesses();
   document.activeElement?.blur();
   $('ink').firstChild.textContent = num(play.guess);
@@ -322,7 +324,7 @@ async function jackpot(my) {
 export const skip = (explicit = false) => {
   if (play.mode === 'launch' && (explicit || performance.now() - play.startedAt > 900)) {
     $('panel').style.visibility = '';
-    land();
+    land({ skipped: true });
   }
 };
 

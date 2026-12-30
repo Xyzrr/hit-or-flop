@@ -1,3 +1,4 @@
+import { revealed } from './analytics.js';
 import { showFacts } from './facts.js';
 import { comparisonText, TOP, height, num, outcome } from './rules.js';
 import { $, calm, clamp, el, view, wait } from './dom.js';
@@ -86,13 +87,14 @@ function showRecent(history, count) {
   row.hidden = false;
 }
 
-export function land({ emptyFinish = false, restored = false } = {}) {
+export function land({ emptyFinish = false, restored = false, skipped = false } = {}) {
   const my = ++play.token,
     o = play.outcome,
     first = !restored && play.mode !== 'result',
     i = play.run.i;
   Sound.motorOff();
   setMode('result');
+  if (first) revealed(skipped, calm);
   resultMood(o);
   $('jack').className = '';
   scene.flame = false;

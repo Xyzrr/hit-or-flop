@@ -174,3 +174,8 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Pinned SDK files copied by build.mjs
+/site/ph-sdk.js
+/site/ph-recorder.js
+/site/ph-LICENSE.txt
