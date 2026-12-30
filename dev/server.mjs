@@ -1,5 +1,6 @@
 // The local preview. It serves site/ and answers the site's Convex calls itself, from a saved copy of days that have started.
 // The browser never learns the live database's address, so nothing done here can reach it. Guesses "saved" here go nowhere.
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, watch } from 'node:fs';
 import { extname, normalize } from 'node:path';
@@ -54,9 +55,24 @@ export const descriptions = () => Object.values(copy.pages).flatMap(p => p.html 
 
 export async function start({ port = 5190, exact = false, reload = false } = {}) {
   const saved = [], open = new Set();
+  // Keep playable games from the saved day. Fill the other slots with unscheduled
+  // demos without changing the saved fixtures or the live schedule.
+  const extras = !exact && existsSync(at('added/games.jsonl'))
+    ? JSON.parse(execFileSync(process.execPath, ['daily.mjs', 'preview', '.'], { cwd: root, encoding: 'utf8' }))
+    : [];
+  const pages = new Map(extras.map(({ page }) => [page.app, page]));
   const answers = {
-    'daily:get': ({ day }) => dayFor(day, exact),
-    'games:page': ({ app }) => copy.pages[app] ?? null,
+    'daily:get': async ({ day }) => {
+      const savedDay = await dayFor(day, exact);
+      if (!extras.length) return savedDay;
+      const games = (savedDay?.games ?? []).filter(g => /^[1-9]\d*$/.test(copy.pages[g.app]?.demo));
+      for (const { game } of extras) {
+        if (games.length === 6) break;
+        if (!games.some(g => g.app === game.app)) games.push(game);
+      }
+      return { day, number: savedDay?.number ?? 1, games };
+    },
+    'games:page': ({ app }) => copy.pages[app] ?? pages.get(app) ?? null,
     'guesses:histogram': ({ app }) => copy.guesses[app] ?? null,
     'guesses:save': guess => { saved.push(guess); return null; },
   };

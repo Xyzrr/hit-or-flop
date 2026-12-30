@@ -116,7 +116,7 @@ This only adds. A game we already have, even in part, is skipped and counted as 
     npm run preview    # http://127.0.0.1:5190, reloads when you save
     npm run check      # plays the whole game, muted, in about 45 seconds
 
-The preview uses real games, copied from days that have started on the live site and kept in `.preview/`, which stays out of Git. It only reads from the live site, and nothing played in it is saved there. `/dev` has a link to every screen and a reset. `dev/states.js` lists what you can put in the address, such as `/?guess=300&count=30000&show=launch`.
+The preview caches started days in `.preview/`, outside Git. With local game data in `added/`, it keeps games with demos and fills the remaining slots from unscheduled demo games using `node daily.mjs preview .`. Without local data, it shows the original saved day. The automated checks keep using the original days to test both kinds of games. It only reads from the live site, and nothing played in it is saved there. `/dev` has a link to every screen and a reset. `dev/states.js` lists what you can put in the address, such as `/?guess=300&count=30000&show=launch`.
 
 The check needs its test browsers once: `npx playwright install chromium webkit`. Its screenshots go in `.preview/shots/`.
 

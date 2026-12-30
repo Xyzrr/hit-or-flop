@@ -7,8 +7,10 @@
 // added/daily-skip.txt lists games not to use, one app id per line (anything after it is a comment): too famous, or broken.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const lines = f => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(x => x.trim()) : [];
-const swapping = process.argv[2] === 'swap', count = swapping ? 0 : +process.argv[2];
-const first = swapping ? null : process.argv[3], args = process.argv.slice(swapping ? 3 : 4);
+// preview emits one unscheduled set with its pages, without writing to the plan.
+const preview = process.argv[2] === 'preview', swapping = process.argv[2] === 'swap';
+const count = preview ? 1 : swapping ? 0 : +process.argv[2];
+const first = preview ? '2026-12-29' : swapping ? null : process.argv[3], args = process.argv.slice(swapping || preview ? 3 : 4);
 const demoOnly = !args.includes('--all-games'), folders = args.filter(x => x !== '--all-games');
 if (!folders.length || (!swapping && (!(count > 0) || !/^\d{4}-\d\d-\d\d$/.test(first)))) throw new Error('Use: node daily.mjs <days> <first day> <data folder>...  or  node daily.mjs swap <data folder>...');
 
@@ -22,7 +24,7 @@ for (const dir of folders.map(d => d.replace(/\/?$/, '/'))) {
   }
   const table = name => lines(dir + `added/${name}.jsonl`).map(l => JSON.parse(l));
   const pages = new Map(table('pages').map(p => [p.app, p])), answers = new Map(table('answers').map(a => [a.app, a]));
-  for (const g of table('games')) if (!pool.has(g.app) && pages.has(g.app) && answers.has(g.app)) pool.set(g.app, { ...g, n: answers.get(g.app).n, page: pages.get(g.app) });
+  for (const g of table('games')) if (!pool.has(g.app) && pages.has(g.app) && answers.has(g.app)) pool.set(g.app, { ...g, answer: answers.get(g.app), n: answers.get(g.app).n, page: pages.get(g.app) });
 }
 
 // Flops have under 50 reviews, hits 1,000 or more.
@@ -98,6 +100,13 @@ if (swapping) {
   for (const kind of mix) today.push(pick(kind, today));
   days.push({ day: next.toISOString().slice(0, 10), number: days.length + 1, apps: shuffle(today) });
 }
-writeFileSync(PLAN, days.map(d => JSON.stringify(d)).join('\n') + '\n');
-const left = Object.entries(kinds).reduce((o, [k, v]) => { const b = k.replace(/true|false/, ''); o[b] = (o[b] ?? 0) + v.length; return o; }, {});
-console.log(days.length, 'days, through', days.at(-1).day + '.', 'Games left to use:', left);
+if (preview) {
+  console.log(JSON.stringify(days.at(-1).apps.map(app => {
+    const { page, answer, n, ...game } = pool.get(app);
+    return { game: { ...game, app }, page: { ...page, app, answer: answer ?? { n, pct: game.pct } } };
+  })));
+} else {
+  writeFileSync(PLAN, days.map(d => JSON.stringify(d)).join('\n') + '\n');
+  const left = Object.entries(kinds).reduce((o, [k, v]) => { const b = k.replace(/true|false/, ''); o[b] = (o[b] ?? 0) + v.length; return o; }, {});
+  console.log(days.length, 'days, through', days.at(-1).day + '.', 'Games left to use:', left);
+}
