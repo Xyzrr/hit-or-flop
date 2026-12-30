@@ -3,7 +3,14 @@ const ADULT = /hentai|nsfw|erotic|\bsex(?:y|ual|ually)?\b|nudity|\bnude\b|\blewd
 const NOT_A_GAME = /prologue|playtest|\bVR\b/i;
 // Mostly Latin letters, so the page reads as English.
 export const latin = s => s.replace(/[^\p{L}]/gu, '').replace(/\p{Script=Latin}/gu, '').length <= s.length * .05;
-export const clean = words => !ADULT.test(words);
+// Games about murdering ordinary people. Steam's own label can't tell these apart: it's the same one every shooter has.
+const CRUEL = new RegExp([
+  'killing spree', String.raw`\bmass shoot`, String.raw`\bschool shoot`, String.raw`\brap(?:e[ds]?|ist|ing)\b`,
+  String.raw`(?<!(?:n['’]t|not|never|avoid|without) )\b(?:kill|murder|slaughter|massacr|shoot|execut|gun down|tortur|butcher)\w*\s+(?:[\w,'’-]+\s+){0,2}(?:civilians|innocents|innocent (?:people|civilians|victims)|bystanders|all humans|humanity)\b`,
+].join('|'), 'i');
+export const clean = words => !ADULT.test(words) && !CRUEL.test(words);
+// What the developers told Steam about the game's content. Sentences that say what isn't in it don't count.
+export const cleanNotes = notes => clean((notes ?? '').split(/[.!?;\n]+/).filter(s => !/\b(?:no|not|non|without|never|nor)\b|n['’]t\b/i.test(s)).join('\n'));
 export const realGame = name => !NOT_A_GAME.test(name);
 
 // Words that hint at how a game did after it came out. clean.mjs cuts the plain claims. Nobody reads the pages of games

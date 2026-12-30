@@ -2,7 +2,7 @@ import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { v } from "convex/values";
 import { html, text } from "../clean.mjs";
-import { clean, hintingTrailer, hints, latin, realGame } from "../suits.mjs";
+import { clean, cleanNotes, hintingTrailer, hints, latin, realGame } from "../suits.mjs";
 import { band } from "../site/mix.js";
 
 // Reads Steam, one short step at a time. upkeep.ts decides what to do next and saves what comes back.
@@ -72,7 +72,8 @@ export function gameFrom(d: any, count: { n: number; pct: number | null }, past:
   const systems = (p: any) => ["windows", "mac", "linux"].filter(k => p?.[k]);
   const pitch = text(d.short_description).replace(/\n/g, " "), about = text(d.about_the_game), full = html(d.about_the_game);
   const words = `${d.name}\n${pitch}\n${about}`;
-  if ((d.content_descriptors?.ids ?? []).some((x: number) => [1, 3, 4].includes(x)) || !clean(words)) return "not safe to stream";
+  if ((d.content_descriptors?.ids ?? []).some((x: number) => [1, 3, 4].includes(x)) || !clean(words)
+    || !cleanNotes(d.content_descriptors?.notes) || d.ratings?.esrb?.rating === "ao") return "not safe to stream"; // ao: adults only
   if (!realGame(d.name) || !latin(d.name) || !latin(about)) return "not a full game in English";
   if (!movie?.hls_h264 || !movie.thumbnail || shots.length < 5 || !d.header_image) return "no trailer or too few pictures";
   if (pitch.length < 40 || about.length < 300) return "too little text";

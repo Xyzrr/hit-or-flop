@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api, internal } from '../convex/_generated/api';
 import schema from '../convex/schema';
 import { historyFrom } from '../convex/steam';
+import { clean, cleanNotes } from '../suits.mjs';
 
 // The daily Steam run and the planner, against a made-up Steam. Run with: npm test
 const modules = import.meta.glob('../convex/**/*.*s');
@@ -214,6 +215,25 @@ test('health tells nothing about coming games', async () => {
   await load(t, catalog(3));
   await t.mutation(internal.plan.extend, { ahead: 1 });
   expect(await t.query(api.upkeep.health, {})).toEqual({ plannedThrough: iso(NOW + DAY), reviewsCheckedAt: null, gamesAddedAt: null, lastRun: null });
+});
+
+test('passes over games that are not safe to stream', async () => {
+  const t = open(), bad: Record<string, any> = {
+    11: {}, 12: { ratings: { esrb: { rating: 'ao' } } }, 13: { content_descriptors: { ids: [2, 5], notes: 'Contains violence and some nudity.' } },
+    14: { short_description: 'Pick a gun and go on a killing spree across the whole city tonight.' },
+    15: { content_descriptors: { ids: [2, 5], notes: 'Blood and gore. There is no nudity or sexual content.' }, ratings: { esrb: { rating: 'm' } } },
+  };
+  for (const [app, more] of Object.entries(bad)) { steam.fresh.push({ app, n: 1500, at: NOW - 20 * DAY }); steam.counts[app] = 1500; steam.store[app] = store(app, more); }
+  await load(t, [row('1', 100)]);
+  steam.counts[1] = 100;
+  await t.mutation(internal.upkeep.start, {});
+  await settle(t);
+  const got = await t.run(async ctx => ({ games: await ctx.db.query('games').collect(), skipped: await ctx.db.query('skipped').collect() }));
+  expect(got.games.map(x => x.app).sort()).toEqual(['1', '11', '15']);
+  expect(got.skipped.every(x => x.why === 'not safe to stream')).toBe(true);
+  for (const x of ['You slaughter innocent civilians.', 'Kill all humans.', 'a mass shooting']) expect(clean(x)).toBe(false);
+  for (const x of ["Don't shoot civilians.", 'Shoot aliens and save humanity.', 'Kill Crewmates and frame bystanders.', 'Drapes and grapes', 'Therapist']) expect(clean(x)).toBe(true);
+  expect(cleanNotes(undefined)).toBe(true);
 });
 
 test('reads both kinds of history', () => {
