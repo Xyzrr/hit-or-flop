@@ -3,12 +3,12 @@
 export const TOP = 100000;
 // [closest-within ratio, points, name, share symbol], farthest first. Index = tier 0..5.
 export const TIERS = [
-  [Infinity, 0, 'Way off', '⬛'],
-  [15, 15, 'Not close', '🩶'],
-  [5, 30, 'In the area', '🩵'],
-  [2.5, 50, 'Good call', '🟥'],
-  [1.5, 75, 'Great call', '🟪'],
-  [1.15, 100, 'Called it', '🟨'],
+  [Infinity, 0, 'Total misread', '⬛'],
+  [15, 15, 'Bad read', '🩶'],
+  [5, 30, 'Fair read', '🩵'],
+  [2.5, 50, 'Good read', '🟥'],
+  [1.5, 75, 'Sharp read', '🟪'],
+  [1.15, 100, 'Nailed it', '🟨'],
 ];
 export const STOPS = [0, 5];
 for (let d = 10; d <= TOP; d *= 10) for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (d * m <= TOP) STOPS.push(Math.round(d * m));

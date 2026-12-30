@@ -502,6 +502,7 @@ const stories = [
         await forecast(page, guess);
         await page.click('#go');
         await landed(page);
+        if (!i) await shot('result');
         if (!i) assert.equal(await page.locator('#comparison b').innerText(), 'You were closer than 75% of players');
         assert.match(await text(page, 'comparison'), /lead|trail|Tied overall/);
         await page.click('#next');
@@ -593,6 +594,10 @@ const crowds = [
       look();
     });
     await page.waitForFunction(n => document.getElementById('signNum').textContent === n, guess.toLocaleString('en-US'));
+    if (guess === 800) await page.evaluate(async () => {
+      const { play } = await import('/state.js');
+      Object.assign(play.facts[play.game.id], { pct: 97, week: 40, play: 16.7, now: 8 });
+    });
     await shot('miniature');
     const launch = await page.locator('#go').boundingBox();
     await page.click('#go');
