@@ -1,6 +1,6 @@
 import { TOP, height, num, outcome } from './rules.js';
 import { $, calm, clamp, el, view, wait } from './dom.js';
-import { outcomes, play, points, setMode, total } from './state.js';
+import { outcomes, play, points, resultMood, setMode, total } from './state.js';
 import { MONTHS, historyOf } from './history.js';
 import { Sound } from './sound.js';
 import { camera, scene } from './world/canvas.js';
@@ -115,7 +115,7 @@ export function land() {
     i = play.run.i;
   Sound.motorOff();
   setMode('result');
-  document.body.classList.toggle('miss', o.miss);
+  resultMood(o);
   $('jack').className = '';
   scene.flame = false;
   scene.tumbleweed = null;
@@ -127,11 +127,11 @@ export function land() {
   $('big').style.setProperty('--digits', Math.max(4, num(o.count).length));
   scene.seats = o.guess;
   scene.last = 2;
-  scene.marquee = !calm && o.tier === 5 ? 2 : 0;
+  scene.marquee = o.tier === 5 && !calm ? 2 : o.tier >= 3 ? 1 : 0;
   scene.res = closeUp(o);
-  if (o.low && o.tier < 4) scene.burst = true;
+  if (o.low && o.tier < 3) scene.burst = true;
   $('signNum').textContent = num(o.guess);
-  scene.balloon = !o.low && o.miss;
+  scene.balloon = !o.low && o.tier === 0;
   scene.walk = null;
   $('tier').textContent = o.jackpot ? 'Called it exactly' : o.name;
   $('score').dataset.tier = o.tier;
@@ -153,11 +153,11 @@ export function land() {
   $('next').focus({ preventScroll: true });
   if (!first) return;
   if (!calm && scene.party && !scene.wave) scene.wave = performance.now();
-  if (scene.party) tally(o.pts, my);
+  if (o.tier >= 3) tally(o.pts, my);
   else showTotal(total());
   if (calm) return;
   if (!o.jackpot) Sound.land[o.tier]();
-  if (o.miss && !o.low) {
+  if (o.tier === 0 && !o.low) {
     const go = t0 => {
       const t = performance.now() - t0;
       if (my !== play.token || t > 5200) {

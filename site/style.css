@@ -1430,16 +1430,18 @@ dialog .go {
 .dailySummary { font-weight: 700; margin: 0 0 12px; }
 
 /* The venue loses its color as the final count settles. Keep the controls clear. */
-.miss :is(#world, #crowd) {
-  filter: saturate(.32) brightness(.77);
-  transition: filter 480ms ease-out;
-}
+[data-mood] :is(#world, #crowd) { transition: filter 420ms ease-out; }
+[data-mood="0"] :is(#world, #crowd) { filter: saturate(.25) brightness(.7); }
+[data-mood="1"] :is(#world, #crowd) { filter: saturate(.78) brightness(.94); }
+[data-mood="3"] :is(#world, #crowd) { filter: saturate(1.08) brightness(1.04); }
+[data-mood="4"] :is(#world, #crowd) { filter: saturate(1.16) brightness(1.08); }
+[data-mood="5"] :is(#world, #crowd) { filter: saturate(1.24) brightness(1.12); }
 .landed.miss #comparison { color: #684d5f; }
 .landed.miss #big, .landed.miss #score { animation: none; }
 .miss #tier { white-space: normal; }
-.miss #pay { rotate: 8deg; }
-.miss #pay::before { background: #c4b6bb; }
-.miss #score[data-tier="0"] #pay::before { background: var(--ink); }
+[data-mood="0"] #pay { rotate: 8deg; }
+[data-mood="0"] #pay::before { background: var(--ink); }
+[data-mood="1"] #pay { rotate: 4deg; }
 
 .distribution {
   position: relative;

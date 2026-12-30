@@ -113,7 +113,7 @@ const text = (page, id) => page.evaluate(id => document.getElementById(id).inner
 const ready = page =>
   page.waitForFunction(() => {
     const b = document.getElementById('start');
-    return !b.hidden && b.textContent;
+    return !document.getElementById('opening') && !b.hidden && b.textContent;
   });
 async function forecast(page, guess) {
   await page.waitForSelector('.reading #range', { state: 'attached' });
@@ -227,7 +227,7 @@ const stories = [
       await page.route('**/api/mutation', r => (offline ? r.abort() : r.continue()));
       await page.goto(server.url);
       await ready(page);
-      assert.match(await text(page, 'home'), /^Flopcast Guess the review count .* Start$/);
+      assert.match(await text(page, 'home'), /^Flopcast Six Steam games\. Can you tell the hits from the flops\? Start$/);
       await shot('start');
       await page.click('#start');
       for (const [i, guess] of GUESSES.entries()) {
@@ -379,7 +379,7 @@ const stories = [
       });
       await page.goto(server.url + '?old' + hash.replace('dare-1-', 'dare-9-'));
       await ready(page);
-      assert.match(await text(page, 'home'), /^Flopcast Guess the review count .* Start$/);
+      assert.match(await text(page, 'home'), /^Flopcast Six Steam games\. Can you tell the hits from the flops\? Start$/);
     },
     { reducedMotion: 'reduce' },
   ],
@@ -413,7 +413,10 @@ const crowds = [
   [300, 30000],
   [100000, 250000],
   [3000, 14],
+  [1200, 150],
   [300, 87],
+  [600, 350],
+  [800, 640],
   [5000, 5060],
   [0, 0],
   [0, 1],
@@ -492,12 +495,15 @@ const crowds = [
     const result = outcome(guess, count);
     assert.equal(await page.evaluate(() => window.confettiCalls), result.tier >= 4 ? 1 : 0);
     assert.equal(await page.locator('body.miss').count(), result.pts < 30 ? 1 : 0);
+    assert.equal(await page.getAttribute('body', 'data-mood'), String(result.tier));
+    assert.equal(await page.evaluate(() => window.testScene.balloon), !result.low && result.tier === 0);
+    assert.equal(await page.evaluate(() => window.testScene.party), result.tier >= 4);
     assert.equal(await text(page, 'tier'), result.jackpot ? 'Called it exactly' : result.name);
     assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('#count')).color === getComputedStyle(document.querySelector('#tier')).color));
     const sizes = await page.evaluate(() => [...window.sizes]),
       zoom = await page.evaluate(async () => (await import('/world/canvas.js')).camera.z);
     assert.equal(sizes.length, 1, 'people changed size: ' + sizes);
-    assert.ok(guess > count ? zoom > (result.miss ? 1.5 : 1) : zoom === 1, 'zoom: ' + zoom);
+    assert.ok(guess > count && result.tier < 4 ? zoom > (result.tier === 0 ? 1.5 : 1) : zoom === 1, 'zoom: ' + zoom);
     if (page.viewportSize().width >= 700) {
       const next = await page.locator('#next').boundingBox();
       const x = launch.x + launch.width / 2, y = launch.y + launch.height / 2;

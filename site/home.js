@@ -45,7 +45,7 @@ export function home() {
   $('hTitle').textContent = d ? `${nm} scored ${points(d)}.` : 'Flopcast';
   $('hText').textContent = d
     ? `Daily #${play.day.number} · Guess the reviews for the same six games. Beat ${nm === 'A friend' ? 'their' : nm + '’s'} score.`
-    : 'Guess the review count for six Steam games. Each review brings one guest to your launch party.';
+    : 'Six Steam games. Can you tell the hits from the flops?';
   $('start').textContent = d ? 'Take the dare' : dailyGuesses().length ? 'Keep going' : 'Start';
   fullHouse();
 }

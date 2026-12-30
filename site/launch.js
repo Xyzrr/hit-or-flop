@@ -1,5 +1,5 @@
 import { setMarquee, lightMarquee } from './marquee.js';
-import { dayNumber, isDone, play, saved, sendGuesses, setMode, store } from './state.js';
+import { dayNumber, isDone, play, resultMood, saved, sendGuesses, setMode, store } from './state.js';
 import { $, bodyClass, calm, view, wait } from './dom.js';
 import { Sound } from './sound.js';
 import { height, num, outcome, valueAt } from './rules.js';
@@ -181,9 +181,11 @@ function climb(my, steps) {
           if (play.outcome.miss) {
             // Let the room go quiet before showing the score.
             Sound.motorOff();
-            document.body.classList.add('miss');
-            if (play.outcome.tier === 0) scene.lit = 0;
-            if (!play.outcome.low) Sound.cricket();
+            resultMood(play.outcome);
+            if (play.outcome.tier === 0) {
+              scene.lit = 0;
+              if (!play.outcome.low) Sound.cricket();
+            } else ended = 0.45;
           }
           if (!play.guess && !play.outcome.count) ended = 2.1;
           if (play.outcome.exact && scene.count < play.guess) {
@@ -226,7 +228,7 @@ function climb(my, steps) {
     Sound.motor(Math.min(1, v / 0.36));
     const d = mark - s,
       ov = val - play.guess;
-    if (!scene.burst && ov > 6 && outcome(play.guess, val).tier < 4) burst();
+    if (!scene.burst && ov > 6 && outcome(play.guess, val).tier < 3) burst();
     if (!ended && Math.abs(d) < 0.1 && !scene.burst && t - beat > (Math.abs(d) < 0.04 ? 430 : 620)) {
       beat = t;
       Sound.heart(0.55);

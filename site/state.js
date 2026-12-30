@@ -68,7 +68,14 @@ export const total = (less = 0) => {
   return points(outcomes(less ? g.slice(0, -less) : g));
 };
 
+// Apply the same lighting when the count settles and when a reveal is skipped.
+export function resultMood(o) {
+  bodyClass.toggle('miss', o.miss);
+  document.body.dataset.mood = o.tier;
+}
+
 export const setMode = m => {
+  delete document.body.dataset.mood;
   play.mode = m;
   bodyClass.remove('home', 'reading', 'launching', 'landed', 'recapping', 'away', 'stamped', 'miss');
   bodyClass.add({ read: 'reading', launch: 'launching', result: 'landed', recap: 'recapping', home: 'home' }[m]);
