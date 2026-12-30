@@ -108,11 +108,13 @@ This only adds. A game we already have, even in part, is skipped and counted as 
 
 `load.mjs` adds data to a named deployment in small batches and touches only the fields in the file. It's safe to run again. Its last argument limits the number of rows, to try a few first.
 
-    node load.mjs <days|unsafe|notes|descriptions|covers|histories|ai> <file> <deployment> [most rows]
+    node load.mjs <days|unsafe|notes|descriptions|covers|histories|free|ai> <file> <deployment> [most rows]
 
 `covers` are for games whose Steam header hints at what happened after launch, such as an update banner. Each line is `{ app, replace }`, and the site shows that screenshot instead, with the game's name on the venue's screen.
 
 `histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `history.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. Guests walk in from the left. A game without one still works, but its launch night plays as one beat with no label.
+
+`free` lists free games that Steam doesn't tag Free To Play, one `{ app }` per line. The site shows no price for a game at 0 without that genre.
 
 `ai` guesses are marked `source: "ai"` and drop out of a game's chart once it has 30 human ones. `npx convex run guesses:removeAi` takes them out.
 

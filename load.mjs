@@ -6,7 +6,7 @@
 //   days          future days. Days already planned or started are skipped.
 // To fill in or change one thing about games we already have:
 //   change-days   replaces the games of planned days that haven't started
-//   notes, descriptions, covers, histories, unsafe, ai
+//   notes, descriptions, covers, histories, free, unsafe, ai
 // --dry prints counts and writes nothing. It works for games, days and change-days.
 // The deployment is always named, so nothing goes to the wrong one. "local" means this folder's local deployment.
 // The files hold the answers or give future days away, so they stay out of Git.
@@ -24,6 +24,7 @@ const KINDS = {
   descriptions: ['load:pages', 'rows', x => ({ app: x.app, html: x.html }), 100],
   covers: ['load:pages', 'rows', x => ({ app: x.app, cover: x.replace }), 100],
   histories: ['load:histories', 'rows', x => ({ app: x.app, by: x.by, from: x.from, end: x.end, up: x.up, down: x.down }), 100],
+  free: ['load:free', 'rows', x => ({ app: x.app }), 200],
   ai: ['guesses:addAi', 'guesses', x => ({ player: x.player, app: x.app, reviews: x.reviews }), 500],
 };
 if (!KINDS[kind] || !file || !deployment || !(most > 0)) throw new Error('Use: node load.mjs <' + Object.keys(KINDS).join('|') + '> <file> <deployment> [most rows] [--dry]');
