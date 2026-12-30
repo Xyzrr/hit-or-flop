@@ -1,3 +1,4 @@
+import { breakdown } from '../convex/languages';
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api, internal } from '../convex/_generated/api';
@@ -240,4 +241,20 @@ test('reads both kinds of history', () => {
   expect(historyFrom({ results: { rollup_type: 'month', rollups: [at('2026-10-01', 5), at('2027-01-01', 2)] } }, NOW))
     .toEqual({ by: 'month', from: '2026-10-01', end: '2027-03-01', up: [5, 0, 0, 2, 0, 0], down: [1, 0, 0, 1, 0, 0] });
   expect(historyFrom({ results: { rollup_type: 'week', rollups: [] } }, NOW)).toBeNull();
+});
+
+test('language backfill covers older answers, preserves scoring and skips recently refreshed games', async () => {
+  const t = open();
+  await t.run(async ctx => {
+    await ctx.db.insert('answers', { app: '123', ...row('123', 10).answer });
+  });
+  expect(await t.query(internal.languages.pending, {})).toEqual(['123']);
+  const languages = ['english', 'schinese', 'english'];
+  const data = breakdown(languages);
+  expect(data.sample).toBe(3);
+  expect(data.langs.map(x => x.name)).toEqual(['English', 'Simplified Chinese']);
+  expect(data.langs[0].share).toBeCloseTo(66.67);
+  await t.mutation(internal.languages.save, { rows: [{ app: '123', languages }] });
+  expect(await t.query(internal.languages.pending, {})).toEqual([]);
+  expect(await t.run(ctx => ctx.db.query('answers').first())).toMatchObject({ n: 10, languageSample: 3, langs: data.langs });
 });

@@ -1259,6 +1259,23 @@ dialog .go {
   font-size: 13.5px;
   line-height: 1.25;
 }
+#languages:not(:empty) {
+  display: grid;
+  grid-template-columns: fit-content(48%) 1fr auto;
+  gap: 5px 12px;
+  font-size: 13px;
+  line-height: 1.2;
+  margin: 14px 0 8px;
+}
+#languages .ends { grid-column: 1 / -1; flex-wrap: wrap; gap: 4px; margin: 0 0 3px; }
+.language { display: contents; }
+.language b { text-align: right; font-variant-numeric: tabular-nums; }
+.language i {
+  align-self: center;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #237c75 var(--share), #32102a18 0);
+}
 #past {
   margin-top: 14px;
 }

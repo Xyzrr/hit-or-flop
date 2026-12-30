@@ -13,6 +13,7 @@ import type * as crons from "../crons.js";
 import type * as daily from "../daily.js";
 import type * as games from "../games.js";
 import type * as guesses from "../guesses.js";
+import type * as languages from "../languages.js";
 import type * as load from "../load.js";
 import type * as plan from "../plan.js";
 import type * as steam from "../steam.js";
@@ -30,6 +31,7 @@ declare const fullApi: ApiFromModules<{
   daily: typeof daily;
   games: typeof games;
   guesses: typeof guesses;
+  languages: typeof languages;
   load: typeof load;
   plan: typeof plan;
   steam: typeof steam;

@@ -153,7 +153,7 @@ const stories = [
           const i = Number(args.app) - 800000, { name, art, price } = games[i];
           return success({ app: args.app, game: { name, art, price, demo: games[i].demo }, os: ['windows', 'mac', 'linux'], demo: i ? String(900000 + i) : null, genres: genres(i),
             out: out(i), dev: 'Studio', pub: 'Studio', shots: [], features: [],
-            pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80 } });
+            pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80, languageSample: 4, langs: [{ name: 'Korean', share: 75 }, { name: 'English', share: 25 }] } });
         }
         await route.continue();
       });
@@ -184,6 +184,7 @@ const stories = [
         await forecast(page, reviews(first[i]));
         await page.click('#go');
         await landed(page);
+        assert.match(await text(page, 'languages'), /Korean\s*75%/);
         if (i === 0) {
           await page.click('#daily');
           assert.equal(await text(page, 'start'), 'Keep going');

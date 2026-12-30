@@ -55,9 +55,10 @@ export default defineSchema({
   // Sent with the page. The site shows it once you've guessed.
   answers: defineTable({
     app: v.string(), n: v.number(), pct: v.union(v.null(), v.number()), after: v.string(),
+    languageSample: v.optional(v.number()), languageDue: v.optional(v.number()),
     langs: v.array(v.object({ name: v.string(), share: v.number() })),
     play: v.union(v.null(), v.number()), week: v.union(v.null(), v.number()), now: v.union(v.null(), v.number()),
-  }).index("by_app", ["app"]),
+  }).index("by_app", ["app"]).index("by_languageDue", ["languageDue"]),
 
   // Steam's own review history: new reviews, positive and negative, for each week or month since the first one.
   // Not every game has one yet. The totals can be a few reviews off answers.n, which is the count that's scored.

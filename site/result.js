@@ -61,6 +61,32 @@ function drawChart(o, rv) {
   e.ariaLabel = `You said ${num(o.guess)}. ${o.how} ${comparison.innerText}`;
 }
 
+function showLanguages({ langs, languageSample }) {
+  const chart = $('languages');
+  chart.replaceChildren();
+  if (!langs?.length) return;
+  const title = el('div', 'ends');
+  title.append(el('b', '', 'Review languages'));
+  if (languageSample) title.append(el('span', '', languageSample === 1 ? 'Latest review' : `Latest ${languageSample} reviews`));
+  chart.append(title);
+
+  const rows = [...langs].sort((a, b) => b.share - a.share);
+  if (rows.length > 4) {
+    const rest = rows.splice(3);
+    rows.push({ name: 'Other', share: rest.reduce((sum, x) => sum + x.share, 0) });
+  }
+  // Round the boundaries so the displayed percentages add up to 100.
+  let total = 0;
+  for (const { name, share } of rows) {
+    const percent = Math.round(total + share) - Math.round(total);
+    total += share;
+    const row = el('div', 'language'), bar = el('i');
+    bar.style.setProperty('--share', share + '%');
+    row.append(el('span', '', name), bar, el('b', '', percent + '%'));
+    chart.append(row);
+  }
+}
+
 // The numbers behind the launch. Sales use the site's rule of thumb: 30 to 50 copies for each review, sold at 60% of full price on average, before Steam's cut.
 function showFacts(g, n) {
   const F = play.facts[g.id] || {},
@@ -85,6 +111,7 @@ function showFacts(g, n) {
     d.append(el('b', '', v), el('span', '', l));
     e.append(d);
   }
+  showLanguages(F);
   const c = $('past');
   c.innerHTML = '';
   if (!H) return;
