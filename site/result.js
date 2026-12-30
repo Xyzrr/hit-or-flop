@@ -17,12 +17,12 @@ import { recap } from './recap.js';
 // The bars are the ones guesses:histogram counts. It goes on past the top, so whatever is there joins the last bar.
 const BARS = [0, 15, 30, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000, TOP];
 
-function drawChart(o, rv) {
-  const e = $('how'),
+export function drawChart(o, rv, game = play.game, target = $) {
+  const e = target('how'),
     pc = v => Math.min(1, height(v)) * 100,
     a = pc(o.guess),
     b = pc(o.count),
-    G = play.facts[play.game.id]?.guesses,
+    G = play.facts[game.id]?.guesses,
     bars = BARS.slice(0, -1).map((_, i, a) => (G?.bars ?? []).slice(i, i < a.length - 1 ? i + 1 : undefined).reduce((x, y) => x + y, 0)),
     top = Math.max(4, ...bars),
     all = bars.reduce((x, y) => x + y, 0),
@@ -38,13 +38,13 @@ function drawChart(o, rv) {
   });
   const sample = all ? num(all) + (all === 1 ? ' guess' : ' guesses') : '';
   const beaten = G?.tiers?.slice(0, o.tier).reduce((a, b) => a + b, 0);
-  const comparison = $('comparison');
+  const comparison = target('comparison');
   comparison.replaceChildren();
   if (all && G.tiers) {
     const tied = G.tiers[o.tier];
     comparison.append(el('b', '', beaten ? `You beat ${num(beaten)} of ${sample}` : `${num(tied)} of ${sample} tied you`));
   } else if (all) comparison.append(el('b', '', sample));
-  if (rv) {
+  if (rv && play.mode !== 'recap') {
     const lead = total() - points(outcomes(play.rival.guesses.slice(0, play.run.i + 1)));
     comparison.append(el('span', '', lead === 0 ? 'Tied overall' : `You ${lead > 0 ? 'lead' : 'trail'} by ${Math.abs(lead)}`));
   }
@@ -62,8 +62,7 @@ function drawChart(o, rv) {
   e.ariaLabel = `You said ${num(o.guess)}. ${o.how} ${comparison.innerText}`;
 }
 
-function showLanguages({ langs, languageSample, languageTotal }) {
-  const chart = $('languages');
+function showLanguages({ langs, languageSample, languageTotal }, chart) {
   chart.replaceChildren();
   if (!langs?.length) return;
   const title = el('div', 'ends');
@@ -92,10 +91,10 @@ function showLanguages({ langs, languageSample, languageTotal }) {
 }
 
 // The numbers behind the launch. Sales use the site's rule of thumb: 30 to 50 copies for each review, sold at 60% of full price on average, before Steam's cut.
-function showFacts(g, n) {
+export function showFacts(g, n, target = $) {
   const F = play.facts[g.id] || {},
     H = historyOf(g.id),
-    e = $('stats'),
+    e = target('stats'),
     price = parseFloat(String(g.price).replace(/[^0-9.]/g, '')) || 0,
     short = v => (v >= 1e6 ? +(v / 1e6).toPrecision(2) + 'M' : v >= 1e3 ? +(v / 1e3).toPrecision(2) + 'k' : num(+v.toPrecision(2))),
     range = (a, b, u = '') => `~${u}${short(a)}–${u}${short(b)}`,
@@ -115,8 +114,8 @@ function showFacts(g, n) {
     d.append(el('b', '', v), el('span', '', l));
     e.append(d);
   }
-  showLanguages(F);
-  const c = $('past');
+  showLanguages(F, target('languages'));
+  const c = target('past');
   c.innerHTML = '';
   if (!H) return;
   const m = Math.max(...H.n),

@@ -303,6 +303,22 @@ const stories = [
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
       });
       await shot('recap');
+      const rows = page.locator('#recap .row');
+      await rows.first().click();
+      const details = page.locator('#details');
+      const scroll = await page.locator('#recap').evaluate(e => e.scrollTop);
+      for (let i = 0; i < 6; i++) {
+        if (i) await details.getByText('Next →').click();
+        assert.equal(await details.locator('h2').innerText(), await rows.nth(i).locator('b').first().innerText());
+        assert.equal(await details.locator('.detail-how .mine span').innerText(), 'You ' + GUESSES[i].toLocaleString('en-US'));
+        assert.ok(await details.evaluate(e => e.scrollWidth <= e.clientWidth));
+        if (!i) await shot('details');
+      }
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await details.locator('h2').innerText(), await rows.nth(4).locator('b').first().innerText());
+      await page.keyboard.press('Escape');
+      await details.waitFor({ state: 'detached' });
+      assert.equal(await page.locator('#recap').evaluate(e => e.scrollTop), scroll);
       await page.click('#copyResult');
       const dare = await page.evaluate(() => window.copied);
       assert.ok(dare.startsWith(`Flopcast #1 🎟️\n${TOTAL}/600\n`));

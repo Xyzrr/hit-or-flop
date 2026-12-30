@@ -1,3 +1,4 @@
+import { openDetails } from './details.js';
 import { curve } from './distribution.js';
 import { Data } from './data.js';
 import { outcomes, play, points, saved, setMode } from './state.js';
@@ -53,10 +54,12 @@ export function recap() {
   key.append(el('b', '', 'Actual reviews'), el('i', '', 'Your guess'));
   R0.append(key);
   play.games.forEach((G, i) => {
-    const r = el('div', 'row'),
+    const r = el('button', 'row'),
       im = new Image(),
-      t = el('div'),
+      t = el('span'),
       x = o[i];
+    r.setAttribute('aria-haspopup', 'dialog');
+    r.onclick = () => openDetails(i, o, them);
     im.src = G.art;
     im.alt = '';
     const q = el('small', 'nums');
