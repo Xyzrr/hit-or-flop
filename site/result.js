@@ -1,13 +1,13 @@
 import { languageGroups } from './languages.js';
-import { TOP, height, num, outcome } from './rules.js';
+import { comparisonText, TOP, height, num, outcome } from './rules.js';
 import { $, calm, clamp, el, view, wait } from './dom.js';
 import { outcomes, play, points, resultMood, setMode, total } from './state.js';
 import { MONTHS, historyOf } from './history.js';
 import { Sound } from './sound.js';
-import { camera, scene } from './world/canvas.js';
+import { camera, houseDim, scene } from './world/canvas.js';
 import { finishMarquee } from './marquee.js';
 import { showCount, showLiked } from './launch.js';
-import { boxes, cameraNow, closeUp, showTotal } from './layout.js';
+import { boxes, cameraNow, showTotal } from './layout.js';
 import { SteamPage } from './steam.js';
 import { World } from './world/world.js';
 import { Effects } from './world/effects.js';
@@ -26,7 +26,6 @@ export function drawChart(o, rv, game = play.game, target = $) {
     G = play.facts[game.id]?.guesses,
     bars = BARS.slice(0, -1).map((_, i, a) => (G?.bars ?? []).slice(i, i < a.length - 1 ? i + 1 : undefined).reduce((x, y) => x + y, 0)),
     top = Math.max(4, ...bars),
-    all = bars.reduce((x, y) => x + y, 0),
     add = (tag, c, css, t) => {
       const x = el(tag, c, t);
       Object.assign(x.style, css);
@@ -37,14 +36,10 @@ export function drawChart(o, rv, game = play.game, target = $) {
   bars.forEach((n, i) => {
     if (n) add('s', '', { left: pc(BARS[i]) + '%', width: `calc(${pc(BARS[i + 1]) - pc(BARS[i])}% - 2px)`, height: (n / top) * 40 + 'px' });
   });
-  const sample = all ? num(all) + (all === 1 ? ' guess' : ' guesses') : '';
-  const beaten = G?.tiers?.slice(0, o.tier).reduce((a, b) => a + b, 0);
   const comparison = target('comparison');
+  const rank = comparisonText(G?.tiers, o.tier);
   comparison.replaceChildren();
-  if (all && G.tiers) {
-    const tied = G.tiers[o.tier];
-    comparison.append(el('b', '', beaten ? `You beat ${num(beaten)} of ${sample}` : `${num(tied)} of ${sample} tied you`));
-  } else if (all) comparison.append(el('b', '', sample));
+  if (rank) comparison.append(el('b', '', rank));
   if (rv && play.mode !== 'recap') {
     const lead = total() - points(outcomes(play.rival.guesses.slice(0, play.run.i + 1)));
     comparison.append(el('span', '', lead === 0 ? 'Tied overall' : `You ${lead > 0 ? 'lead' : 'trail'} by ${Math.abs(lead)}`));
@@ -201,16 +196,16 @@ export function land() {
   scene.seats = o.guess;
   scene.last = 2;
   scene.marquee = o.tier === 5 && !calm ? 2 : o.tier >= 3 ? 1 : 0;
-  scene.res = closeUp(o);
   if (o.low && o.tier < 3) scene.burst = true;
   $('signNum').textContent = num(o.guess);
+  scene.dim = houseDim(o);
   scene.balloon = !o.low && o.tier === 0;
   scene.walk = null;
   $('tier').textContent = o.jackpot ? 'Called it exactly' : o.name;
   $('score').dataset.tier = o.tier;
   $('score').classList.toggle('win', o.tier >= 4);
   $('pay').textContent = `+${o.pts}`;
-  const rv = !play.free && play.rival ? outcome(play.rival.guesses[i], o.count) : null;
+  const rv = play.rival ? outcome(play.rival.guesses[i], o.count) : null;
   drawChart(o, rv);
   const pct = o.count ? play.facts[play.game.id]?.pct : null;
   $('unit').textContent = 'All Time:';
@@ -224,7 +219,7 @@ export function land() {
   scene.lit = o.tier === 0 ? 0 : 1;
   showTotal();
   boxes();
-  World.go(cameraNow(), calm || !first ? 0 : scene.res > 1 ? 1000 : 450);
+  World.go(cameraNow(), calm || !first ? 0 : 450);
   World.live(!calm);
   $('sr').textContent = `${num(o.count)} reviews. You forecast ${num(o.guess)}. ${o.how} ${o.name}, ${o.pts} points. ${$('comparison').innerText}`;
   $('next').focus({ preventScroll: true });

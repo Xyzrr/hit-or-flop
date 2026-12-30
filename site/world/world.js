@@ -80,9 +80,6 @@ function paint(t = performance.now()) {
     const recoil = Math.max(0, 1 - age / 360) ** 2;
     ctx.translate(6 * Math.sin(age / 12) * recoil, 4 * Math.cos(age / 17) * recoil);
   }
-  ctx.translate(camera.ax, camera.g);
-  ctx.scale(camera.z, camera.z);
-  ctx.translate(-camera.ax, -camera.g);
   drawSky();
   Crowd.begin(t, scene.walk && !scene.ambient && scene.step < 1);
   drawVenue(t);

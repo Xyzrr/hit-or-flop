@@ -47,7 +47,7 @@ Without those files, both scripts fail and a new Convex database has no games, s
 
 Use **Free play** in the header. Free demos are on by default. With **Runs on Mac** enabled, both the game and the selected demo must support Mac. Genre, release window and player filters combine. A round always needs six matches. The recap offers another six with the same settings. Open and future Daily games stay out of the catalog.
 
-The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks and dares. Free play prefers unseen games, then earlier rounds. A small pool can repeat games. Each round searches every matching game and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
+The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks. Free play prefers unseen games, then earlier rounds. A small pool can repeat games. Each round searches every matching game and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
 
 A genre, player or release choice that matches fewer than six games by itself is left out of the menu, and returns when there are enough.
 
@@ -60,11 +60,15 @@ Run it after `seed` too. Until it has run, the site falls back to loading every 
 
 ## Playing together
 
-**Copy result** copies the Daily number, score, six symbols and an anonymous challenge link. **Share…** opens the device share sheet or falls back to copying the same result. Dated links reopen past lineups with separate progress and no streak credit. Older links without a date still work on their original day. A friend who already finished sees the comparison immediately.
+**Copy result** copies the Daily number or Free play label, score, six symbols and an anonymous challenge link. **Share…** opens the device share sheet or falls back to copying the same result.
+
+Daily links use the date and Daily number. Dated links reopen past lineups with separate progress and no streak credit. Older links without a date still work on their original day.
+
+Free play links carry six ordered Steam app IDs and the sender’s guesses in the URL fragment. Both players are scored against the same current review counts, so scores can change if the data is refreshed. If a game leaves the catalog, the challenge is unavailable. The browser keeps up to 20 shared lineups, including completed Free play rounds, separately from the current filters, regular round and Daily. Opening a friend’s reply for a completed lineup goes straight to the comparison.
 
 The per-game comparison counts guesses in strictly lower scoring tiers. Ties don't count as wins. The chart and comparison use the same sample, excluding the current player.
 
-The Daily recap plots scores from 0 to 600. It matches completed rounds from the most recent 1,000 guesses per game, excluding the current player and seeded rows. With at least ten other finishes, the percentage counts strictly lower totals. Only the drawing is smoothed. With fewer finishes it estimates the distribution from the six per-game histograms when available. The local preview uses sample totals.
+Daily, Free play and friend challenges all estimate the 0–600 score curve from the six games’ individual score histograms. Each game contributes one independent draw, regardless of its sample size. The percentile is the probability of a strictly lower total, rounded to a whole percent. Smoothing only affects the drawing. If any game has no scored guesses, the recap omits the estimate until all six games have data.
 
 ## The daily
 

@@ -1,4 +1,4 @@
-import { camera, ctx, disc, line, rect, tint } from './canvas.js';
+import { camera, ctx, disc, line, rect, scene, tint } from './canvas.js';
 
 const cream = '#fff4ea', ink = '#32102a', gold = '#ffd968';
 
@@ -76,7 +76,7 @@ export function theater(w, roof, trim, t) {
   const n = 19;
   for (let i = 0; i < n; i++) {
     const lit = (i + Math.floor(t / 220)) % 3;
-    disc((i - 9) * x / 10, -roof * 0.16, Math.min(roof * 0.087, w * 0.016), lit ? cream : '#ff962d');
+    disc((i - 9) * x / 10, -roof * 0.16, Math.min(roof * 0.087, w * 0.016), scene.dim > (9.5 - Math.abs(i - 9)) / 10 ? '#654156' : lit ? cream : '#ff962d');
   }
 }
 
@@ -103,7 +103,7 @@ export function arena(w, roof, trim) {
     line([[0, 0], [0, roof * 0.5]], ink, trim * 0.55);
     const u = Math.min(w * 0.043, roof * 0.22);
     rect(-1.85 * u, -u, 3.7 * u, 2 * u, ink, 3);
-    for (let i = 0; i < 6; i++) disc((i % 3 - 1) * u, (i < 3 ? -0.4 : 0.4) * u, u * 0.31, cream);
+    for (let i = 0; i < 6; i++) disc((i % 3 - 1) * u, (i < 3 ? -0.4 : 0.4) * u, u * 0.31, scene.dim > 0.5 ? '#654156' : cream);
     ctx.restore();
   }
 }
@@ -121,7 +121,7 @@ export function festivalTower(x, h, t) {
   rect(-u, 0, 2 * u, u * 1.3, ink, 3);
   for (let i = 0; i < 6; i++) {
     const on = (Math.floor(t / 450) + i) % 3;
-    disc((i % 3 - 1) * u * 0.6, i < 3 ? u * 0.4 : u * 0.92, u * 0.21, on ? gold : '#8fe0ea');
+    disc((i % 3 - 1) * u * 0.6, i < 3 ? u * 0.4 : u * 0.92, u * 0.21, scene.dim >= 0.5 ? '#654156' : on ? gold : '#8fe0ea');
   }
   for (let i = 0; i < 3; i++) {
     const y = h * 0.25 + i * u * 1.12;

@@ -11,7 +11,9 @@ export const play = {
   games: [],
   facts: {},
   run: null,
-  rival: null,
+  dailyRival: null,
+  challenge: null,
+  get rival() { return this.free ? this.challenge : this.dailyRival; },
   game: null,
   page: null,
   guess: null,
@@ -27,7 +29,7 @@ const KEY = 'flopcast';
 
 export const dayNumber = () => Date.parse(play.day.day) / 864e5;
 
-export const saved = { lineups: {}, history: {}, free: null, player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
+export const saved = { lineups: {}, history: {}, challenges: {}, free: null, player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
 
 try {
   const o = JSON.parse(localStorage[KEY] || 'null');
@@ -71,8 +73,31 @@ export async function sendGuesses() {
   if (!left.length && saved.unsent.length) sendGuesses();
 }
 
-export const dailyGuesses = () => play.archived ? saved.history[play.day.day] ?? [] : saved.g;
-export const isDone = () => dailyGuesses().length >= 6;
+const dailyGuesses = () => play.archived ? saved.history[play.day.day] ?? [] : saved.g;
+// A shared lineup has its own save slot. Keep the player's regular Free play
+// round and filters intact, even when a friend sends several different links.
+export function roundGuesses() {
+  if (!play.free) return dailyGuesses();
+  if (!play.challenge) return saved.free.g;
+  return saved.challenges[play.challenge.apps.join('.')] ?? [];
+}
+export function saveRound() {
+  const guesses = [...play.run.g];
+  if (play.free) {
+    if (!play.challenge) saved.free.g = guesses;
+    // Remember completed draws too, so a friend's reply opens a duel even
+    // after the sender has moved on to another six.
+    if (play.challenge || guesses.length === 6) {
+      const key = play.games.map(game => game.id).join('.');
+      delete saved.challenges[key];
+      saved.challenges[key] = guesses;
+      const keys = Object.keys(saved.challenges);
+      if (keys.length > 20) delete saved.challenges[keys[0]];
+    }
+  } else if (play.archived) saved.history[play.day.day] = guesses;
+  else saved.g = guesses;
+}
+export const isDone = () => roundGuesses().length >= 6;
 
 export const outcomes = g => g.map((v, i) => outcome(v, play.games[i].count));
 
@@ -80,7 +105,7 @@ export const points = o => o.reduce((a, b) => a + b.pts, 0);
 
 // The score so far. While a launch is running it leaves that one out, so nothing on screen gives the ending away.
 export const total = (less = 0) => {
-  const g = play.run ? play.run.g : dailyGuesses();
+  const g = play.run ? play.run.g : roundGuesses();
   return points(outcomes(less ? g.slice(0, -less) : g));
 };
 

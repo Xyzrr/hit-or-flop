@@ -108,6 +108,5 @@ export const Data = (() => {
     }
     return [];
   }
-  const scores = (day, player) => server.query(api.guesses.scores, { day, player });
-  return { today, player, scores, load, send, catalog, page, game };
+  return { today, player, load, send, catalog, page, game };
 })();

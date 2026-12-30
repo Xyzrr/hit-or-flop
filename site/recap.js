@@ -1,10 +1,9 @@
 import { openDetails } from './details.js';
 import { curve } from './distribution.js';
-import { Data } from './data.js';
 import { outcomes, play, points, saved, setMode } from './state.js';
 import { layout, reset } from './layout.js';
 import { $, el } from './dom.js';
-import { TIERS, encode, estimate, num } from './rules.js';
+import { TIERS, encode, encodeFree, estimate, num } from './rules.js';
 import { untilMidnight } from './home.js';
 import { playAgain } from './free.js';
 import { World } from './world/world.js';
@@ -20,7 +19,7 @@ export function recap() {
     o = outcomes(g),
     sum = points(o),
     R0 = $('recap'),
-    them = !play.free && play.rival && outcomes(play.rival.guesses),
+    them = play.rival && outcomes(play.rival.guesses),
     nm = play.rival?.name || 'Your friend';
   R0.innerHTML = '';
   R0.hidden = false;
@@ -74,26 +73,35 @@ export function recap() {
     r.append(im, t, e);
     R0.append(r);
   });
-  if (play.free) {
-    const again = el('button', 'go', 'Play another six'), change = el('button', 'link', 'Change filters');
-    again.id = 'again';
-    change.id = 'changeFilters';
-    again.onclick = () => playAgain();
-    change.onclick = () => $('freeplay').click();
-    R0.append(again, change);
-    layout();
-    World.live(false);
-    $('sr').textContent = `${sum} points out of 600.`;
-    return;
+  const summary = play.free ? 'Free play · Six games' : `Daily #${play.day.number}` +
+    (!play.archived && saved.streak ? ` · ${saved.streak}-day streak` : '');
+  const bins = estimate(play.games.map(game => game.facts.guesses));
+  key.before(el('p', 'dailySummary', summary));
+  if (bins) key.before(curve(sum, bins));
+  key.before(sharing(g, o, sum), keepPlaying());
+  if (!play.free) {
+    if (saved.exact.length) R0.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
+    const f = el('div', 'foot');
+    f.append(el('b', '', play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()), el('p', '', 'Not affiliated with Valve or Steam.'));
+    R0.append(f);
   }
+  layout();
+  World.live(false);
+  $('sr').textContent = `${sum} points out of 600.`;
+}
+
+function sharing(g, o, sum) {
   const box = el('div', 'dareBox');
   const copy = el('button', 'go', 'Copy result');
   copy.id = 'copyResult';
   const share = el('button', 'go', 'Share…');
   share.id = 'shareResult';
   const grid = o.map(x => x.jackpot ? '⭐' : TIERS[x.tier][3]).join('');
-  const url = `${PAGE}?day=${play.day.day}#${encode(play.day.number, g)}`;
-  const text = `Flopcast #${play.day.number} 🎟️\n${sum}/600\n${grid}\n${url}`;
+  const url = play.free
+    ? `${PAGE}#${encodeFree(play.games.map(game => game.id), g)}`
+    : `${PAGE}?day=${play.day.day}#${encode(play.day.number, g)}`;
+  const title = play.free ? 'Free play' : '#' + play.day.number;
+  const text = `Flopcast ${title} 🎟️\n${sum}/600\n${grid}\n${url}`;
   const preview = el('p', 'note', text);
   preview.hidden = true;
   const status = el('span', 'shareStatus');
@@ -120,31 +128,30 @@ export function recap() {
     }
     copy.click();
   };
-  box.append(copy, share, status, preview);
-  const summary = el('p', 'dailySummary', `Daily #${play.day.number}` +
-    (!play.archived && saved.streak ? ` · ${saved.streak}-day streak` : ''));
-  const chart = curve(sum, estimate(play.games.map(game => game.facts.guesses)), true);
-  key.before(summary, chart, box);
-  Data.scores(play.day.day, saved.player).then(bins => {
-    if (chart.isConnected && bins) chart.replaceWith(curve(sum, bins));
-  }).catch(() => {});
+  box.append(el('b', 'challengeTitle', 'Challenge a friend'), copy, share, status, preview);
+  return box;
+}
+
+function keepPlaying() {
   const keep = el('button', 'go', 'Keep playing');
   keep.id = 'keepPlaying';
-  keep.setAttribute('aria-haspopup', 'dialog');
-  keep.setAttribute('aria-controls', 'filters');
-  keep.onclick = () => $('freeplay').click();
-  if (play.archived) {
-    keep.removeAttribute('aria-haspopup');
-    keep.removeAttribute('aria-controls');
+  if (play.free && !play.challenge) {
+    const actions = el('div', 'freeActions');
+    const change = el('button', 'link', 'Change filters');
+    keep.id = 'again';
+    keep.onclick = playAgain;
+    change.id = 'changeFilters';
+    change.onclick = () => $('freeplay').click();
+    actions.append(keep, change);
+    return actions;
+  }
+  if (play.archived && !play.free) {
     keep.textContent = 'Play today’s Daily';
     keep.onclick = () => $('daily').click();
+  } else {
+    keep.setAttribute('aria-haspopup', 'dialog');
+    keep.setAttribute('aria-controls', 'filters');
+    keep.onclick = () => $('freeplay').click();
   }
-  key.before(keep);
-  if (saved.exact.length) R0.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
-  const f = el('div', 'foot');
-  f.append(el('b', '', `${play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()}`), el('p', '', 'Not affiliated with Valve or Steam.'));
-  R0.append(f);
-  layout();
-  World.live(false);
-  $('sr').textContent = `${sum} points out of 600.`;
+  return keep;
 }

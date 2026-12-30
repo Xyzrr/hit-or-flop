@@ -16,11 +16,8 @@ export const cameraNow = () => {
     c.venueScale = Math.min(1, c.vw / vw, c.vh / vh);
     Object.assign(c, { vw, vh, ps });
   }
-  return { gb: view.phone && play.mode === 'result' ? 46 : 9999, z: play.mode === 'result' ? scene.res : 1, ax: c.vx, ...c };
+  return c;
 };
-
-// After a forecast that was too high, the camera moves in on the few who came. The emptier the venue, the closer.
-export const closeUp = o => (o.low || o.tier > 3 ? 1 : Math.min(2.2, 1 + 0.55 * Math.log10(o.guess / Math.max(1, o.count))));
 
 function cameraFor(mode = play.mode) {
   const big = clamp(view.height * 0.042, 24, 42);
@@ -83,7 +80,8 @@ function cameraFor(mode = play.mode) {
       ps: 21,
       vx: launch ? view.width / 2 + 25 : view.width / 2,
       vw: view.width - 120,
-      vh: low - 112,
+      // Leave room for the header, result marquee and raised roof.
+      vh: low - 152,
       n: 1,
       up: 0,
     };
@@ -194,7 +192,7 @@ export function boxes() {
   }
 }
 
-// The number over the door, and the slider's handle, sit on top of the canvas, so they follow the scene and its zoom. Before there's a forecast the sign stands on the empty lot.
+// The number over the door, and the slider's handle, sit on top of the canvas, so they follow the venue. Before there's a forecast the sign stands on the empty lot.
 function signs() {
   $('sign').hidden = play.mode !== 'read';
   const C = camera,
@@ -205,7 +203,7 @@ function signs() {
     set = scene.seats != null;
   if (play.mode === 'result') {
     const board = $('finalSign');
-    const roof = C.g + (b.top - C.up - C.g) * C.z;
+    const roof = b.top - C.up;
     const right = view.phone ? view.width : $('panel').offsetLeft;
     const x = clamp(C.vx, board.offsetWidth / 2 + 10, right - board.offsetWidth / 2 - 10);
     const y = Math.max(62, roof - board.offsetHeight - 9);
@@ -221,7 +219,7 @@ function signs() {
   }
   const x = clamp((set ? b.x + b.w / 2 : C.vx) - w / 2, 4, view.width - w - 4),
     y = set ? b.top - h - 3 - C.up : C.g - h - 30;
-  s.style.transform = `translate(${C.ax + (x - C.ax) * C.z}px,${C.g + (y - C.g) * C.z}px) scale(${C.z})`;
+  s.style.transform = `translate(${x}px,${y}px)`;
   $('knob').style.left = 16 + (play.guess == null ? 0.46 : height(play.guess)) * C.lw + 'px';
 }
 
@@ -253,7 +251,6 @@ export const reset = () => {
     marquee: 0,
     lastSeat: 0,
     wave: 0,
-    res: 1,
     walk: null,
     groups: [],
     arrivals: null,
@@ -268,6 +265,7 @@ export const reset = () => {
     tumbleweed: null,
     burst: false,
     balloon: false,
+    dim: 0,
     burstAt: null,
   });
   camera.up = 0;

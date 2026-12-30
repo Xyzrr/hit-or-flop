@@ -5,16 +5,34 @@
 // It uses the preview's saved games and its own server, so nothing reaches the live site. Screenshots go in .preview/shots/.
 import { chromium, webkit } from 'playwright';
 import { MIXES, band, pickSix, sample } from '../site/mix.js';
-import { outcome, scoreBands, height } from '../site/rules.js';
+import { outcome, scoreBands, height, percentile, comparisonText, decodeFree, encodeFree } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { GENRES, pack } from '../convex/catalog.ts';
 import { start, dayCounts, descriptions } from './server.mjs';
 import { estimate } from '../site/rules.js';
 
+const apps = ['7', '20', '19', '400', '5', '6'];
+const guesses = [0, 5, 100000, 22001, 42, 17];
+const freeCode = encodeFree(apps, guesses);
+assert.deepEqual(decodeFree('#' + freeCode), { apps, guesses });
+for (const bad of ['#free1-', freeCode.replace('7.', '20.'), freeCode.replace('7.', ''), freeCode + '-extra', '#dare-1-x'])
+  assert.equal(decodeFree(bad), null);
+
 const certain = estimate(Array(6).fill({ tiers: [0, 0, 0, 1, 0, 0] }));
 assert.equal(certain[60], 1);
 assert.equal(estimate([null]), null);
+const mixed = estimate([{ tiers: [1, 0, 0, 0, 0, 1] }, { tiers: [0, 0, 0, 300, 0, 100] }]);
+assert.deepEqual(mixed.filter(Boolean), [0.375, 0.125, 0.375, 0.125]);
+assert.equal(percentile(mixed, 150 / 5), 50);
+assert.equal(percentile([0, 0], 1), null);
+assert.equal(percentile([1, 0], 1), 100);
+assert.equal(percentile([0, 1], 1), 0);
+assert.equal(percentile([12, 88], 1), 12);
+assert.equal(percentile([21, 79], 1), 21);
+assert.equal(comparisonText([0, 1], 1), 'Everyone scored the same or higher');
+assert.equal(comparisonText([1, 300], 1), 'Fewer than 1% of players scored lower');
+assert.equal(comparisonText([14, 86], 1), 'You were closer than 14% of players');
 for (const guess of [0, 3, 9, 11, 12, 20, 300, 5000, 100000]) {
   const bands = scoreBands(guess);
   for (const { low, high } of bands) {
@@ -141,6 +159,8 @@ const stories = [
       await page.route('**/api/query', async route => {
         const call = route.request().postDataJSON(), args = call.args[0];
         const success = value => route.fulfill({ json: { status: 'success', value, logLines: [] } });
+        if (call.path === 'guesses:histogram' && Number(args.app) >= 800000 && Number(args.app) < 800018)
+          return success(name === 'free' ? { bars: [2], tiers: [1, 0, 0, 0, 0, 1] } : null);
         if (call.path === 'games:catalog') {
           if (name === 'free-old') return route.fulfill({ json: { status: 'error', errorMessage: 'Server Error', logLines: [] } });
           const rows = games.map((g, i) => pack({ ...g, genres: genres(i), out: out(i), n: reviews(g.app) }));
@@ -213,6 +233,23 @@ const stories = [
       await page.waitForSelector('#again');
       assert.match(await text(page, 'recap'), /^600 \/ 600/);
       await shot('recap');
+      if (name === 'free') assert.equal(await page.locator('.standing').innerText(), 'You outscored an estimated 98% of players');
+      else {
+        assert.equal(await page.locator('.distribution').count(), 0);
+        assert.equal(await page.locator('#comparison').innerText(), '');
+      }
+      assert.equal(await text(page, 'again'), 'Keep playing');
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { value: data => window.shared = data });
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
+      });
+      await page.click('#copyResult');
+      await page.click('#shareResult');
+      const copied = await page.evaluate(() => window.copied);
+      assert.equal(await page.evaluate(() => window.shared.text), copied);
+      assert.match(copied, /^Flopcast Free play 🎟️\n600\/600/);
+      const hash = new URL(copied.split('\n').at(-1)).hash;
+      assert.deepEqual(decodeFree(hash), { apps: first, guesses: first.map(reviews) });
       await page.click('#again');
       await page.waitForSelector('.reading');
       const state = await save();
@@ -232,6 +269,49 @@ const stories = [
       }
       await page.click('#clearFilters');
       assert.ok(await page.isEnabled('#deal'));
+      // Returning a score to the original sender compares against their
+      // finished six, even if they have already started their next round.
+      await page.goto(server.url + '#' + encodeFree(first, Array(6).fill(0)));
+      await page.waitForSelector('.recapping .duel');
+      assert.match(await text(page, 'recap'), /You win/);
+      // Simulate a recipient who has no history for these six games.
+      await page.evaluate(() => {
+        const state = JSON.parse(localStorage.flopcast);
+        delete state.challenges;
+        localStorage.flopcast = JSON.stringify(state);
+      });
+      await page.goto(server.url + hash);
+      await page.waitForSelector('#home.dare #start');
+      assert.equal(await text(page, 'start'), 'Take the dare');
+      assert.match(await text(page, 'hTitle'), /600/);
+      await page.click('#start');
+      for (let i = 0; i < 6; i++) {
+        await page.waitForSelector('.reading');
+        assert.equal(await page.evaluate(async () => (await import('/state.js')).play.game.id), first[i]);
+        await forecast(page, 0);
+        await page.click('#go');
+        await landed(page);
+        if (i === 0) {
+          await page.reload();
+          await ready(page);
+          assert.equal(await text(page, 'start'), 'Keep going');
+          await page.click('#start');
+        } else await page.click('#next');
+      }
+      await page.waitForSelector('.recapping #keepPlaying');
+      assert.match(await text(page, 'recap'), /Your friend wins/);
+      assert.equal(await page.locator('.row .their').count(), 6);
+      assert.deepEqual((await save()).free, state.free);
+      assert.deepEqual((await save()).g, [100]);
+      assert.equal((await save()).streak, 0);
+      await page.reload();
+      await page.waitForSelector('.recapping .duel');
+      await page.click('#daily');
+      assert.equal(await text(page, 'start'), 'Keep going');
+      assert.equal(new URL(page.url()).hash, '');
+      await page.goto(server.url + hash.replace(first[0], '999999999'));
+      await page.waitForSelector('#home [role=alert]');
+      assert.equal(await text(page, 'start'), 'Keep going');
     },
     { reducedMotion: 'reduce' },
   ]),
@@ -239,6 +319,15 @@ const stories = [
     'day',
     async ({ page, server, shot }) => {
       let offline = true;
+      const queries = [];
+      await page.route('**/api/query', route => {
+        const { path } = route.request().postDataJSON();
+        queries.push(path);
+        if (path === 'guesses:histogram') return route.fulfill({ json: {
+          status: 'success', value: { bars: [2], tiers: [1, 0, 0, 0, 0, 1] }, logLines: [],
+        } });
+        return route.continue();
+      });
       await page.route('**/api/mutation', r => (offline ? r.abort() : r.continue()));
       await page.goto(server.url);
       await ready(page);
@@ -316,7 +405,9 @@ const stories = [
       await page.waitForSelector('#recap:not([hidden])');
       const words = await text(page, 'recap');
       assert.ok(words.startsWith(`${TOTAL} / 600`), words);
-      await page.waitForSelector('.standing:text("Higher than 78%")');
+      // At 350, 42 of 64 equally likely zero-or-100 combinations score lower.
+      assert.equal(await page.locator('.standing').innerText(), 'You outscored an estimated 66% of players');
+      assert.ok(!queries.includes('guesses:scores'));
       assert.equal(await page.locator('.distribution b').innerText().then(s => s.toLowerCase()), 'you');
       assert.doesNotMatch(words, /of 6 called/);
       assert.equal(await page.locator('#recap input').count(), 0);
@@ -334,7 +425,10 @@ const stories = [
         assert.equal(await details.locator('h2').innerText(), await rows.nth(i).locator('b').first().innerText());
         assert.equal(await details.locator('.detail-how .mine span').innerText(), 'You ' + GUESSES[i].toLocaleString('en-US'));
         assert.ok(await details.evaluate(e => e.scrollWidth <= e.clientWidth));
-        if (!i) await shot('details');
+        if (!i) {
+          assert.equal(await details.locator('.detail-comparison').innerText(), 'You were closer than 50% of players');
+          await shot('details');
+        }
       }
       await page.keyboard.press('ArrowLeft');
       assert.equal(await details.locator('h2').innerText(), await rows.nth(4).locator('b').first().innerText());
@@ -408,7 +502,7 @@ const stories = [
         await forecast(page, guess);
         await page.click('#go');
         await landed(page);
-        if (!i) assert.match(await text(page, 'comparison'), /You beat 3 of 4 guesses/);
+        if (!i) assert.equal(await page.locator('#comparison b').innerText(), 'You were closer than 75% of players');
         assert.match(await text(page, 'comparison'), /lead|trail|Tied overall/);
         await page.click('#next');
       }
@@ -455,13 +549,15 @@ const stories = [
 ];
 
 // The fullest and emptiest launches, through the preview's shortcuts.
-// Within a launch everyone must stay one size, in every frame from the first guest to the result. Only the camera may zoom, and it moves everything.
+// Within a launch everyone must stay one size, in every frame from the first guest to the result. Only the forecast miniature scales up.
 const crowds = [
   [20, 2000],
   [100, 2000],
   [300, 30000],
   [100000, 250000],
   [3000, 14],
+  [50000, 1200],
+  [10000, 800],
   [1200, 150],
   [300, 87],
   [600, 350],
@@ -506,6 +602,13 @@ const crowds = [
     await page.waitForTimeout(3500);
     const scales = await page.evaluate(() => [...window.projections]);
     assert.ok(scales.length > 2 && scales.at(-1) === 1 && scales.every((s, i) => !i || s > scales[i - 1]), 'venue scale: ' + scales);
+    const venue = () => page.evaluate(async () => {
+      const { World } = await import('/world/world.js');
+      const { camera } = await import('/world/canvas.js');
+      const { x, w, top } = World.venue();
+      return { x, w, top, ground: camera.g, scale: camera.venueScale };
+    });
+    const launched = await venue();
     const live = await page.evaluate(() => ({
       count: Number(document.querySelector('#count').textContent.replaceAll(',', '')),
       tier: Number(document.querySelector('#lamps .on')?.dataset.tier),
@@ -531,6 +634,9 @@ const crowds = [
       await page.waitForFunction(() => window.testScene.burstAt != null);
       await page.waitForTimeout(220);
       await shot('spill');
+    } else if (guess === 3000) {
+      await page.waitForFunction(() => window.testScene.dim > 0);
+      assert.equal(await text(page, 'count'), String(count));
     } else if (guess) await page.click('#skip');
     else if (!count) {
       await page.waitForFunction(() => window.testScene.tumbleweed != null);
@@ -542,6 +648,8 @@ const crowds = [
     await page.waitForTimeout(1300);
     assert.equal(await text(page, 'count'), count.toLocaleString('en-US'));
     const result = outcome(guess, count);
+    const dim = await page.evaluate(() => window.testScene.dim);
+    assert.equal(dim, guess > count && result.tier < 3 ? 1 - count / guess : 0);
     assert.ok(await page.isVisible('#finalSign #marquee'));
     assert.equal(await text(page, 'finalCount'), count.toLocaleString('en-US'));
     assert.equal(await text(page, 'forecast'), guess.toLocaleString('en-US'));
@@ -556,16 +664,40 @@ const crowds = [
     assert.equal(await page.evaluate(() => window.testScene.party), result.tier >= 4);
     assert.equal(await text(page, 'tier'), result.jackpot ? 'Called it exactly' : result.name);
     assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#tier')).fontSize) > parseFloat(getComputedStyle(document.querySelector('#count')).fontSize)));
-    const sizes = await page.evaluate(() => [...window.sizes]),
-      zoom = await page.evaluate(async () => (await import('/world/canvas.js')).camera.z);
+    const sizes = await page.evaluate(() => [...window.sizes]);
     assert.equal(sizes.length, 1, 'people changed size: ' + sizes);
-    assert.ok(guess > count && result.tier < 4 ? zoom > (result.tier === 0 ? 1.5 : 1) : zoom === 1, 'zoom: ' + zoom);
+    const resultVenue = await venue();
+    assert.ok(board.y + board.height <= resultVenue.top, 'marquee covers venue');
+    assert.equal(resultVenue.scale, 1);
+    assert.equal(resultVenue.w, launched.w, 'venue resized on reveal');
+    assert.ok(resultVenue.x >= 0 && resultVenue.x + resultVenue.w <= page.viewportSize().width);
+    if (page.viewportSize().width >= 700) assert.ok(resultVenue.x + resultVenue.w <= card.x);
+    else assert.ok(resultVenue.ground <= card.y);
     if (page.viewportSize().width >= 700) {
       const next = await page.locator('#next').boundingBox();
       const x = launch.x + launch.width / 2, y = launch.y + launch.height / 2;
       assert.ok(x >= next.x && x <= next.x + next.width && y >= next.y && y <= next.y + next.height, 'Next moved away from Launch');
     }
     await shot('result');
+    if (guess === 600) {
+      const seating = await page.evaluate(async () => {
+        const { planSeats } = await import('/world/seats.js');
+        const plan = planSeats(600, 480, 160);
+        const { order, rank, X, Y, w, rows, cols, py } = plan;
+        const distance = seats => seats.reduce((sum, i) =>
+          sum + Math.hypot(X[i] / w, (Y[i] / py - .5) / rows + .43), 0) / seats.length;
+        const contiguous = order.filter((i, j) => j && Math.abs(i - order[j - 1]) === 1 &&
+          Math.floor(i / cols) === Math.floor(order[j - 1] / cols)).length;
+        planSeats(10, 200, 80);
+        const rebuilt = planSeats(600, 480, 160);
+        return {
+          stable: order.every((seat, i) => rank[seat] === i && rebuilt.order[i] === seat),
+          centered: distance(order.slice(0, 100)) < distance(order.slice(-100)) * .6,
+          adjacent: contiguous / order.length,
+        };
+      });
+      assert.ok(seating.stable && seating.centered && seating.adjacent > .35, JSON.stringify(seating));
+    }
   },
 ]);
 

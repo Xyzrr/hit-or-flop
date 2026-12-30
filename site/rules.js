@@ -58,16 +58,36 @@ const INV = (() => {
   for (let i = 0; i < 8; i++) x = (((x * (2n - A * x)) % M) + M) % M;
   return x;
 })();
-export const encode = (day, g, name) => {
+function packGuesses(g) {
   let n = 0n;
   for (const v of g) n = n * N + BigInt(v);
-  return `dare-${day}-${((n * A + B) % M).toString(36)}${name ? '-' + name : ''}`;
+  return ((n * A + B) % M).toString(36);
+}
+export const encode = (day, g, name) => {
+  return `dare-${day}-${packGuesses(g)}${name ? '-' + name : ''}`;
 };
 export function decode(hash) {
   const m = /^#?dare-(\d{1,4})-([a-z0-9]{1,24})(?:-([A-Za-z0-9]{1,14}))?$/.exec(hash);
   if (!m) return null;
+  const guesses = unpackGuesses(m[2]);
+  return guesses && { day: +m[1], name: m[3] || '', guesses };
+}
+
+// Free play has no day identifier. Carry the ordered Steam app IDs in the
+// fragment so a challenge never depends on random draws or filter settings.
+export const encodeFree = (apps, guesses) => `free1-${apps.join('.')}-${packGuesses(guesses)}`;
+export function decodeFree(hash) {
+  const m = /^#?free1-([1-9]\d{0,9}(?:\.[1-9]\d{0,9}){5})-([a-z0-9]{1,24})$/.exec(hash);
+  if (!m) return null;
+  const apps = m[1].split('.');
+  if (new Set(apps).size !== 6) return null;
+  const guesses = unpackGuesses(m[2]);
+  return guesses && { apps, guesses };
+}
+
+function unpackGuesses(code) {
   let n = 0n;
-  for (const c of m[2]) n = n * 36n + BigInt(parseInt(c, 36));
+  for (const c of code) n = n * 36n + BigInt(parseInt(c, 36));
   if (n >= M) return null;
   n = ((((n - B) * INV) % M) + M) % M;
   if (n >= N ** 6n) return null;
@@ -76,7 +96,7 @@ export function decode(hash) {
     g.unshift(Number(n % N));
     n /= N;
   }
-  return { day: +m[1], name: m[3] || '', guesses: g };
+  return g;
 }
 
 // Innermost first. A tier includes every better score, even for tiny guesses.
@@ -92,8 +112,32 @@ export function scoreBands(guess) {
   }).reverse();
 }
 
-// Each bin is five points. Until there are enough completed rounds, combine
-// the six independent score distributions without inventing player records.
+// Both per-game tier counts and round probabilities use strictly lower
+// scores. Reserve the 100th percentile for beating the entire distribution.
+export function percentile(bins, index) {
+  const total = bins?.reduce((sum, n) => sum + n, 0);
+  if (!total) return null;
+  const lower = bins.slice(0, index).reduce((sum, n) => sum + n, 0);
+  if (!lower) return 0;
+  if (lower === total) return 100;
+  const share = 100 * lower / total;
+  return share < 1 ? share : Math.min(99, Math.round(share));
+}
+
+export function comparisonText(bins, index, estimated = false) {
+  const p = percentile(bins, index);
+  if (p == null) return null;
+  if (estimated) {
+    if (p < 1) return 'We estimate fewer than 1% of players scored lower';
+    return `You outscored an estimated ${p}% of players`;
+  }
+  if (p === 0) return 'Everyone scored the same or higher';
+  if (p < 1) return 'Fewer than 1% of players scored lower';
+  return `You were closer than ${p}% of players`;
+}
+
+// Combine independent per-game score distributions in five-point bins.
+// Normalize each game separately so popular games don't carry extra weight.
 export function estimate(samples) {
   let totals = [1];
   for (const sample of samples) {

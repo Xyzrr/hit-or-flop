@@ -85,13 +85,6 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
     : [];
   const pages = new Map(extras.map(({ page }) => [page.app, page]));
   const answers = {
-    // Demo scores for the local recap. The cached pages only have per-game bars.
-    'guesses:scores': () => {
-      const bins = Array(121).fill(0);
-      for (const score of [90, 150, 180, 195, 215, 225, 235, 240, 250, 255, 265, 275,
-        280, 285, 290, 300, 300, 310, 320, 325, 335, 350, 360, 380, 400, 425, 470]) bins[score / 5]++;
-      return bins;
-    },
     'daily:get': async ({ day }) => {
       const savedDay = await dayFor(day, exact);
       if (!extras.length) return savedDay;

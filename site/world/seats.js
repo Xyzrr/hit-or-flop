@@ -5,8 +5,39 @@ import { COATS, HAIR, SKIN, drawSeated, groupOf, look } from './people.js';
 let plan = null;
 let planKey = '';
 
+// Friends tend to choose neighboring seats. Rank whole parties once per
+// layout so the order stays put as the count rises or the camera moves.
+function seatingOrder(n, N, cols, rows) {
+  const parties = [];
+  for (let row = 0; row < rows; row++) {
+    const width = Math.min(cols, N - row * cols);
+    for (let col = 0; col < width;) {
+      const start = row * cols + col, seed = n * 31 + start * 7;
+      const roll = noise(seed);
+      const size = Math.min(width - col, roll < .3 ? 1 : roll < .76 ? 2 : roll < .94 ? 3 : 4);
+      // Prefer a clear view near the center, several rows back from the
+      // screen. A few parties head straight for the ends of the rows.
+      const side = Math.abs(2 * col + size - width) / cols;
+      const depth = Math.abs((row + .5) / rows - .43);
+      const aisle = noise(seed + 1) < .09;
+      const distance = Math.hypot(aisle ? 1 - side : side, depth * 1.45);
+      const priority = distance + noise(seed + 2) * .43 + (aisle ? .21 : 0);
+      parties.push({ start, size, priority });
+      col += size;
+    }
+  }
+  parties.sort((a, b) => a.priority - b.priority);
+  const order = new Uint32Array(N);
+  let next = 0;
+  for (const { start, size } of parties) {
+    // The first person through the entrance takes the far seat.
+    for (let i = size - 1; i >= 0; i--) order[next++] = start + i;
+  }
+  return order;
+}
+
 export function planSeats(n, w, h, cap = 0.36) {
-  const k = [n, w, h, camera.ps, view.width, scene.res].join('|');
+  const k = [n, w, h, camera.ps, view.width, cap].join('|');
   if (k === planKey) return plan;
   planKey = k;
   const cell = view.width < 700 ? 3.4 : Math.max(4.2, view.width / 300),
@@ -22,22 +53,19 @@ export function planSeats(n, w, h, cap = 0.36) {
   const px = Math.min(w / cols, a * 1.35),
     py = Math.min(h / rows, a * 1.25),
     X = new Float32Array(N),
-    Y = new Float32Array(N),
-    o = new Float32Array(N);
+    Y = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     const row = Math.floor(i / cols),
       inRow = row === rows - 1 ? N - row * cols : cols;
     X[i] = ((i % cols) - (inRow - 1) / 2) * px;
     Y[i] = -row * py;
-    o[i] = row / rows + Math.abs(X[i] / w) * 1.4 + noise(i + (n % 97));
-  } // the first guests sit at the front, in the middle
-  const order = Uint32Array.from(X.keys()).sort((p, q) => o[p] - o[q]),
+  }
+  const order = seatingOrder(n, N, cols, rows),
     rank = new Uint32Array(N);
   order.forEach((i, j) => (rank[i] = j));
   return (plan = {
     n,
     N,
-    res: scene.res,
     a: Math.min(a, px, py * 1.15),
     py,
     px,
@@ -55,7 +83,7 @@ export function planSeats(n, w, h, cap = 0.36) {
 
 // Past 600 seats, whoever has sat down is stamped on a still picture, so only new arrivals cost anything. Two pictures, so half can bounce while the other half lands.
 function newStills(w, h) {
-  const d = Math.min(devicePixelRatio || 1, 2) * scene.res,
+  const d = Math.min(devicePixelRatio || 1, 2),
     pad = 14,
     mk = () => {
       const m = document.createElement('canvas');

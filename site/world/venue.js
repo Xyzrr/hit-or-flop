@@ -115,6 +115,27 @@ export function drawVenue(t) {
         rect(half - a * 0.21, y - a * 0.3 + th, a * 0.09, a * 0.3 - th, ty ? '#8a5a34' : '#e8c9b8');
       }
     }
+  // The outer sections go dark first. Keep a pool of light over the
+  // audience, with enough contrast to see the unused rows on either side.
+  if (scene.dim) {
+    const reach = scene.dim / 2;
+    const shade = ctx.createLinearGradient(-iw / 2, 0, iw / 2, 0);
+    const dark = 'rgba(16, 11, 40, ' + 0.68 * Math.min(1, scene.dim * 3) + ')';
+    shade.addColorStop(0, dark);
+    shade.addColorStop(reach * 0.78, dark);
+    shade.addColorStop(reach, '#100b2800');
+    shade.addColorStop(1 - reach, '#100b2800');
+    shade.addColorStop(1 - reach * 0.78, dark);
+    shade.addColorStop(1, dark);
+    const height = ty === 4 ? seatH : wall;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-iw / 2, -height, iw, height);
+    if (ty !== 4) ctx.rect(-sc.w / 2, -wall + sc.top, sc.w, sc.h);
+    ctx.clip('evenodd');
+    rect(-iw / 2, -height, iw, height, shade);
+    ctx.restore();
+  }
   if (scene.lastSeat && t < scene.wave + 350 && P.N) {
     const i = P.order[P.N - 1], x = P.X[i], y = P.Y[i] - drop - a * 0.4;
     const k = t - scene.wave, r = Math.max(5, a * 0.6);
@@ -225,6 +246,7 @@ function drawDecor(ty, w, z, wt, t, screenWidth) {
   }
   if (ty === 3)
     for (let i = 0; i < 4; i++) {
+      if (scene.dim > (i === 0 || i === 3 ? 0.2 : 0.55)) continue;
       const x = (i - 1.5) * w * 0.24,
         s = Math.sin(t / 900 + i * 1.8) * w * 0.1;
       ctx.fillStyle = ['#ffd96830', '#ff8fa330', '#8fe0ea30', '#ffd96830'][i];
@@ -298,7 +320,7 @@ function drawShell(ty, K, w, wall, h, roof, wt, lift, jig, bulge, t) {
     for (const m of [-1, 1]) {
       const lx = m * X * 1.04;
       festivalTower(lx, h + lift, t);
-      if (camera.n > 0) {
+      if (camera.n > 0 && scene.dim < 0.5) {
         ctx.save();
         ctx.globalAlpha = camera.n;
         ctx.fillStyle = '#fff4ea16';

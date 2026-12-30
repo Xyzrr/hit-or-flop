@@ -1,11 +1,11 @@
 import { languageGroups } from './languages.js';
 import { setMarquee, lightMarquee } from './marquee.js';
-import { dayNumber, isDone, play, resultMood, saved, sendGuesses, setMode, store } from './state.js';
+import { dayNumber, isDone, play, resultMood, saveRound, saved, sendGuesses, setMode, store } from './state.js';
 import { $, bodyClass, calm, view, wait } from './dom.js';
 import { Sound } from './sound.js';
 import { height, num, outcome, valueAt } from './rules.js';
 import { land } from './result.js';
-import { camera, scene } from './world/canvas.js';
+import { camera, houseDim, scene } from './world/canvas.js';
 import { boxes, cameraNow, showTotal } from './layout.js';
 import { World } from './world/world.js';
 import { beats } from './history.js';
@@ -21,9 +21,7 @@ export async function commit() {
   scene.arrivals = new Float64Array(play.outcome.count);
   play.startedAt = performance.now();
   play.run.g.push(play.guess);
-  if (play.free) saved.free.g = [...play.run.g];
-  else if (play.archived) saved.history[play.day.day] = [...play.run.g];
-  else saved.g = [...play.run.g];
+  saveRound();
   saved.unsent.push({ app: play.game.id, reviews: play.guess });
   if (!play.free && !play.archived && isDone()) {
     const t = dayNumber();
@@ -153,6 +151,8 @@ function climb(my, steps) {
     let v = 0;
     if (ended) {
       scene.moving = false;
+      // Only dim after the final arrival. A lull can still hide another rush.
+      scene.dim = Math.min(houseDim(play.outcome), scene.dim + dt * 2.5);
       if (!play.guess && !play.outcome.count) {
         scene.tumbleweed = -30 + (view.width + 60) * (2.1 - ended) / 2.1;
       }

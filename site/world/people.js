@@ -14,7 +14,7 @@ export const look = (id, group = groupOf(id)) => guestLook(id, group?.name);
 
 export function peopleSprites(size, back, color) {
   const d = Math.min(devicePixelRatio || 1, 2),
-    z = Math.max(3, Math.round(size * d * scene.res)),
+    z = Math.max(3, Math.round(size * d)),
     key = (back ? -z : z) + (color || '');
   let q = sheets.get(key);
   if (q) return q;

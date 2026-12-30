@@ -165,6 +165,38 @@ async function draw(f, id) {
   const picks = shuffled(pickSix(fresh, mix));
   return Promise.all(picks.map(({ g, p }) => Data.game(g, saved.player, p)));
 }
+// Resumes and challenges must use exactly the requested games, in order.
+async function loadLineup(apps) {
+  const rows = apps.map(app => catalog.find(g => g.app === app));
+  if (rows.some(g => !g)) return null;
+  return Promise.all(rows.map(g => Data.game(g, saved.player)));
+}
+
+function clearChallenge() {
+  if (play.challenge) history.replaceState(null, '', location.pathname + location.search);
+  play.challenge = null;
+}
+
+function enterFree(games, challenge = null) {
+  if (!challenge) clearChallenge();
+  play.challenge = challenge;
+  play.page?.stop();
+  play.free = true;
+  $('daily').ariaPressed = 'false';
+  $('freeplay').ariaPressed = 'true';
+  $('freeplay').ariaLabel = 'Free play filters';
+  play.games = games;
+  play.facts = Object.fromEntries(games.map(g => [g.id, g.facts]));
+}
+
+export async function openChallenge(challenge) {
+  await load();
+  const games = await loadLineup(challenge.apps);
+  if (!games) return false;
+  enterFree(games, challenge);
+  return true;
+}
+
 async function start(resume = false) {
   const id = ++request;
   const f = resume ? saved.free.filters : filters();
@@ -175,12 +207,7 @@ async function start(resume = false) {
   if ($('again')) $('again').textContent = 'Picking games…';
   try {
     await load();
-    const games = resume
-      ? await Promise.all(saved.free.apps.map(app => {
-          const g = catalog.find(x => x.app === app);
-          return g && Data.game(g, saved.player);
-        }))
-      : await draw(f, id);
+    const games = resume ? await loadLineup(saved.free.apps) : await draw(f, id);
     if (id !== request) return;
     if (games === 'more') {
       $('matches').textContent = 'Few matches so far. Broaden your filters or keep looking.';
@@ -204,13 +231,7 @@ async function start(resume = false) {
       store();
     }
     dialog.close();
-    play.page?.stop();
-    play.free = true;
-    $('daily').ariaPressed = 'false';
-    $('freeplay').ariaPressed = 'true';
-    $('freeplay').ariaLabel = 'Free play filters';
-    play.games = games;
-    play.facts = Object.fromEntries(games.map(g => [g.id, g.facts]));
+    enterFree(games);
     play.run = { g: [...saved.free.g], i: saved.free.g.length };
     Sound.start();
     readPage();
@@ -220,7 +241,7 @@ async function start(resume = false) {
     $('matches').textContent = 'Couldn’t load games. Try again.';
   } finally {
     if (id === request && $('choices').disabled) busy(false);
-    if ($('again')) $('again').textContent = 'Play another six';
+    if ($('again')) $('again').textContent = 'Keep playing';
   }
 }
 export function playAgain() {
@@ -229,6 +250,7 @@ export function playAgain() {
   start();
 }
 export function leaveFree() {
+  clearChallenge();
   request++;
   busy(false);
   dialog.close();

@@ -1072,7 +1072,7 @@ dialog .go {
 }
 .dareBox .go { padding-inline: 10px; }
 #shareResult { background: var(--ink); box-shadow: 0 4px 0 #17061a; }
-#keepPlaying {
+#keepPlaying, #again {
   width: 100%;
   margin-bottom: 22px;
   background: #9ce6da;
@@ -1080,7 +1080,8 @@ dialog .go {
   box-shadow: 0 4px 0 var(--actual);
 }
 #shareResult:active, #keepPlaying:active { box-shadow: none; }
-.shareStatus, .dareBox .note { grid-column: 1 / -1; }
+.challengeTitle, .shareStatus, .dareBox .note { grid-column: 1 / -1; }
+.challengeTitle { text-align: center; }
 .shareStatus { text-align: center; font-weight: 700; color: var(--actual); }
 .shareStatus:empty { display: none; }
 .note {
@@ -1350,7 +1351,7 @@ dialog .go {
 }
 @media (max-width: 699px) {
   .landed #panel {
-    max-height: 56vh;
+    max-height: min(56vh, max(160px, 100dvh - 284px));
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -1458,7 +1459,8 @@ dialog .go {
 }
 #filters .go:disabled, #again:disabled { background: #69485e; color: white; }
 #restart, #again + button { display: block; margin: 10px auto 0; }
-#again { width: 100%; margin-top: 12px; }
+#again { margin-bottom: 0; }
+.freeActions { margin-bottom: 22px; }
 #filters :focus-visible { outline-color: var(--ink); }
 @media (max-width: 699px) {
   #modes { font-size: 14px; }
