@@ -109,6 +109,28 @@ The automatic planner and the lineup importer require demos for all six slots. I
 
 `npm test` plays all this through against a made-up Steam.
 
+### Draft Behind the game notes locally
+
+The offline researcher uses Claude Code signed in with Sonnet 5.6 and WebSearch. It runs independently of the simulated guesser. Use an unpacked Convex export and the Steam cache in `../hit-or-flop-fill/raw` (override with `--raw`). The first command lists counts without calling Claude. Running research uses up to three workers and a CLI budget setting of $1 per game.
+
+    node marketing/run.mjs <export> --limit 6
+    node marketing/run.mjs <export> --limit 6 --run
+    node marketing/report.mjs added/marketing
+
+Open `added/marketing/comparison.html`. Check each source, title, date, and claim against the linked material before importing. Web dates and excerpts are model-reported. The URL check only confirms that a link appeared in search output. Prior-game review counts come from the local Steam index at collection time. Inspect for spoilers and misleading omissions. Keep the JSON files to resume without repeating completed requests.
+
+For a before/after comparison of existing notes, use `--sample 123,456 --limit 2 --out added/marketing-sample --run` with actual app IDs outside the export's Daily lineups. Run the report command with that directory. Samples cannot be approved.
+
+To recheck first-pass web clues and compare both versions, add `--previous added/marketing-sample` and choose a different `--out` directory for the same sample IDs. The researcher builds a fresh baseline from the Steam cache. It counts recorded announcements before first release, looks up earlier games and demo dates, and treats keyword matches as leads. Sonnet chooses which facts to prioritize. The script inserts numeric clues from the baseline directly.
+
+Sonnet gets every recorded pre-launch Steam title with a date and ID, plus selected linked excerpts. Spoiler titles are withheld. Sonnet classifies each post by primary topic. The script counts each ID once, keeps unclear or missing labels in the denominator and uses a lower bound for feeds that hit the collection limit. Check the title and topic list in the report before approving.
+
+The researcher also looks for direct pre-release statements about project staffing, studio headcount, time in development and disclosed development budgets. Check the scope and date before approving. A studio headcount does not establish the project team size. Funding goals and estimates are excluded. The `development` field retains supporting details even if the 280-character note cannot fit them. For samples with a matching v2 research record, `--previous` reuses the marketing pass and spends the new searches on development only.
+
+Each JSON record separates `marketing` from `reception`. Third-party attention and uncertain outreach stay in the latter. Coverage carried forward from a prior run without fresh corroboration is marked unverified. Search results can contain spoilers, so keep the audit files and report private.
+
+For new notes, use a fresh export and explicitly select reviewed app IDs with `node marketing/run.mjs <export> --approve 123,456`. This replaces `added/marketing/approved.jsonl` for the existing `load.mjs notes` importer. The researcher never writes to Convex.
+
 ## Safe to stream
 
 `added/unsafe.jsonl` in the data folder lists games with sexual content or nudity, one `{"app", "why"}` per line. `daily.mjs` doesn't pick them, and `games:list` leaves them out.

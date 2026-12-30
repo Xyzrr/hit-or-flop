@@ -31,6 +31,7 @@ test('phone notes lead with past review counts, open on demand and start closed 
     await page.goto(server.url);
     await page.locator('#start').click();
     expect(await page.locator('#memoText').textContent()).toMatch(/^Published by Doug Veira Dev.*\(1\)\. Demo 20 months/);
+    expect(await page.locator('#memo h2').textContent()).toBe('Behind the game');
     const closed = await height();
     expect(closed).toBeLessThan(100);
     await page.locator('#memoText').click(); // anywhere on the note works
