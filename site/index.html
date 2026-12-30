@@ -2,14 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><title>Flopcast</title>
 <meta name="description" content="Six Steam games a day. Guess how many reviews each one got.">
 <meta property="og:title" content="Flopcast"><meta property="og:description" content="Six Steam games a day. Guess how many reviews each one got.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%2366c0f4' d='M1 10h4v5H1zM6 6h4v9H6z'/><path fill='%23a4d007' d='M11 1h4v14h-4z'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%2332102a' d='M1 10h4v5H1zM6 6h4v9H6z'/><path fill='%23ffd968' d='M11 1h4v14h-4z'/></svg>">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600;700;800&family=Yeseva+One&display=swap">
 <link rel="stylesheet" href="style.css"></head>
 <body class="home">
 <canvas id="world" aria-hidden="true"></canvas><canvas id="crowd" aria-hidden="true"></canvas>
-<div id="sign" aria-hidden="true"><b id="signNum"></b><span>reviews</span><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z"/></svg></div>
-<header id="bar"><p id="total"><b id="sum">0</b> / 600</p><button id="mute" class="icon"></button></header>
+<button id="sign" aria-label="Enter an exact review count" aria-haspopup="dialog"><b id="signNum"></b><span>reviews</span><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z"/></svg></button>
+<header id="bar"><p id="total"><b id="sum">0</b> / 600</p><button id="skip">Skip reveal <span aria-hidden="true">›</span></button><button id="mute" class="icon"></button></header>
 
 <main id="home"><h1 id="hTitle">Flopcast</h1><p id="hText"></p><button id="start" class="go"></button><p id="hNote"></p></main>
 
@@ -20,12 +20,16 @@
 <aside id="memo"><svg viewBox="0 0 24 60" aria-hidden="true"><path d="M7 16v30a5 5 0 0 0 10 0V11a7 7 0 0 0-14 0v34"/></svg><h2>Marketing notes</h2><p id="memoText"></p></aside>
 
 <section id="panel" aria-live="off"><p id="when"></p><div id="big"><b id="count">0</b><span id="unit">reviews</span><span id="mood" hidden><svg viewBox="0 0 24 24" aria-label="positive" role="img"><path d="M2 10h4v11H2zM8 21V10l4-8c2 0 3 1.500 2.600 3.400L14 9h6c1.500 0 2.300 1.200 2 2.600l-1.700 7.600C20 20.300 19.200 21 18 21z"/></svg><b></b></span></div>
+  <div id="marquee">
+    <div id="lamps" aria-hidden="true"></div>
+    <div id="plate">You <b id="forecast"></b></div>
+  </div>
   <div id="verdict"><div id="how" role="img"></div><p id="score"><span id="tier"></span><span id="pay"></span></p><button id="next" class="go"></button><div id="stats"></div><div id="past"></div><p class="links"><a id="steam" target="_blank" rel="noreferrer">View on Steam</a></p></div></section>
 <div id="jack" aria-hidden="true"><b></b><span>To the exact review.</span></div>
 <p id="sr" role="status"></p>
 
 <div id="recap" hidden></div>
-<dialog id="exact"><form method="dialog"><label for="exactIn">Your forecast</label><input id="exactIn" inputmode="numeric" autocomplete="off" maxlength="7"><button class="go">OK</button></form></dialog>
+<dialog id="exact"><form method="dialog"><label for="exactIn">Your forecast</label><input id="exactIn" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="0 to 100,000" required><button class="go">Set forecast</button></form></dialog>
 <canvas id="fx" aria-hidden="true"></canvas>
 <script src="hls.min.js"></script><script src="convex.js"></script><script src="config.js"></script><script type="module" src="app.js"></script>
 </body></html>

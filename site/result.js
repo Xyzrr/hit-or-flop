@@ -37,7 +37,7 @@ function drawChart(o, rv) {
   });
   if (all) add('small', '', {}, `${num(all)} guess${all === 1 ? '' : 'es'}`);
   add('u', '', { left: Math.min(a, b) + '%', width: Math.abs(a - b) + '%' });
-  add('i', 'real', { left: b + '%' });
+  add('i', o.count > TOP ? 'real beyond' : 'real', { left: b + '%' });
   const mark = (c, p, t) => {
     const m = add('i', c, { left: p + '%' }),
       l = el('span', '', t);
@@ -105,18 +105,24 @@ export function land() {
   setMode('result');
   $('jack').className = '';
   scene.flame = false;
+  scene.tumbleweed = null;
   scene.moving = false;
   camera.up = 0;
   play.page.reveal();
   showCount(o.count);
+  $('count').dataset.tier = o.tier;
+  $('big').style.setProperty('--digits', Math.max(4, num(o.count).length));
   scene.seats = o.guess;
   scene.last = 2;
+  scene.marquee = !calm && o.tier === 5 ? 2 : 0;
   scene.res = closeUp(o);
   if (o.low && o.tier < 4) scene.burst = true;
   $('signNum').textContent = num(o.guess);
   scene.balloon = !o.low && o.tier < 3;
   scene.walk = null;
   $('tier').textContent = o.jackpot ? 'Called it exactly' : o.name;
+  $('score').dataset.tier = o.tier;
+  $('score').classList.toggle('win', o.tier >= 4);
   $('pay').textContent = `+${o.pts}`;
   const rv = play.rival ? outcome(play.rival.guesses[i], o.count) : null;
   drawChart(o, rv);
@@ -128,11 +134,12 @@ export function land() {
   scene.lit = 1;
   showTotal();
   boxes();
-  World.go(cameraNow(), calm || !first ? 0 : scene.res > 1 ? 1000 : view.phone ? 450 : 0);
+  World.go(cameraNow(), calm || !first ? 0 : scene.res > 1 ? 1000 : 450);
   World.live(!calm);
   $('sr').textContent = `${num(o.count)} reviews. You forecast ${num(o.guess)}. ${o.how} ${o.name}, ${o.pts} points.`;
   $('next').focus({ preventScroll: true });
   if (!first) return;
+  if (!calm && scene.party && !scene.wave) scene.wave = performance.now();
   tally(o.pts, my);
   if (calm) return;
   if (!o.jackpot) Sound.land[o.tier]();
@@ -176,10 +183,15 @@ $('next').onclick = () => {
 async function tally(d, my) {
   const a = total(1);
   if (calm || !d) return showTotal(a + d);
-  await wait(500);
+  const ms = 300 + d * 6;
+  if (d >= 75) {
+    await wait(220);
+    if (my !== play.token) return;
+    Effects.payout($('pay').getBoundingClientRect(), $('sum').getBoundingClientRect(), d, ms);
+    await wait(280);
+  } else await wait(500);
   if (my !== play.token) return;
-  const t0 = performance.now(),
-    ms = 300 + d * 6;
+  const t0 = performance.now();
   let last = a;
   $('total').className = 'pop';
   const go = () => {
@@ -193,7 +205,7 @@ async function tally(d, my) {
     }
     if (k < 1) requestAnimationFrame(go);
     else {
-      $('total').className = '';
+      $('total').className = d >= 75 ? 'banked' : '';
       Sound.ding();
     }
   };

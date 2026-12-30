@@ -1,3 +1,4 @@
+import { setMarquee, lightMarquee } from './marquee.js';
 import { dayNumber, isDone, play, saved, sendGuesses, setMode, store } from './state.js';
 import { $, bodyClass, calm, view, wait } from './dom.js';
 import { Sound } from './sound.js';
@@ -38,7 +39,7 @@ export async function commit() {
   bodyClass.add('stamped');
   Sound.stamp();
   $('file').classList.add('jolt');
-  await wait(680);
+  await wait(520);
   $('file').classList.remove('jolt');
   if (my !== play.token) return;
   setMode('launch');
@@ -48,14 +49,23 @@ export async function commit() {
   scene.count = 0;
   showWhen('');
   showLiked(null);
+  setMarquee(play.guess);
   showCount(0);
   showTotal();
   boxes();
   World.live(true);
-  World.go(cameraNow(), 1000);
-  await wait(1150);
+  World.go(cameraNow(), 920);
+  await wait(820);
   if (my !== play.token) return;
   Sound.doors();
+  const doors = performance.now();
+  const illuminate = t => {
+    if (my !== play.token) return;
+    const k = Math.min(1, Math.max(0, (t - doors - 180) / 370));
+    scene.lit = k * k * (3 - 2 * k);
+    if (k < 1) requestAnimationFrame(illuminate);
+  };
+  requestAnimationFrame(illuminate);
   await wait(560);
   if (my !== play.token) return;
   climb(my);
@@ -63,9 +73,9 @@ export async function commit() {
 
 export const showCount = v => {
   scene.count = v;
+  if (play.mode === 'launch') lightMarquee(v, false);
   const t = num(v);
   $('count').textContent = t;
-  $('big').style.setProperty('--len', Math.max(3, t.length));
   $('unit').textContent = v === 1 ? 'review' : 'reviews';
 };
 
@@ -78,7 +88,7 @@ export const showLiked = p => {
 
 const showWhen = t => {
   const e = $('when');
-  e.textContent = t;
+  e.textContent = t || 'Launch night';
   e.className = '';
   void e.offsetWidth;
   e.className = 'pop' + (t.length > 12 ? ' long' : '');
@@ -110,19 +120,16 @@ function climb(my) {
     p = 0;
     h0 = height(x.from);
     h1 = height(x.to);
-    dur = any ? 0.6 + (h1 - h0) * 2.5 : 0.3;
+    dur = any ? 0.6 + (h1 - h0) * 3.5 : 0.3;
     wait = travel + 0.25;
     scene.walk = any ? { from: x.from, n: x.to - x.from, dur, travel } : null;
     scene.step = -wait / dur;
     showWhen(x.label);
     if (i) Sound.bell();
-    else showLiked(null);
     if (any) Sound.walk(x.to - x.from);
   };
   begin();
-  setTimeout(() => {
-    if (my === play.token) scene.lit = 1;
-  }, 420);
+
   const frame = t => {
     if (my !== play.token) {
       Sound.motorOff();
@@ -133,6 +140,9 @@ function climb(my) {
     let v = 0;
     if (ended) {
       scene.moving = false;
+      if (!play.guess && !play.outcome.count) {
+        scene.tumbleweed = -30 + (view.width + 60) * (2.1 - ended) / 2.1;
+      }
       if ((ended -= dt) <= 0) {
         Sound.motorOff();
         return play.outcome.jackpot ? jackpot(my) : land();
@@ -145,21 +155,27 @@ function climb(my) {
       scene.moving = false;
       if ((lull -= dt) <= 0) begin();
     } else {
-      let q = dt / Math.max(0.02, dur);
-      const d = mark - s,
-        rise = h1 - h0;
-      if (rise > 0 && d > -0.004 && d < 0.022) q = Math.min(q, (0.07 * dt) / rise);
-      if (rise > 0 && p > 0.85 && rise > 0.05) q *= 0.45;
-      p = Math.min(1, p + q);
+      const rise = h1 - h0;
+      // Coast to a stop only at the end of a beat. Passing a score boundary
+      // never changes speed, whether the count falls short or overshoots.
+      const remaining = 1 - p;
+      const speed = Math.min(1, Math.sqrt(remaining / 0.18));
+      p = Math.min(1, p + speed * dt / dur);
       scene.step = p;
       const s1 = h0 + rise * p;
       v = (s1 - s) / dt;
       s = s1;
       scene.moving = rise > 0;
-      if (p >= 0.5 || h1 === h0) showLiked(steps[i].pct);
       if (p >= 1) {
         if (i === steps.length - 1) {
+          // Hold the final empty seat for a beat before an exact sellout.
           ended = 0.9;
+          if (!play.guess && !play.outcome.count) ended = 2.1;
+          if (play.outcome.exact && scene.count < play.guess) {
+            scene.lastSeat = t;
+            ended += 0.32;
+          }
+          if (play.outcome.tier >= 4) scene.wave = t + (scene.lastSeat ? 320 : 0);
           Sound.hush();
         } else {
           lull = 1.15;
@@ -170,11 +186,12 @@ function climb(my) {
     }
     const x = steps[i],
       val = ended
-        ? play.outcome.count
+        ? play.outcome.count - (scene.lastSeat && t < scene.wave ? 1 : 0)
         : s >= h1 - 1e-9 && p >= 1
           ? x.to
           : Math.max(scene.count, Math.min(x.to, Math.floor(valueAt(s) + 1e-6)));
     if (val !== scene.count) showCount(val);
+    if (ended && val === play.outcome.count && scene.marquee === 1) lightMarquee(val, true);
     if (s * 26 > step + 1) {
       step = Math.floor(s * 26);
       Sound.count(s);
@@ -198,20 +215,22 @@ function climb(my) {
 
 function burst() {
   scene.burst = true;
-  scene.shake = 16;
+  scene.burstAt = performance.now();
   Sound.burst();
   const b = World.venue();
-  Effects.smoke(b.x + b.w, camera.g - b.h * 0.35, 26);
-  Effects.smoke(b.x, camera.g - b.h * 0.35, 14);
+  if (scene.seats) {
+    Effects.smoke(b.x + b.w, camera.g - b.h * 0.27, 12, 1);
+    Effects.smoke(b.x, camera.g - b.h * 0.27, 12, -1);
+  }
 }
 
 // The exact review count, on a game with 100 or more. The whole party takes off.
 async function jackpot(my) {
   scene.party = true;
-  await wait(500);
+  await wait(300);
   if (my !== play.token) return;
   Sound.heart(0.9);
-  await wait(700);
+  await wait(460);
   if (my !== play.token) return;
   showCount(play.outcome.count);
   scene.flame = true;
@@ -232,7 +251,7 @@ async function jackpot(my) {
         };
       go();
     });
-  await anim(1250, k => {
+  await anim(950, k => {
     C.vx = b0 + (Math.random() - 0.5) * 7;
     C.up = 2;
   });
@@ -244,11 +263,11 @@ async function jackpot(my) {
   $('jack').firstChild.textContent = num(play.outcome.count);
   $('jack').className = 'on';
   Effects.fireworks(view.width / 2, view.height * 0.16);
-  await wait(3000);
+  await wait(2250);
   $('panel').style.visibility = '';
   if (my !== play.token) return;
   $('jack').className = '';
-  await anim(1000, k => (C.up = view.height * 1.5 * (1 - k) ** 2));
+  await anim(820, k => (C.up = view.height * 1.5 * (1 - k) ** 2));
   if (my !== play.token) return;
   C.up = 0;
   Sound.stamp();
@@ -256,13 +275,15 @@ async function jackpot(my) {
   land();
 }
 
-export const skip = () => {
-  if (play.mode === 'launch' && performance.now() - play.startedAt > 900) {
+export const skip = (explicit = false) => {
+  if (play.mode === 'launch' && (explicit || performance.now() - play.startedAt > 900)) {
     $('panel').style.visibility = '';
     land();
   }
 };
 
+$('skip').onclick = () => skip(true);
+
 addEventListener('pointerdown', e => {
-  if (!e.target.closest?.('#mute')) skip();
+  if (!e.target.closest?.('#mute, #skip')) skip();
 });

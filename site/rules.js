@@ -5,11 +5,11 @@ export const CALLED = 3; // a launch counts as "called" from tier 3 up: within 2
 // [closest-within ratio, points, name, share symbol], farthest first. Index = tier 0..5.
 export const TIERS = [
   [Infinity, 0, 'Way off', '⬛'],
-  [15, 15, 'Not close', '🟦'],
-  [5, 30, 'In the area', '🟥'],
-  [2.5, 50, 'Good call', '🟧'],
-  [1.5, 75, 'Great call', '🟨'],
-  [1.15, 100, 'Called it', '🟩'],
+  [15, 15, 'Not close', '🩶'],
+  [5, 30, 'In the area', '🩵'],
+  [2.5, 50, 'Good call', '🟥'],
+  [1.5, 75, 'Great call', '🟪'],
+  [1.15, 100, 'Called it', '🟨'],
 ];
 export const STOPS = [0, 5];
 for (let d = 10; d <= TOP; d *= 10) for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (d * m <= TOP) STOPS.push(Math.round(d * m));
@@ -78,4 +78,17 @@ export function decode(hash) {
     n /= N;
   }
   return { day: +m[1], name: m[3] || '', guesses: g };
+}
+
+// Innermost first. A tier includes every better score, even for tiny guesses.
+export function scoreBands(guess) {
+  const base = Math.max(10, guess);
+  return TIERS.map(([factor, points], tier) => {
+    const low = Math.ceil(base / factor - 1e-9);
+    return {
+      tier, points,
+      low: low <= 10 ? 0 : Math.min(low, guess - CLOSE),
+      high: Math.max(guess + CLOSE, Math.floor(base * factor + 1e-9)),
+    };
+  }).reverse();
 }

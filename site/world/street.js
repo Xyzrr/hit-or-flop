@@ -11,10 +11,9 @@ const floorH = () => Math.max(20, Math.min(view.height - camera.g, camera.gb || 
 
 const PACK = 0.3;
 
-function walkers(t) {
+export function walkers(t, door = venueBox.x) {
   const k = scene.walk,
     w = scene.size,
-    door = venueBox.x,
     P = Math.max(60, door),
     span = (P / k.travel) * k.dur,
     seen = Math.min(1, k.travel / k.dur),
@@ -47,38 +46,66 @@ function walkers(t) {
   else for (let i = 0; i < m; i++) put(i, i === m - 1 ? 1 : noise(i * 7 + 1), (i / m) * band);
 }
 
-// Whoever didn't fit packs the floor in rows from edge to edge, nearest the venue first, until it's full.
-// The far left stays clear for the next arrivals until they're walking in, so the floor never gives away what's coming.
-// S.last is 1 in the last beat and 2 once it has landed.
-function overflow(t, over) {
+// The first guests wait at the door. As the walls give way, that queue
+// dissolves into two streams pushing out from the sides of the venue.
+function queue(t, over, opacity) {
+  const w = scene.size, q = peopleSprites(w);
+  const rows = clamp(Math.floor(floorH() / (0.48 * w)), 1, 8);
+  const cols = Math.max(1, Math.floor(venueBox.x / (0.67 * w)));
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  for (let i = 0; i < Math.min(over, rows * cols, 900); i++) {
+    const col = i % cols, row = Math.floor(i / cols);
+    const hop = scene.party || scene.moving ? w * 0.14 * Math.abs(Math.sin(t / 125 + i)) : 0;
+    ctx.drawImage(
+      q[Math.floor(noise(i + 0.5) * 24)],
+      venueBox.x - w * (1 + col * 0.67 + (row % 2) * 0.22),
+      camera.g + w * (row * 0.48 - 1.25 + noise(i + 7) * 0.09) - hop,
+      w,
+      w * 1.5,
+    );
+  }
+  ctx.restore();
+}
+
+function overflow(t, over, age) {
   const w = scene.size,
-    door = venueBox.x,
-    burst = scene.burst,
-    xl = burst ? -w * 0.5 : door * 0.6,
-    xr = burst ? view.width + w * 0.5 : door - w * 0.5,
+    xl = -w * 0.5,
+    xr = view.width + w * 0.5,
     pitch = w * 0.62,
     cols = Math.max(1, Math.ceil((xr - xl) / pitch)),
-    rows = burst ? Math.ceil(floorH() / (w * 0.5)) + 1 : Math.min(8, Math.ceil(floorH() / (w * 0.5))),
+    rows = Math.ceil(floorH() / (w * 0.5)) + 1,
     n = cols * rows,
     q = Math.min(1, over / n),
     // the floor fills back row first (.7), a little deeper in the middle (.3); this is its share of the crowd turned back into a cut-off
     near = q >= 1 ? 2 : q < 0.2143 ? Math.sqrt(0.42 * q) : q < 0.7857 ? 0.7 * q + 0.15 : 1 - Math.sqrt(0.42 * (1 - q)),
-    mid = burst ? camera.vx : xr,
-    clip = scene.last > 1 ? -1e4 : scene.last && scene.walk ? door * 0.6 - (door * 0.6 + w) * clamp(scene.step * 2, 0, 1) : door * 0.6,
-    hop = scene.moving || scene.party ? 0.22 : 0;
+    mid = camera.vx,
+    gate = venueBox.w / 2,
+    hop = scene.moving || scene.party ? 0.16 : 0;
   if (Crowd.on && n > 300)
-    return Crowd.draw({ mode: 1, n, w, g: camera.g, xl, xr, mid, near, cols, pitch, clip, t: t / 1000, hop, seed: 60 });
+    return Crowd.draw({ mode: 1, n, w, g: camera.g, xl, xr, mid, near, cols, pitch, age, gate, t: t / 1000, hop, seed: 60 });
   const Q = peopleSprites(w);
   for (let i = 0; i < n; i++) {
     const row = Math.floor(i / cols),
       x = xl + ((i % cols) + (row & 1 ? 0.5 : 0) + (noise(i * 3 + 1) - 0.5) * 0.4) * pitch,
       e = Math.abs(x - mid),
-      a = (Math.min(mid + e, xr) - Math.max(mid - e, xl)) / (xr - xl);
-    if (x < clip || a * 0.3 + (row / rows) * 0.7 + (noise(i * 5 + 2) - 0.5) * 0.06 > near) continue;
+      // Fraction of street closer to either exit, counting the middle only once.
+      distance = Math.abs(e - gate),
+      a = (Math.min(distance, mid - gate - xl) + Math.min(distance, xr - mid - gate)
+        + 2 * Math.min(distance, gate)) / (xr - xl);
+    const rank = a * 0.3 + (row / rows) * 0.7 + (noise(i * 5 + 2) - 0.5) * 0.06;
+    if (rank > near) continue;
+    // Match the WebGL crowd. Stagger departure by depth, then land in a short arc.
+    const phase = clamp((age - 0.42 * rank) / 0.54, 0, 1);
+    if (!phase) continue;
+    const remaining = (1 - phase) ** 3;
+    const spread = (x < mid ? -1 : 1) * (gate - e) * remaining;
+    const leap = Math.sin(Math.PI * phase) * Math.min(36, w * 1.6);
+    const bob = Math.abs(Math.sin(t / 90 + i * 1.3)) * w * hop;
     ctx.drawImage(
       Q[Math.floor(noise(i + 0.5) * 24)],
-      x - w / 2,
-      camera.g + w * (0.25 + row * 0.5) - w * 1.5 - Math.abs(Math.sin(t / 90 + i * 1.3)) * w * hop,
+      x + spread - w / 2,
+      camera.g + w * (-1.25 + row * 0.5 * (1 - remaining) + noise(i + 9) * 0.14) - leap - bob,
       w,
       w * 1.5,
     );
@@ -92,17 +119,8 @@ export function drawStreet(t, over) {
     scene.step = (((t / 1000) % (k.dur + k.travel * 1.05)) - k.travel) / k.dur;
   }
   if (scene.walk) walkers(t);
-  if (scene.burst || over > 30) overflow(t, over);
-  else if (over > 0) {
-    const w = scene.size,
-      q = peopleSprites(w);
-    for (let k = 0; k < over; k++)
-      ctx.drawImage(
-        q[Math.floor(noise(k + 0.5) * 24)],
-        venueBox.x - w * 1.3 - (Math.floor(k / 3) % 8) * w * 0.6,
-        camera.g + w * (0.25 + (k % 3) * 0.34) - w * 1.5 - (scene.party ? w * 0.2 * Math.abs(Math.sin(t / 140 + k)) : 0),
-        w,
-        w * 1.5,
-      );
-  }
+  if (!over) return;
+  const age = scene.burstAt == null ? 2 : Math.max(0, (t - scene.burstAt) / 1000);
+  if (!scene.burst || age < 0.3) queue(t, over, scene.burst ? 1 - age / 0.3 : 1);
+  if (scene.burst) overflow(t, over, age);
 }

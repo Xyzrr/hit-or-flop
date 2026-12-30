@@ -15,11 +15,22 @@ export const Crowd = (() => {
     prev = 0;
   const vs = `#version 300 es
 precision highp float;precision highp int;
-uniform vec2 res;uniform float n,w,g,band,door,span,step,travel,t,hop,mode,xl,xr,mid,dpr,seed,near,cols,pitch,clip;out vec3 coat,skin,hair;flat out float hat;out float px;
+uniform vec2 res;uniform float n,w,g,band,door,span,step,travel,t,hop,mode,xl,xr,mid,dpr,seed,near,cols,pitch,age,gate;out vec3 coat,skin,hair;flat out float hat;out float px;
 float h(uint x){x^=x>>16u;x*=0x7feb352du;x^=x>>15u;x*=0x846ca68bu;x^=x>>16u;return float(x>>8u)/16777216.;}
 void main(){uint i=uint(gl_VertexID),s=uint(seed)*7919u;float a=h(i*3u+1u+s),b=h(i*3u+2u+s),c=h(i*3u+3u+s),r=(float(i)+.5)/n,x,y;bool on=true;
  if(mode<.5){float D=span*((i==uint(n)-1u?1.:a)-step);x=door-D;float f=smoothstep(-.02,1.,D/min(door*.4,170.));y=g+w*.25+r*band*mix(.12,1.,f);on=on&&D>0.&&x>-w;}
- else{float R=floor((float(i)+.5)/cols),k=float(i)-R*cols;x=xl+(k+(mod(R,2.)>.5?.5:0.)+(a-.5)*.4)*pitch;float e=abs(x-mid),in_=(min(mid+e,xr)-max(mid-e,xl))/(xr-xl);on=on&&x>=clip&&in_*.3+R/ceil(n/cols)*.7+(c-.5)*.06<=near;y=g+w*.25+R*w*.5;}
+ else {
+   float row=floor(float(i)/cols), col=mod(float(i),cols);
+   x=xl+(col+mod(row,2.)*.5+(a-.5)*.4)*pitch;
+   float e=abs(x-mid), dist=abs(e-gate);
+   float width=(min(dist,mid-gate-xl)+min(dist,xr-mid-gate)+2.*min(dist,gate))/(xr-xl);
+   float order=width*.3+row/ceil(n/cols)*.7+(c-.5)*.06;
+   float phase=clamp((age-.42*order)/.54,0.,1.);
+   on=order<=near && phase>0.;
+   float remaining=pow(1.-phase,3.);
+   x+=sign(x-mid)*(gate-e)*remaining;
+   y=g+w*(.25+row*.5*(1.-remaining)+b*.14)-sin(3.141593*phase)*min(36.,w*1.6);
+ }
  float z=w*(.96+.08*r);y-=abs(sin(t*(9.+3.*c)+a*40.))*z*hop;
  vec2 p=vec2(x,y-z*.75)*dpr/res*2.-1.;gl_Position=on?vec4(p.x,-p.y,0,1):vec4(9,9,9,1);gl_PointSize=max(1.5,z*1.5*dpr);px=z*dpr;
  vec3 C[8]=vec3[8](vec3(.851,.169,.227),vec3(.114,.392,.439),vec3(1,.812,.247),vec3(.941,.553,.627),vec3(.40,.12,.36),vec3(1,.945,.902),vec3(.561,.878,.918),vec3(.725,.471,.435));vec3 S[4]=vec3[4](vec3(.953,.78,.643),vec3(.725,.471,.435),vec3(.486,.29,.22),vec3(.89,.647,.494));vec3 K[4]=vec3[4](vec3(.165,.039,.125),vec3(.478,.231,.133),vec3(.886,.627,.227),vec3(.29,.067,.251));
@@ -74,7 +85,8 @@ void main(){vec2 p=vec2((gl_PointCoord.x-.5)*30.,gl_PointCoord.y*30.);float e=cl
         'near',
         'cols',
         'pitch',
-        'clip',
+        'age',
+        'gate',
       ])
         U[u] = gl.getUniformLocation(p, u);
       gl.bindVertexArray(gl.createVertexArray());

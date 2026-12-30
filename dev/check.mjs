@@ -4,9 +4,20 @@
 //   npm run check quick    without the crowds
 // It uses the preview's saved games and its own server, so nothing reaches the live site. Screenshots go in .preview/shots/.
 import { chromium, webkit } from 'playwright';
+import { outcome, scoreBands, height } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { start, dayCounts, descriptions } from './server.mjs';
+
+for (const guess of [0, 3, 9, 11, 12, 20, 300, 5000, 100000]) {
+  const bands = scoreBands(guess);
+  for (const { low, high } of bands) {
+    for (const n of [low - 1, low, guess, high, high + 1]) {
+      if (n < 0 || !Number.isFinite(n)) continue;
+      assert.equal(bands.find(b => n >= b.low && n <= b.high).points, outcome(guess, n).pts);
+    }
+  }
+}
 
 const began = Date.now(),
   quick = process.argv[2] === 'quick';
@@ -53,6 +64,7 @@ async function checkSize(size, [type, options]) {
     page.setDefaultTimeout(25000);
     page.on('pageerror', e => problems.push(e.message));
     page.on('console', m => {
+      if (m.type() === 'warning' && m.text().startsWith('crowd ')) problems.push(m.text());
       if (m.type() === 'error' && !/Failed to load resource|access control checks/.test(m.text())) problems.push(m.text());
     });
     const shot = label => page.screenshot({ path: `${shots}${size}-${name}-${label}.png` });
@@ -84,7 +96,7 @@ const ready = page =>
   });
 async function forecast(page, guess) {
   await page.waitForSelector('.reading #range', { state: 'attached' });
-  await page.evaluate(() => document.getElementById('exact').showModal());
+  await page.click('#sign');
   await page.fill('#exactIn', String(guess));
   await page.click('#exact .go');
   await page.waitForFunction(n => document.getElementById('signNum').textContent === n, guess.toLocaleString('en-US'));
@@ -99,7 +111,7 @@ const stories = [
       await page.route('**/api/mutation', r => (offline ? r.abort() : r.continue()));
       await page.goto(server.url);
       await ready(page);
-      assert.match(await text(page, 'home'), /^Flopcast Start$/);
+      assert.match(await text(page, 'home'), /^Flopcast Guess the review count .* Start$/);
       await shot('start');
       await page.click('#start');
       for (const [i, guess] of GUESSES.entries()) {
@@ -107,6 +119,7 @@ const stories = [
           // The slider: drag it, then set the exact number.
           await page.waitForSelector('.reading #range', { state: 'attached' });
           await page.waitForTimeout(500);
+          await shot('unset');
           const lane = await page.locator('#grab').boundingBox(),
             knob = await page.locator('#knob').boundingBox();
           await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
@@ -203,7 +216,7 @@ const stories = [
       });
       await page.goto(server.url + '?old' + hash.replace('dare-1-', 'dare-9-'));
       await ready(page);
-      assert.match(await text(page, 'home'), /^Flopcast Start$/);
+      assert.match(await text(page, 'home'), /^Flopcast Guess the review count .* Start$/);
     },
     { reducedMotion: 'reduce' },
   ],
@@ -237,33 +250,84 @@ const crowds = [
   [300, 30000],
   [100000, 250000],
   [3000, 14],
-  [0, 40],
+  [5000, 5060],
+  [0, 0],
+  [0, 1],
+  [0, 5000],
 ].map(([guess, count]) => [
-  `crowd${guess}`,
+  guess ? `crowd${guess}` : `lot${count}`,
   async ({ page, server, shot }) => {
-    await page.goto(`${server.url}?guess=${guess}&count=${count}&show=launch`);
-    await page.waitForSelector('.launching');
-    await page.waitForTimeout(1100); // the camera is still arriving
+    await page.goto(`${server.url}?guess=${guess}&count=${count}&show=read`);
+    await page.waitForSelector('.reading #go:enabled');
     await page.evaluate(async () => {
-      const { scene } = await import('/world/canvas.js');
+      const { scene, camera } = await import('/world/canvas.js');
+      window.testScene = scene;
       window.sizes = new Set();
+      window.projections = new Set();
       const look = () => {
-        sizes.add(scene.size.toFixed(2));
+        if (scene.size && scene.seats != null && document.body.matches('.reading, .launching, .landed')) {
+          sizes.add(scene.size.toFixed(2));
+          projections.add(camera.venueScale);
+        }
         requestAnimationFrame(look);
       };
       look();
     });
-    await page.waitForTimeout(2400);
+    await page.waitForFunction(n => document.getElementById('signNum').textContent === n, guess.toLocaleString('en-US'));
+    await shot('miniature');
+    const launch = await page.locator('#go').boundingBox();
+    await page.click('#go');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await text(page, 'signNum'), guess.toLocaleString('en-US'));
+    await page.waitForSelector('.launching');
+    await page.waitForTimeout(3500);
+    const scales = await page.evaluate(() => [...window.projections]);
+    assert.ok(scales.length > 2 && scales.at(-1) === 1 && scales.every((s, i) => !i || s > scales[i - 1]), 'venue scale: ' + scales);
+    const live = await page.evaluate(() => ({
+      count: Number(document.querySelector('#count').textContent.replaceAll(',', '')),
+      tier: Number(document.querySelector('#lamps .on')?.dataset.tier),
+      matchesLamp: getComputedStyle(document.querySelector('#count')).color === getComputedStyle(document.querySelector('#lamps .on')).color,
+      lit: document.querySelectorAll('#lamps .on').length,
+      target: parseFloat(document.querySelector('#marquee').style.getPropertyValue('--target')),
+      plate: document.querySelector('#plate').getBoundingClientRect().toJSON(),
+      rail: document.querySelector('#lamps').getBoundingClientRect().toJSON(),
+    }));
+    assert.equal(live.tier, outcome(guess, live.count).tier);
+    assert.doesNotMatch(await page.innerText('#panel'), /\bpts\b/i);
+    assert.equal(live.lit, 1);
+    assert.ok(live.matchesLamp);
+    assert.ok(Math.abs(live.target - height(guess) * 100) < 0.001);
+    assert.ok(live.plate.left >= live.rail.left - 1 && live.plate.right <= live.rail.right + 1);
+    assert.ok(await page.isHidden('#mood'));
+    assert.ok(await page.isVisible('#marquee'));
     await shot('launch');
-    await page.keyboard.press('Escape');
+    if (guess === 100000) {
+      await page.waitForSelector('#lamps.beyond');
+      await shot('overshoot');
+    } else if (guess === 300 || guess === 20) {
+      await page.waitForFunction(() => window.testScene.burstAt != null);
+      await page.waitForTimeout(220);
+      await shot('spill');
+    } else if (guess) await page.click('#skip');
+    else if (!count) {
+      await page.waitForFunction(() => window.testScene.tumbleweed != null);
+      await page.waitForTimeout(750);
+      await shot('empty');
+    }
     await landed(page);
     assert.ok(await page.isEnabled('#next'));
     await page.waitForTimeout(1300);
     assert.equal(await text(page, 'count'), count.toLocaleString('en-US'));
+    assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('#count')).color === getComputedStyle(document.querySelector('#tier')).color));
     const sizes = await page.evaluate(() => [...window.sizes]),
       zoom = await page.evaluate(async () => (await import('/world/canvas.js')).camera.z);
     assert.equal(sizes.length, 1, 'people changed size: ' + sizes);
     assert.ok(guess > count ? zoom > 1.5 : zoom === 1, 'zoom: ' + zoom);
+    if (page.viewportSize().width >= 700) {
+      const next = await page.locator('#next').boundingBox();
+      const x = launch.x + launch.width / 2, y = launch.y + launch.height / 2;
+      assert.ok(x >= next.x && x <= next.x + next.width && y >= next.y && y <= next.y + next.height, 'Next moved away from Launch');
+    }
     await shot('result');
   },
 ]);

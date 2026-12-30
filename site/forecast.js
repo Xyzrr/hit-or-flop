@@ -41,7 +41,9 @@ export function readPage(i = play.run.i) {
   $('tab').textContent = `${i + 1} of 6`;
   $('commit').className = '';
   $('sign').className = 'ask';
-  $('signNum').textContent = '?';
+  $('signNum').textContent = 'How many';
+  $('sign').querySelector('span').textContent = 'reviews?';
+  $('go').textContent = 'Drag to guess';
   $('go').disabled = true;
   $('lane').className = 'idle';
   $('range').min = 0;
@@ -65,13 +67,15 @@ export function readPage(i = play.run.i) {
 }
 
 export function aim(v, quiet) {
-  if (play.mode !== 'read') return;
+  if (play.mode !== 'read' || play.outcome) return;
   v = clamp(Math.round(v), 0, TOP);
   if (v === play.guess) return;
   play.guess = v;
   scene.seats = v;
   $('sign').className = 'set';
   $('signNum').textContent = num(v);
+  $('sign').querySelector('span').textContent = v === 1 ? 'review' : 'reviews';
+  $('go').textContent = 'Launch';
   $('go').disabled = false;
   $('lane').className = '';
   $('commit').className = 'set';
@@ -109,8 +113,7 @@ for (const [id, d] of [
 }
 
 {
-  let drag = null,
-    tap = false;
+  let drag = null;
   const g = $('grab'),
     C = camera;
   for (const [v, l] of [
@@ -131,11 +134,11 @@ for (const [id, d] of [
     },
     to = e => aim(nearest(clamp((e.clientX - drag.off - C.lx) / C.lw, 0, 1)));
   g.onpointerdown = e => {
-    if (play.mode !== 'read') return;
+    if (play.mode !== 'read' || play.outcome) return;
     g.setPointerCapture(e.pointerId);
     const x = C.lx + (play.guess == null ? 0.46 : height(play.guess)) * C.lw,
       track = e.clientY > C.g + 12 && !hit(e, 'knob');
-    drag = { off: track ? 0 : e.clientX - x, x: e.clientX, moved: track, sign: hit(e, 'sign') };
+    drag = { off: track ? 0 : e.clientX - x, x: e.clientX, moved: track };
     if (track) to(e);
     $('range').focus({ preventScroll: true });
     e.preventDefault();
@@ -146,34 +149,39 @@ for (const [id, d] of [
     if (drag.moved) to(e);
   };
   g.onpointerup = () => {
-    tap = !!(drag && drag.sign && !drag.moved && play.guess != null);
     if (drag && !drag.moved && play.guess == null) aim(300);
     drag = null;
-  };
-  g.onclick = () => {
-    if (tap) exact();
-    tap = false;
   };
   g.onpointercancel = () => (drag = null);
 }
 
+$('sign').onclick = exact;
 $('range').oninput = e => aim(STOPS[+e.target.value]);
 
 export function exact() {
+  if (play.mode !== 'read' || play.outcome) return;
+  $('exactIn').setCustomValidity('');
   $('exactIn').value = play.guess ?? '';
   $('exact').showModal();
   $('exactIn').select();
 }
 
-$('exactIn').oninput = e => (e.target.value = e.target.value.replace(/\D/g, ''));
+$('exactIn').oninput = ({ target }) => {
+  target.value = target.value.replace(/\D/g, '');
+  target.setCustomValidity(+target.value > TOP ? 'Enter a number from 0 to 100,000.' : '');
+};
 
+$('exact').oncancel = () => { $('exactIn').value = ''; };
 $('exact').onclose = () => {
   const v = $('exactIn').value;
   if (v !== '') aim(+v);
 };
 
 $('exact').onclick = e => {
-  if (e.target === $('exact')) $('exact').close();
+  if (e.target === $('exact')) {
+    $('exactIn').value = '';
+    $('exact').close();
+  }
 };
 
 $('go').onclick = e => {

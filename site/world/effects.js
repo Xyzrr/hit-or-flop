@@ -5,6 +5,7 @@ export const Effects = (() => {
   const fx = $('fx'),
     g = fx.getContext('2d');
   let bits = [],
+    reward = null,
     raf = 0,
     last = 0,
     FW = 0,
@@ -51,7 +52,8 @@ export const Effects = (() => {
       }
       g.restore();
     }
-    if (bits.length) raf = requestAnimationFrame(run);
+    if (reward) drawPayout(t);
+    if (bits.length || reward) raf = requestAnimationFrame(run);
     else {
       raf = 0;
       g.clearRect(0, 0, FW, FHh);
@@ -133,28 +135,64 @@ export const Effects = (() => {
       });
     kick();
   }
-  function smoke(x, y, n) {
+  function smoke(x, y, n, side = 0) {
     for (let i = 0; i < n; i++)
       bits.push({
         kind: 'spark',
         c: ['#fff1e6', '#f3c9cf', '#ffd968'][i % 3],
-        s: 7 + Q() * 16,
-        x: x + (Q() - 0.5) * 90,
-        y,
-        vx: (Q() - 0.5) * 420,
+        s: side ? 3 + Q() * 9 : 7 + Q() * 16,
+        x: x + (Q() - 0.5) * (side ? 12 : 90),
+        y: side ? y + (Q() - 0.5) * 28 : y,
+        vx: side ? side * (60 + Q() * 170) : (Q() - 0.5) * 420,
         vy: -Q() * 70,
         g: -30,
         drag: 2,
         r: 0,
         vr: 0,
         a: 0,
-        life: 0.7 + Q() * 0.9,
+        life: side ? 0.35 + Q() * 0.38 : 0.7 + Q() * 0.9,
         wait: 0,
       });
     kick();
   }
+  // Echo the slider handle. The first token arrives as the tally starts, the last on the ding.
+  function payout(from, to, points, duration) {
+    reward = { from, to, duration, start: performance.now(), n: points === 100 ? 12 : 7 };
+    kick();
+  }
+  function drawPayout(t) {
+    const { from, to, duration, start, n } = reward;
+    const elapsed = t - start;
+    if (elapsed >= duration + 280) {
+      reward = null;
+      return;
+    }
+    for (let i = 0; i < n; i++) {
+      const p = (elapsed - duration * i / (n - 1)) / 280;
+      if (p <= 0 || p >= 1) continue;
+      const arc = 4 * p * (1 - p),
+        x = (from.left + from.width / 2) * (1 - p) + (to.left + to.width / 2) * p,
+        y = (from.top + from.height / 2) * (1 - p) + (to.top + to.height / 2) * p;
+      g.save();
+      g.translate(x + arc * (i % 3 - 1) * 17, y - arc * Math.min(115, from.top * 0.22));
+      g.scale(0.45 + arc * 0.55, 0.45 + arc * 0.55);
+      g.beginPath();
+      g.arc(0, 0, 8, 0, Math.PI * 2);
+      g.fillStyle = '#ffd968';
+      g.fill();
+      g.strokeStyle = '#421736';
+      g.lineWidth = 2;
+      g.stroke();
+      g.beginPath();
+      g.arc(0, 0, 5, 3.5, 4.9);
+      g.strokeStyle = '#fff4ea';
+      g.stroke();
+      g.restore();
+    }
+  }
   const clear = () => {
+    reward = null;
     bits = [];
   };
-  return { confetti, fireworks, smoke, clear, size: fxSize };
+  return { payout, confetti, fireworks, smoke, clear, size: fxSize };
 })();

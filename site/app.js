@@ -49,7 +49,7 @@ addEventListener('keydown', e => {
         ? 300
         : STOPS[clamp(STOPS.indexOf(nearest(height(play.guess))) + (k === 'ArrowUp' || k === 'ArrowRight' ? 1 : -1), 0, STOPS.length - 1)],
     );
-  } else if (/^\d$/.test(k) && !inPage && play.guess != null) {
+  } else if (/^\d$/.test(k) && !inPage) {
     e.preventDefault();
     exact();
     $('exactIn').value = k;

@@ -1,7 +1,9 @@
-import { camera, ctx, disc, line, noise, rect, scene } from './canvas.js';
+import { camera, ctx, disc, line, noise, rect, scene, tint } from './canvas.js';
 import { clamp, view } from '../dom.js';
-import { drawStill, planSeats } from './seats.js';
+import { drawStill, planSeats, wave } from './seats.js';
 import { drawSeated } from './people.js';
+import { arena, bar, festivalTower, house, theater } from './facades.js';
+import { drawLot } from './lot.js';
 import { drawStreet } from './street.js';
 
 // Five kinds of place, but every seat plan is made from the exact forecast. Up to about a thousand seats, each seat you see is one seat.
@@ -20,22 +22,29 @@ export let venueBox = { x: 0, w: 0, h: 0, top: 0 };
 
 export function drawVenue(t) {
   if (scene.seats == null || camera.vx > view.width * 1.6) return;
+  if (scene.seats === 0) {
+    venueBox = drawLot(t);
+    return;
+  }
   const n = scene.seats,
     ty = typeOf(Math.max(1, n)),
     K = VENUES[ty],
     f = clamp(Math.log(Math.max(1, n) / K.lo) / Math.log(K.hi / K.lo), 0, 1),
     w = camera.vw * (ty ? 0.7 + 0.3 * f : 0.42 + 0.5 * f),
     h = camera.vh * (ty ? 0.74 + 0.26 * f : 0.62 + 0.3 * f),
-    x = camera.vx - w / 2,
+    scale = camera.venueScale,
     over = Math.max(0, scene.count - n),
-    lift = scene.burst ? h * 0.02 : 0,
-    jig = scene.burst && (scene.moving || scene.party) ? Math.sin(t / 40) * 2.5 : 0,
+    age = scene.burstAt == null ? 2000 : Math.max(0, t - scene.burstAt),
+    kick = Math.sin(age / 56) * Math.exp(-age / 190),
+    lift = scene.burst ? h * (0.02 + 0.075 * kick) : 0,
+    jig = scene.burst ? 6 * kick : 0,
     roof = h * [0.26, 0.13, 0.2, 0.2, 0.08][ty];
   const wt = clamp(h * 0.045, 4, 14),
-    bulge = over > 0 && !scene.burst ? Math.min(8, over) * 0.5 : 0;
-  venueBox = { x, w, h, top: camera.g - h - lift };
+    bulge = over > 0 && !scene.burst ? clamp(over / Math.max(7, n * 0.5), 0, 1) * wt : 0;
+  venueBox = { x: camera.vx - w * scale / 2, w: w * scale, h: h * scale, top: camera.g - (h + lift) * scale };
   ctx.save();
   ctx.translate(camera.vx, camera.g - camera.up);
+  ctx.scale(scale, scale);
   if (scene.flame) {
     const fl = h * 0.55 + 16 * Math.sin(t / 25),
       g = ctx.createLinearGradient(0, 0, 0, fl);
@@ -52,17 +61,15 @@ export function drawVenue(t) {
   }
   const wall = h - roof,
     iw = w - wt * 2,
-    ih = wall * 0.86,
-    L0 = -w / 2,
-    trim = '#fff4ea';
+    L0 = -w / 2;
   // the room
   if (ty < 4) rect(L0 + wt / 2, -wall - lift, w - wt, wall + lift, K.wall);
-  drawDecor(ty, w, wall, h, wt, t, f);
-  const sc = screenBox(ty, w, wall),
-    seatH = (wall - sc.top - sc.h) * (ty === 4 ? 1.02 : ty === 3 ? 0.95 : 0.9),
+  const sc = screenBox(ty, w, wall);
+  drawDecor(ty, w, wall, wt, t, sc.w);
+  const seatH = (wall - sc.top - sc.h) * (ty === 4 ? 1.02 : ty === 3 ? 0.95 : 0.9),
     P = planSeats(n, iw * 0.95, seatH, ty === 0 ? 0.62 : 0.36),
     drop = ty === 0 ? h * 0.03 : h * 0.02;
-  drawScreen(ty, w, wall);
+  drawScreen(ty, w, wall, sc);
   // the stands
   if (ty > 1)
     for (let r = P.rows - 1; r >= 0; r--) {
@@ -74,8 +81,8 @@ export function drawVenue(t) {
     fill = P.N === n ? got : Math.floor((got / n) * P.N),
     a = P.a,
     bob = scene.party ? a * 0.2 : 0;
-  scene.size = (P.a * iw * 0.95) / P.w;
-  if (P.still) drawStill(P, K, fill, iw * 0.95, seatH, drop, t);
+  scene.size = a;
+  if (P.still) drawStill(P, K, fill, drop, t);
   else
     for (let i = P.N - 1; i >= 0; i--) {
       const X = P.X[i],
@@ -84,7 +91,8 @@ export function drawVenue(t) {
         row = Math.floor(i / P.cols);
       if (k < fill) {
         const fresh = scene.moving && k > fill - 1 - Math.max(3, P.N * 0.03);
-        drawSeated(ctx, X, y, a, i, fresh ? a * 0.22 * Math.abs(Math.sin(t / 60 + i)) : bob * Math.abs(Math.sin(t / 150 + i * 2.1)));
+        const hop = fresh ? a * 0.22 * Math.abs(Math.sin(t / 60 + i)) : bob * Math.abs(Math.sin(t / 150 + i * 2.1));
+        drawSeated(ctx, X, y, a, i, hop + wave(t, X / P.w + 0.5, a));
       }
       if (ty === 0 || a > 9) {
         rect(X - a * 0.36, y - a * 0.5, a * 0.72, a * 0.42, K.seat, a * 0.14);
@@ -102,6 +110,18 @@ export function drawVenue(t) {
         rect(half - a * 0.21, y - a * 0.3 + th, a * 0.09, a * 0.3 - th, ty ? '#8a5a34' : '#e8c9b8');
       }
     }
+  if (scene.lastSeat && t < scene.wave + 350 && P.N) {
+    const i = P.order[P.N - 1], x = P.X[i], y = P.Y[i] - drop - a * 0.4;
+    const k = t - scene.wave, r = Math.max(5, a * 0.6);
+    ctx.save();
+    ctx.globalAlpha = k < 0 ? 1 : 1 - k / 350;
+    ctx.strokeStyle = '#ffd968';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(x, y, r + (k < 0 ? 18 * (k / 320) ** 2 : 30 * k / 350), 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.restore();
+  }
   if (scene.balloon && scene.count < n) {
     const bx = w * 0.41,
       by = -wall * 0.5 + Math.sin(t / 700) * 4,
@@ -119,51 +139,77 @@ export function drawVenue(t) {
     disc(bx - z * 0.35, by - z * 0.35, z * 0.2, '#ffb5bd');
   }
   drawShell(ty, K, w, wall, h, roof, wt, lift, jig, bulge, t);
+  // Footlights come on in range. Only a confirmed win lights the jambs.
+  if (scene.marquee && !scene.burst) {
+    const bulbs = Math.max(6, Math.round(w / 16));
+    ctx.save();
+    ctx.shadowColor = '#ffb535';
+    ctx.shadowBlur = 7;
+    for (let j = 0; j <= bulbs; j++)
+      disc((j / bulbs - 0.5) * w, 0, 2.4, j % 2 ? '#fff4ea' : '#ffd968');
+    if (scene.marquee === 2) {
+      const progress = clamp((t - scene.wave) / 390, 0, 1);
+      for (const side of [-1, 1])
+        for (let j = 1; j <= Math.floor(wall * progress / 15); j++) {
+          const x = ty === 4 ? w * (0.48 + 0.02 * j * 15 / wall) : (w - wt) / 2;
+          disc(side * x, -15 * j, 2.4, j % 2 ? '#ffd968' : '#fff4ea');
+        }
+    }
+    ctx.restore();
+  }
   ctx.restore();
   if (camera.ps > 18 || scene.count) drawStreet(t, over);
 }
 
-function drawDecor(ty, w, wall, h, wt, t, f) {
-  const z = wall;
+function drawDecor(ty, w, z, wt, t, screenWidth) {
+  const space = (w - screenWidth) / 2 - wt;
+  if (space < 4 && ty < 3) return;
   if (ty === 0) {
-    const u = clamp(z * 0.3, 14, 70);
-    rect(-w * 0.36, -z * 0.9, u * 0.95, u * 0.8, '#fff4ea');
-    rect(-w * 0.36 + 3, -z * 0.9 + 3, u * 0.95 - 6, u * 0.8 - 6, camera.n > 0.5 ? '#3d1a4c' : '#8fd3e0');
-    rect(-w * 0.36 + u * 0.45, -z * 0.9, 3, u * 0.8, '#fff4ea');
-    const fh = z * 0.62,
-      fw = Math.min(fh * 0.44, w * 0.16);
-    rect(w / 2 - wt - fw - 4, -fh, fw, fh, '#cfe3dc', 5);
-    rect(w / 2 - wt - fw - 4, -fh * 0.64, fw, 2.5, '#9dbdb4');
-    rect(w / 2 - wt - fw + 2, -fh * 0.86, 3, fh * 0.13, '#7fa39a');
-    rect(w / 2 - wt - fw + 2, -fh * 0.56, 3, fh * 0.16, '#7fa39a');
+    const u = Math.min(space * 0.72, z * 0.28);
+    const x = -w / 2 + wt + space * 0.45, y = -z * 0.71;
+    rect(x - u / 2, y - u / 2, u, u, '#fff4ea');
+    rect(x - u * 0.42, y - u * 0.42, u * 0.84, u * 0.84, tint('#8fd3e0', '#3d1a4c'));
+    rect(x - u * 0.04, y - u / 2, u * 0.08, u, '#fff4ea');
+    rect(x - u / 2, y - u * 0.04, u, u * 0.08, '#fff4ea');
+    rect(x - u * 0.59, y + u / 2, u * 1.18, u * 0.09, '#b4395a');
+    // A standing lamp next to the TV.
+    rect(-x - u * 0.05, y, u * 0.1, -y, '#8a4951');
+    rect(-x - u * 0.48, y - u * 0.3, u * 0.96, u * 0.68, '#ffd968', [u * 0.21, u * 0.21, 0, 0]);
   }
   if (ty === 1) {
-    const bw = w * 0.8,
-      by = -z * 0.94,
-      sh = z * 0.1;
-    for (let r = 0; r < 2; r++) {
-      rect(-bw / 2, by + sh + r * sh * 1.25, bw, 2.5, '#d99f5c');
-      for (let i = 0; i < bw / 8 - 1; i++) {
-        const hh = sh * (0.55 + 0.4 * noise(i + r * 50));
-        rect(
-          -bw / 2 + 3 + i * 8,
-          by + sh + r * sh * 1.25 - hh,
-          4.4,
-          hh,
-          ['#8fe0ea', '#ffcf3f', '#d92b3a', '#7fc08f', '#f0b7a6'][Math.floor(noise(i * 3 + r) * 5)],
-          1,
-        );
+    const shelf = space * 0.86, pitch = shelf / Math.max(1, Math.round(shelf / (z * 0.055)));
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? -w / 2 + wt : w / 2 - wt - shelf;
+      for (let r = 0; r < 2; r++) {
+        const y = -z * (0.68 - r * 0.16);
+        rect(x, y, shelf, z * 0.018, '#d99f5c');
+        for (let i = 0; i < Math.round(shelf / pitch); i++) {
+          const cx = x + (i + 0.5) * pitch;
+          const h = z * (0.08 + 0.05 * noise(i + r * 5));
+          const color = ['#8fe0ea', '#ffcf3f', '#ee7d92', '#7fc08f'][(i + r) % 4];
+          rect(cx - pitch * 0.13, y - h, pitch * 0.26, h * 0.4, color);
+          rect(cx - pitch * 0.3, y - h * 0.7, pitch * 0.6, h * 0.7, color, 1);
+        }
       }
     }
   }
   if (ty === 2) {
-    ctx.fillStyle = '#d92b3a';
-    for (const m of [-1, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(m * w * 0.5, -z);
-      ctx.lineTo(m * w * 0.2, -z);
-      ctx.quadraticCurveTo(m * w * 0.26, -z * 0.8, m * w * 0.5, -z * 0.62);
-      ctx.fill();
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * (w / 2 - wt), -z);
+      ctx.scale(-side, 1);
+      for (const [width, color] of [[0.96, '#a60d31'], [0.76, '#e92c40'], [0.45, '#c21732']]) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(space * width, 0);
+        ctx.quadraticCurveTo(space * width, z * 0.32, space * width * 0.34, z * 0.42);
+        ctx.lineTo(space * width * 0.88, z * 0.63);
+        ctx.lineTo(0, z * 0.63);
+        ctx.fill();
+      }
+      rect(0, z * 0.4, space * 0.46, z * 0.034, '#ffd968', 2);
+      ctx.restore();
     }
     for (let i = 0; i < 9; i++) {
       ctx.fillStyle = i % 2 ? '#d92b3a' : '#b81f30';
@@ -191,8 +237,7 @@ function drawShell(ty, K, w, wall, h, roof, wt, lift, jig, bulge, t) {
     col1 = K.shell,
     top = -wall - lift + jig,
     trim = '#fff4ea',
-    dh = clamp(h * 0.26, 20, camera.ps * 2.4),
-    dw = dh * 0.55;
+    dh = clamp(h * 0.26, 20, camera.ps * 2.4);
   if (ty < 4) {
     for (const m of [-1, 1]) {
       if (!scene.burst) {
@@ -220,8 +265,12 @@ function drawShell(ty, K, w, wall, h, roof, wt, lift, jig, bulge, t) {
         for (let i = 0; i < 9; i++) {
           const z = wt * (0.5 + noise(i * 5 + m) * 0.9);
           ctx.save();
-          ctx.translate(m * (X + noise(i + m * 9) * w * 0.12 - w * 0.02), -z * 0.4);
-          ctx.rotate(noise(i * 3) * 3);
+          const age = scene.burstAt == null ? 1000 : t - scene.burstAt;
+          const flight = clamp(age / (420 + 300 * noise(i + m * 9)), 0, 1);
+          const distance = wt + noise(i + m * 8) * w * 0.21;
+          const y = -wall * (0.12 + i * 0.072) * (1 - flight) - wall * flight * (1 - flight) * 0.8;
+          ctx.translate(m * (X + distance * flight), y - z * 0.4);
+          ctx.rotate(m * (noise(i * 3) * 3 + flight * 5));
           rect(-z / 2, -z / 3, z, z * 0.66, i % 3 ? col1 : trim);
           ctx.restore();
         }
@@ -230,71 +279,10 @@ function drawShell(ty, K, w, wall, h, roof, wt, lift, jig, bulge, t) {
     ctx.save();
     ctx.translate(0, top);
     if (lift) ctx.rotate(jig * 0.004 + 0.02 * Math.min(1, lift / 30));
-    if (ty === 0) {
-      ctx.fillStyle = '#b4395a';
-      rect(X * 0.3, -roof * 1.22, w * 0.07, roof * 0.7, '#d9657e');
-      ctx.beginPath();
-      ctx.moveTo(-X - wt, 2);
-      ctx.lineTo(-X * 0.55, -roof);
-      ctx.lineTo(X * 0.55, -roof);
-      ctx.lineTo(X + wt, 2);
-      ctx.fill();
-      rect(-X - wt, -2, w + wt * 2, Math.max(4, wt * 0.5), trim, 2);
-    }
-    if (ty === 1) {
-      rect(-X - 3, -roof, w + 6, roof, '#d9657e');
-      rect(-X - 6, -roof - 4, w + 12, 6, trim, 2);
-      const m = Math.max(6, Math.round(w / 26));
-      for (let i = 0; i < m; i++) {
-        ctx.fillStyle = i % 2 ? trim : '#d92b3a';
-        ctx.beginPath();
-        ctx.roundRect(-X - 3 + (i * (w + 6)) / m, -2, (w + 6) / m, roof * 0.55, [0, 0, 6, 6]);
-        ctx.fill();
-      }
-    }
-    if (ty === 2) {
-      ctx.fillStyle = '#f0b7a6';
-      ctx.beginPath();
-      ctx.moveTo(-X - wt, -roof * 0.32);
-      ctx.lineTo(0, -roof * 1.02);
-      ctx.lineTo(X + wt, -roof * 0.32);
-      ctx.fill();
-      ctx.fillStyle = '#d9657e';
-      ctx.beginPath();
-      ctx.moveTo(-X * 0.72, -roof * 0.36);
-      ctx.lineTo(0, -roof * 0.84);
-      ctx.lineTo(X * 0.72, -roof * 0.36);
-      ctx.fill();
-      rect(-X - wt, -roof * 0.36, w + wt * 2, roof * 0.38, trim, 2);
-      const m = Math.round(w / 22);
-      for (let i = 0; i <= m; i++)
-        disc(-X + (i * w) / m, -roof * 0.16, Math.max(1.6, wt * 0.2), (i + Math.floor(t / 260)) % 2 ? '#ffcf3f' : '#d92b3a');
-    }
-    if (ty === 3) {
-      ctx.fillStyle = '#5fb0bf';
-      ctx.beginPath();
-      ctx.moveTo(-X - wt, 2);
-      ctx.quadraticCurveTo(-X * 0.5, -roof * 1.25, 0, -roof * 1.02);
-      ctx.quadraticCurveTo(X * 0.5, -roof * 1.25, X + wt, 2);
-      ctx.fill();
-      for (const k of [-0.6, -0.2, 0.2, 0.6])
-        line(
-          [
-            [X * k, 0],
-            [X * k * 0.8, -roof * 0.86],
-          ],
-          '#8fd3e0',
-          2.5,
-        );
-      rect(-X - wt, -2, w + wt * 2, Math.max(4, wt * 0.5), trim, 2);
-    }
-    if (ty) {
-      const f = [0, 0.52, 0.3, 0.44][ty] * roof;
-      ctx.font = `${f}px "Yeseva One",Georgia,serif`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = ty === 3 ? '#32102a' : '#fff4ea';
-      ctx.fillText([0, 'Bar', 'Theater', 'Arena'][ty], 0, [0, -roof * 0.36, -roof * 0.46, -roof * 0.34][ty]);
-    }
+    if (ty === 0) house(w, roof, wt);
+    if (ty === 1) bar(w, roof);
+    if (ty === 2) theater(w, roof, wt, t);
+    if (ty === 3) arena(w, roof, wt);
     ctx.restore();
     if (ty === 2 && !scene.burst)
       for (const m of [-1, 1]) {
@@ -303,40 +291,19 @@ function drawShell(ty, K, w, wall, h, roof, wt, lift, jig, bulge, t) {
       }
   } else {
     for (const m of [-1, 1]) {
-      const lx = m * X * 0.97;
-      line(
-        [
-          [lx, 0],
-          [lx, -h - lift],
-        ],
-        '#e6a3ae',
-        Math.max(2, wt * 0.45),
-      );
-      rect(lx - h * 0.07, -h - lift - h * 0.05, h * 0.14, h * 0.085, trim, 2);
-      for (let i = 0; i < 6; i++)
-        disc(lx - h * 0.05 + (i % 3) * h * 0.05, -h - lift - h * 0.03 + (i > 2 ? h * 0.04 : 0), h * 0.014, '#ffcf3f');
-      if (camera.n > 0.4) {
+      const lx = m * X * 1.04;
+      festivalTower(lx, h + lift, t);
+      if (camera.n > 0) {
+        ctx.save();
+        ctx.globalAlpha = camera.n;
         ctx.fillStyle = '#fff4ea16';
         ctx.beginPath();
         ctx.moveTo(lx, -h);
         ctx.lineTo(-m * X * 0.5, 0);
         ctx.lineTo(-m * X * 0.05, 0);
         ctx.fill();
+        ctx.restore();
       }
-      ctx.fillStyle = col1;
-      ctx.beginPath();
-      if (scene.burst) {
-        ctx.moveTo(m * X * 1.01, -wall * 0.9);
-        ctx.lineTo(m * X * 0.94, -wall * 0.9);
-        ctx.lineTo(m * X * 0.95, -wall * 0.62);
-        ctx.lineTo(m * X * 1.0, -wall * 0.7);
-      } else {
-        ctx.moveTo(m * X * 0.93, 0);
-        ctx.lineTo(m * X * 0.98, 0);
-        ctx.lineTo(m * X * 1.02, -wall * 0.93);
-        ctx.lineTo(m * X * 0.97, -wall * 0.93);
-      }
-      ctx.fill();
     }
   }
   rect(-X - wt, -1, w + wt * 2, 3, trim);
@@ -381,8 +348,8 @@ function caption(name, x, y, w, h) {
   lines.forEach((l, i) => ctx.fillText(l, x + w / 2, y + h - f * 0.42 - lh * (lines.length - 1 - i)));
 }
 
-function drawScreen(ty, w, wall) {
-  const { top, h, w: sw } = screenBox(ty, w, wall),
+function drawScreen(ty, w, wall, screen) {
+  const { top, h, w: sw } = screen,
     x = -sw / 2,
     y = -wall + top,
     b = Math.max(2, h * 0.045),
@@ -415,6 +382,9 @@ function drawScreen(ty, w, wall) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd968';
     ctx.fillText('?', 0, y + h * 0.78);
+  } else if (!lit) {
+    rect(x, y, sw, h, '#2a1a32');
+    disc(x + sw - b * 1.5, y + h - b, b * 0.38, '#ee7d92');
   } else if (m?.complete && m.naturalWidth) {
     const a = m.naturalWidth / m.naturalHeight,
       cw = a > SCREEN_RATIO ? m.naturalHeight * SCREEN_RATIO : m.naturalWidth,
@@ -426,7 +396,7 @@ function drawScreen(ty, w, wall) {
     rect(x, y, sw, h, '#32102a');
     if (m?.title) caption(m.title, x, y, sw, h);
   }
-  if (lit < 1) rect(x, y, sw, h, `rgba(27,8,38,${(camera.n > 0.5 ? 0.62 : 0.16) * (1 - lit)})`);
+  if (lit > 0 && lit < 1) rect(x, y, sw, h, `rgba(42,26,50,${1 - lit})`);
   if (ty === 0) {
     ctx.fillStyle = '#cfe3dc';
     ctx.beginPath();

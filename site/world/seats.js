@@ -1,5 +1,4 @@
 import { camera, ctx, noise, scene } from './canvas.js';
-import { moveFrom } from './world.js';
 import { view } from '../dom.js';
 import { COATS, HAIR, SKIN, drawSeated } from './people.js';
 
@@ -7,8 +6,8 @@ let plan = null;
 let planKey = '';
 
 export function planSeats(n, w, h, cap = 0.36) {
-  const k = [n, Math.round(w), Math.round(h), scene.res].join('|');
-  if (k === planKey || (plan?.n === n && plan.res === scene.res && moveFrom && plan.N > 600)) return plan;
+  const k = [n, w, h, camera.ps, view.width, scene.res].join('|');
+  if (k === planKey) return plan;
   planKey = k;
   const cell = view.width < 700 ? 3.4 : Math.max(4.2, view.width / 300),
     max = Math.max(100, (w * h) / cell ** 2 / 1.1),
@@ -69,14 +68,18 @@ function newStills(w, h) {
   return { pad, seats: mk(), who: [mk(), mk()], done: 0, painted: false, pct: null };
 }
 
-export function drawStill(P, K, fill, w, h, drop, t) {
+// A single jump travels along the rows. x runs from 0 at the left wall to 1.
+export function wave(t, x, a) {
+  const phase = (t - scene.wave - x * 530) / 320;
+  return phase > 0 && phase < 1 ? Math.max(6, a * 0.65) * 4 * phase * (1 - phase) : 0;
+}
+
+export function drawStill(P, K, fill, drop, t) {
   const S0 = P.still,
     a = P.a,
     g0 = S0.seats.getContext('2d'),
-    kx = w / P.w,
-    ky = h / P.h,
     put = (m, dy = 0) =>
-      ctx.drawImage(m, (-P.w / 2 - S0.pad) * kx, (-P.h - S0.pad) * ky - drop - dy, (P.w + S0.pad * 2) * kx, (P.h + S0.pad * 2) * ky);
+      ctx.drawImage(m, -P.w / 2 - S0.pad, -P.h - S0.pad - drop - dy, P.w + S0.pad * 2, P.h + S0.pad * 2);
   if (!S0.painted) {
     S0.painted = true;
     g0.fillStyle = K.seat;
@@ -114,5 +117,14 @@ export function drawStill(P, K, fill, w, h, drop, t) {
   }
   put(S0.seats);
   const b = scene.party || scene.moving ? Math.max(1, a * 0.28) : 0;
-  S0.who.forEach((m, q) => put(m, b * Math.abs(Math.sin(t / (scene.party ? 150 : 110) + q * 1.57))));
+  S0.who.forEach((m, q) => {
+    const hop = b * Math.abs(Math.sin(t / (scene.party ? 150 : 110) + q * 1.57));
+    if (!scene.wave || t < scene.wave || t > scene.wave + 850) return put(m, hop);
+    // Lift strips of the cached crowd while leaving the stands in place.
+    const w = P.w + S0.pad * 2, h = P.h + S0.pad * 2;
+    for (let i = 0; i < 48; i++) {
+      const x = i / 48, y = wave(t, x, a);
+      ctx.drawImage(m, x * m.width, 0, m.width / 48, m.height, (x - 0.5) * w, -h + S0.pad - drop - hop - y, w / 48, h);
+    }
+  });
 }

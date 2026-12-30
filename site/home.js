@@ -43,7 +43,7 @@ export function home() {
     ? 'Guess how many Steam reviews the same six games got.'
     : done
       ? `${points(outcomes(saved.g))} / 600 today`
-      : '';
+      : 'Guess the review count for six Steam games. Each review brings one guest to your launch party.';
   $('start').textContent =
     d && done ? 'See who won' : d ? 'Take the dare' : done ? 'See your score' : saved.g.length ? 'Keep going' : 'Start';
   $('hNote').textContent = done && !d ? `New games in ${untilMidnight()}` : '';

@@ -47,6 +47,9 @@ export function recap() {
     t.append(el('small', '', ' / 600'));
     R0.append(t);
   }
+  const key = el('div', 'nums key');
+  key.append(el('b', '', 'Actual reviews'), el('i', '', 'Your guess'));
+  R0.append(key);
   play.games.forEach((G, i) => {
     const r = el('div', 'row'),
       im = new Image(),
@@ -59,7 +62,9 @@ export function recap() {
     q.ariaLabel = `${num(x.count)} reviews. You said ${num(x.guess)}.`;
     t.append(el('b', '', G.name), q);
     if (x.jackpot) t.append(el('small', 'star', '★ Exact'));
-    const e = el('em', '', '+' + x.pts);
+    const e = el('em'), award = el('strong', '', '+' + x.pts);
+    award.dataset.tier = x.tier;
+    e.append(award);
     if (them) e.append(el('span', 'their', `${nm.slice(0, 12)} +${them[i].pts}`));
     r.append(im, t, e);
     R0.append(r);

@@ -15,11 +15,10 @@ export const historyOf = id => {
 // on release day or a day or two after, or earlier when it began in early access.
 export function beats(g, count) {
   const H = historyOf(g.id),
-    one = [{ label: '', pct: null, from: 0, to: count }],
+    one = [{ label: '', from: 0, to: count }],
     out = Date.parse(g.out + ' UTC');
   if (!H || isNaN(out)) return one;
-  const pct = play.facts[g.id].pct,
-    d = Math.round((Date.parse(H.from) - out) / 864e5),
+  const d = Math.round((Date.parse(H.from) - out) / 864e5),
     month = H.by === 'month',
     f = new Date(H.from),
     o = new Date(out),
@@ -34,7 +33,7 @@ export function beats(g, count) {
         ? `${MONTHS[f.getUTCMonth()]} ${f.getUTCFullYear()}`
         : `First ${H.by}${early ? ' of early access' : ''}`;
   return [
-    { label, pct: pct != null && n >= 10 ? Math.round(H.n.length > 1 ? (H.up[0] / n) * 100 : pct) : null, from: 0, to },
-    { label: 'Now', pct, from: to, to: count },
+    { label, from: 0, to },
+    { label: 'Now', from: to, to: count },
   ];
 }

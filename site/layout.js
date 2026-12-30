@@ -9,15 +9,22 @@ import { Effects } from './world/effects.js';
 // Where everything goes on each screen. The slider's scale runs from lx for lw pixels.
 export const cameraNow = () => {
   const c = cameraFor();
+  // Build the miniature from the launch geometry. Only its projection changes on submit.
+  c.venueScale = 1;
+  if (play.mode === 'read') {
+    const { vw, vh, ps } = cameraFor('launch');
+    c.venueScale = Math.min(1, c.vw / vw, c.vh / vh);
+    Object.assign(c, { vw, vh, ps });
+  }
   return { gb: view.phone && play.mode === 'result' ? 46 : 9999, z: play.mode === 'result' ? scene.res : 1, ax: c.vx, ...c };
 };
 
 // After a forecast that was too high, the camera moves in on the few who came. The emptier the venue, the closer.
 export const closeUp = o => (o.low || o.tier > 3 ? 1 : Math.min(2.2, 1 + 0.55 * Math.log10(o.guess / Math.max(1, o.count))));
 
-function cameraFor() {
+function cameraFor(mode = play.mode) {
   const big = clamp(view.height * 0.042, 24, 42);
-  if (play.mode === 'home') {
+  if (mode === 'home') {
     if (view.phone) {
       const g = view.height - $('home').offsetHeight - 62;
       return {
@@ -46,13 +53,13 @@ function cameraFor() {
       vh: Math.min(g - 96, vw * 0.78),
     };
   }
-  if (play.mode === 'read') {
+  if (mode === 'read') {
     if (view.phone)
       return { g: view.height - 146, lx: 28, lw: view.width - 56, ps: 13, vx: view.width / 2, vw: view.width - 90, vh: 112, n: 0, up: 0 };
     const g = view.height < 700 ? 262 : 322;
     return { g, lx: view.width - 330, lw: 292, ps: 15, vx: view.width - 184, vw: 296, vh: g - 122, n: 0, up: 0 };
   }
-  if (play.mode === 'recap')
+  if (mode === 'recap')
     return {
       g: view.height - Math.max(70, view.height * 0.13),
       lx: view.width + 400,
@@ -66,7 +73,7 @@ function cameraFor() {
     };
   // On a phone the venue is as big on launch night as it will be above the tallest result, so nobody changes size in between.
   if (view.phone) {
-    const launch = play.mode === 'launch',
+    const launch = mode === 'launch',
       low = Math.max(250, view.height * 0.44 - 44),
       g = launch ? view.height * 0.7 : Math.max(low, view.height - $('panel').offsetHeight - 44);
     return {
@@ -74,7 +81,7 @@ function cameraFor() {
       lx: 20,
       lw: view.width - 46,
       ps: 21,
-      vx: launch ? view.width / 2 + 44 : view.width / 2,
+      vx: launch ? view.width / 2 + 25 : view.width / 2,
       vw: view.width - 120,
       vh: low - 112,
       n: 1,
@@ -88,9 +95,9 @@ function cameraFor() {
     lx: 0,
     lw: view.width,
     ps: big,
-    vx: (L + view.width) / 2 + 14,
+    vx: mode === 'launch' ? view.width * 0.56 : (view.width - L) / 2,
     vw: view.width - L - 100,
-    vh: Math.min(g - 150, (view.width - L) * 0.62),
+    vh: Math.min(Math.max(100, g - 216), (view.width - L) * 0.62),
     n: 1,
     up: 0,
   };
@@ -109,13 +116,14 @@ export function layout(ms = 0) {
 }
 
 export function boxes() {
+  $('sign').disabled = play.mode !== 'read';
   const p = $('panel').style,
     ho = $('home').style,
     f = $('file').style,
     r = $('recap').style,
     c = $('commit').style,
     l = $('lane').style,
-    g = cameraNow();
+    g = cameraFor();
   if (view.phone) {
     ho.left = ho.right = '18px';
     ho.top = '';
@@ -125,7 +133,7 @@ export function boxes() {
     f.left = f.right = '8px';
     f.width = '';
     f.top = '62px';
-    f.bottom = view.height - g.g + 158 + 'px';
+    if (play.mode === 'read') f.bottom = view.height - g.g + 158 + 'px';
     r.left = r.right = r.bottom = '0';
     r.width = '';
     r.top = '56px';
@@ -165,38 +173,40 @@ export function boxes() {
       m.top = g.g + 154 + 'px';
     }
   }
-  if (play.mode === 'launch' || play.mode === 'result') {
+  if (play.mode === 'launch') {
+    Object.assign(p, { left: '0', right: '', top: '0', bottom: '', width: '', translate: '' });
+  } else if (play.mode === 'result') {
+    p.transform = '';
     if (view.phone) {
-      p.left = p.right = '0';
-      p.width = '';
-      p.translate = '';
-      if (play.mode === 'launch') {
-        p.top = '74px';
-        p.bottom = '';
-      } else {
-        p.top = '';
-        p.bottom = '0';
-      }
+      Object.assign(p, { left: '0', right: '0', width: '', translate: '', top: '', bottom: '0' });
     } else {
-      const px = Math.max(26, view.width * 0.03);
-      p.left = px + 'px';
-      p.width = Math.min(view.width * 0.4, 620) - px - 24 + 'px';
-      p.right = p.bottom = '';
-      p.top = play.mode === 'launch' ? view.height * 0.2 + 'px' : '50%';
-      p.translate = play.mode === 'launch' ? '' : '0 -52%';
+      const inset = clamp(view.width * 0.03, 22, 40);
+      p.right = inset + 'px';
+      p.width = Math.min(view.width * 0.4, 620) - inset - 24 + 'px';
+      p.left = p.bottom = p.translate = '';
+      // Keep Next under the pointer that clicked Launch, allowing room for the whole card.
+      const top = cameraFor('read').g + 78 - $('next').offsetTop;
+      p.top = clamp(top, 60, view.height - $('panel').offsetHeight - 14) + 'px';
     }
   }
 }
 
 // The number over the door, and the slider's handle, sit on top of the canvas, so they follow the scene and its zoom. Before there's a forecast the sign stands on the empty lot.
 function signs() {
+  $('sign').hidden = play.mode === 'home' || play.mode === 'recap' || play.mode === 'launch';
   const C = camera,
     b = World.venue(),
-    s = $('sign'),
+    s = play.mode === 'launch' ? $('panel') : $('sign'),
     w = s.offsetWidth,
     h = s.offsetHeight,
     set = scene.seats != null;
-  s.hidden = play.mode === 'home' || play.mode === 'recap';
+  if (play.mode === 'launch') {
+    const x = clamp(C.vx, w / 2 + 9, view.width - w / 2 - 9);
+    const y = b.top - 8 - C.up;
+    const scale = Math.min(1, (b.top - 62) / h, 0.6 + C.n * 0.4);
+    s.style.transform = `translate(${x - w / 2}px,${y - h}px) scale(${Math.max(0.35, scale)})`;
+    return;
+  }
   const x = clamp((set ? b.x + b.w / 2 : C.vx) - w / 2, 4, view.width - w - 4),
     y = set ? b.top - h - 3 - C.up : C.g - h - 30;
   s.style.transform = `translate(${C.ax + (x - C.ax) * C.z}px,${C.g + (y - C.g) * C.z}px) scale(${C.z})`;
@@ -226,6 +236,9 @@ export const reset = () => {
   $('total').className = '';
   Object.assign(scene, {
     last: 0,
+    marquee: 0,
+    lastSeat: 0,
+    wave: 0,
     res: 1,
     walk: null,
     ambient: false,
@@ -237,7 +250,7 @@ export const reset = () => {
     tumbleweed: null,
     burst: false,
     balloon: false,
-    shake: 0,
+    burstAt: null,
   });
   camera.up = 0;
   Effects.clear();
