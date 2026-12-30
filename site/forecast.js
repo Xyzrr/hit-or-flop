@@ -1,3 +1,4 @@
+import { forecastDigits } from './format.js';
 import { World } from './world/world.js';
 import { play, setMode } from './state.js';
 import { layout, reset, showTotal } from './layout.js';
@@ -169,9 +170,11 @@ export function exact() {
   $('exactIn').select();
 }
 
+const bounds = num(0) + ' to ' + num(TOP);
+$('exactIn').placeholder = bounds;
 $('exactIn').oninput = ({ target }) => {
-  target.value = target.value.replace(/\D/g, '');
-  target.setCustomValidity(+target.value > TOP ? 'Enter a number from 0 to 100,000.' : '');
+  target.value = forecastDigits(target.value);
+  target.setCustomValidity(+target.value > TOP ? `Enter a number from ${bounds}.` : '');
 };
 
 $('exact').oncancel = () => { $('exactIn').value = ''; };

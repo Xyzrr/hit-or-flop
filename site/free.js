@@ -1,3 +1,4 @@
+import { num } from './rules.js';
 import { $, el } from './dom.js';
 import { MIXES, band, pickSix, sample } from './mix.js';
 import { Data } from './data.js';
@@ -63,7 +64,7 @@ function update() {
     ? `${n} ${n === 1 ? 'game matches' : 'games match'}. Try broader filters for six.`
     : games.some(g => incomplete(g, f))
       ? 'Filters checked when you play.'
-      : `${n.toLocaleString('en-US')} matching games`;
+      : `${num(n)} matching games`;
   $('deal').textContent = available ? `Resume game ${saved.free.g.length + 1} of 6` : saved.free?.g.length < 6 ? 'Start new round' : 'Play six';
   $('deal').dataset.resume = available ? 'yes' : 'no';
   $('restart').hidden = !available || n < 6;

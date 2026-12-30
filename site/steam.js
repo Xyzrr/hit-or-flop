@@ -1,3 +1,5 @@
+import { num } from './rules.js';
+import { releaseDate } from './format.js';
 import { describe } from './about.js';
 
 // The Steam page. SteamPage.mount(host, game) fills host (any width, 300px and up).
@@ -129,7 +131,9 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     }
     store.append(pg);
     root.append(store);
-    pg.append(el('div', 'cr', `All Games > ${g.genres[0] ?? 'Indie'} Games > ${g.name}`), el('h2', '', g.name));
+    const title = el('h2', '', g.name);
+    title.translate = false;
+    pg.append(el('div', 'cr', `All Games > ${g.genres[0] ?? 'Indie'} Games > ${g.name}`), title);
     const top = el('div', 'top'),
       media = el('div'),
       view = el('div', 'view'),
@@ -198,7 +202,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     gl.append(art, el('p', 'pitch', g.pitch));
     const dl = el('dl');
     for (const [k, v] of [
-      ['Release Date:', g.out],
+      ['Release Date:', releaseDate(g.out)],
       ['Developer:', g.dev],
       ['Publisher:', g.pub],
     ])
@@ -239,7 +243,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
         if (price.querySelector('a')) return;
         const pct = g.count && g.facts?.pct != null ? ' · ' + g.facts.pct + '% positive' : '';
         dl.prepend(el('dt', '', 'All reviews:'), el('dd', 'reviews',
-          g.count.toLocaleString('en-US') + (g.count === 1 ? ' review' : ' reviews') + pct));
+          num(g.count) + (g.count === 1 ? ' review' : ' reviews') + pct));
         const a = el('a', '', 'View on Steam ↗');
         a.href = url(g);
         a.target = '_blank';

@@ -58,6 +58,14 @@ async function fetchBoard(group) {
   const key = boardKey(group);
   const data = await client.query(api.board, { session: session(), day: Data.today(), group });
   boards.set(key,data);
+  if (key === boardKey(group) && data.linked && active()) {
+    const friends = $('friends');
+    const badge = friends.querySelector('.profileInitial') || el('span','profileInitial');
+    badge.textContent = Array.from(data.name)[0].toUpperCase();
+    badge.ariaHidden = 'true';
+    friends.prepend(badge);
+    friends.title = friends.ariaLabel = 'Friends · Signed in as ' + data.name;
+  }
   if (!group && key === boardKey()) {
     showActivity(data);
     const check = $('withInvite');
@@ -219,7 +227,9 @@ function render(data, group) {
     await show(next || undefined);
   };
   const header = el('div','socialHeading');
-  header.append(title('Friends'),icon('Settings',gear,settingsView));
+  const identity = el('div');
+  identity.append(title('Friends'), el('small','profileName',data.linked && active() ? 'Signed in as ' + data.name : data.name + ' · Guest'));
+  header.append(identity,icon('Settings',gear,settingsView));
   panel.replaceChildren(header);
   const create = button(data.groups.length ? '+' : '+ Create group',()=>groupForm(create),data.groups.length ? 'addGroup' : 'quiet');
   if (data.groups.length) {
@@ -238,7 +248,8 @@ function render(data, group) {
   }
   const heading = el('div','dailyHeading');
   heading.append(el('h3','','Today’s Daily'),icon('Refresh',refresh,()=>show(group)));
-  const empty = data.rows.length === 1 && !data.rows[0].done;
+  if (club) heading.lastChild.before(el('small','profileName',data.rows.length === 1 ? '1 member' : data.rows.length + ' members'));
+  const empty = !club && data.rows.length === 1 && !data.rows[0].done;
   panel.append(heading,empty ? el('p','emptyFriends','Invite friends to compare scores.') : standings(data));
   const actions = el('div','inviteActions');
   actions.append(share(club ? 'group' : 'friend',club?.invite ?? data.invite));
@@ -282,20 +293,30 @@ function render(data, group) {
 
   async function settingsView() {
     view++;
-    const settings = el('div','socialSettings');
+    const section = label => {
+      const block = el('section','settingsSection');
+      block.append(el('h3','',label));
+      return block;
+    };
+    const account = section('Account'), privacy = section('Privacy');
+    const settings = section(club ? 'Group' : 'Friends');
+    settings.classList.add('socialSettings');
     const back = icon('Back to Friends','M20 12H4m7-7-7 7 7 7',()=>showCached(group));
     const heading = el('div','socialHeading');
     heading.append(back,title('Settings'));
-    panel.replaceChildren(heading,el('p','',data.name + (data.linked ? ' · Google account' : ' · Guest')));
+    const identity = el('div','settingsIdentity');
+    identity.append(el('b','',data.name + (data.linked ? ' · Google account' : ' · Guest')));
+    account.append(identity);
+    panel.replaceChildren(heading,account,privacy,settings);
     back.focus();
-    const signIn = el('div','saveProfile');
-    if (!data.linked) panel.append(signIn);
+    const signIn = el('div');
+    if (!data.linked) account.append(signIn);
     const sharing = el('label','guessSharing','Share my guesses');
     const toggle = el('input');
     toggle.type = 'checkbox';
     toggle.setAttribute('role','switch');
     toggle.checked = data.share;
-    const hint = el('p','socialNote','Friends and group members can see your guesses after finishing the same Daily. Scores stay visible either way.');
+    const hint = el('p','socialNote','Friends and group members can see your guesses once they finish the same Daily. Scores are always visible.');
     hint.id = 'guessSharingHint';
     toggle.setAttribute('aria-describedby',hint.id);
     toggle.onchange = async () => {
@@ -310,18 +331,18 @@ function render(data, group) {
       } finally { toggle.disabled = false; }
     };
     sharing.append(toggle);
-    settings.append(sharing,hint,el('h3','',club?.name || 'Friends'),
-      text(club ? 'Anyone with this link can join and invite others.' : 'Anyone who accepts your link becomes your friend.'));
+    privacy.append(sharing,hint);
+    settings.append(el('b','',club?.name || 'Friend invite link'),
+      text(club ? 'Anyone with the group link can join and invite others.' : 'Anyone who accepts your link becomes your friend.'));
     if (club?.owner) settings.append(button('Rename group',b=>groupForm(b,true)));
     if (!club || club.owner) settings.append(button('Reset invite link',()=>confirm('Invalidate the previous link?') && manage({rotate:token(),group})));
-    if (club) settings.append(button('Leave group',()=>confirm('Leave this group?') && manage({leave:group},null)));
-    else for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,()=>manage({remove:r.id})));
-    panel.append(settings);
-    if (data.linked) panel.append(button('Sign out',async () => {
+    if (club) settings.append(button('Leave group',()=>confirm('Leave this group?') && manage({leave:group},null),'remove'));
+    else for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,()=>manage({remove:r.id}),'remove'));
+    if (data.linked) identity.append(button('Sign out',async () => {
       await client.mutation(api.logout,{session:who});
       localStorage.removeItem('flopcastAccount');
       location.reload();
-    }));
+    },'quiet'));
     else await google(signIn);
   }
 }
@@ -329,7 +350,11 @@ function render(data, group) {
 async function google(container,field) {
   // Lay everything out first. Only the button itself arrives late, into space kept for it.
   const host = el('div','googleButton');
-  container.append(el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.'),host);
+  if (container.closest('.settingsSection')) {
+    container.append(text('Sign in to keep your scores, friends and groups across devices.'),host);
+  } else {
+    container.append(el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.'),host);
+  }
   try {
     if (await googleButton(container,host,field)) return true;
     container.remove();
@@ -579,24 +604,35 @@ export function refreshRecap() {
     box.hidden = !friends && !data.groups.length;
     if (box.hidden) return;
     const tabs = el('div','socialTabs'), rows = el('div'), more = el('button','fullBoard','View all ›');
-    const choices = friends ? [{name:'Friends'}, ...data.groups] : data.groups;
+    const choices = [{name:'Friends'}, ...data.groups];
     let current;
     async function select(group) {
       current = group;
       for (const [i,b] of [...tabs.children].entries()) b.ariaPressed = String(choices[i] === group);
+      more.hidden = true;
       more.onclick = () => open(group.id);
       rows.textContent = 'Loading…';
       try {
         const result = group.id ? await fetchBoard(group.id) : data;
         if (current !== group) return;
-        rows.replaceChildren(result.rows.length > 1 ? standings(result,true) : share('group',group.invite));
+        if (result.rows.length > 1) {
+          more.textContent = group.id ? result.rows.length + ' members ›' : 'View all ›';
+          more.hidden = false;
+          rows.replaceChildren(standings(result,true));
+        } else {
+          const empty = el('div','emptyBoard');
+          const invite = share(group.id ? 'group' : 'friend',group.invite ?? data.invite);
+          if (group.id) invite.textContent = 'Copy invite link';
+          empty.append(el('span','',group.id ? 'Only you so far' : 'Compare Daily scores'),invite);
+          rows.replaceChildren(empty);
+        }
       } catch {
         if (current === group) rows.textContent = 'Couldn’t load scores. Try again.';
       }
     }
     for (const group of choices) tabs.append(button(group.name,()=>select(group)));
     const nav = el('div','groupNav');
-    nav.append(tabs,more);
+    nav.append(choices.length > 1 ? tabs : el('b','','Friends'),more);
     box.replaceChildren(nav,rows);
     select(choices[0]);
   }).catch(()=>{});

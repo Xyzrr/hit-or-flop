@@ -1,3 +1,4 @@
+import { usd } from './format.js';
 import { strongestFirst } from './notes.js';
 import { Skip } from './skip.js';
 
@@ -80,7 +81,8 @@ export const Data = (() => {
       cover: p.cover,
       count: n,
       // A price of 0 means free only if Steam also lists the game as Free To Play. Otherwise the price is unknown.
-      price: price ? '$' + price.toFixed(2) : p.genres.includes('Free To Play') ? 'Free To Play' : null,
+      priceUSD: price,
+      price: price ? usd(price) : p.genres.includes('Free To Play') ? 'Free To Play' : null,
       memo: strongestFirst(p.marketing) || (p.earlier && 'Earlier games: ' + p.earlier),
       pitch: p.pitch,
       about: p.about,

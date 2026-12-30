@@ -16,7 +16,7 @@ export const roundTitle = score => ROUND_TITLES[Math.floor(score / 100)];
 
 export const STOPS = [0, 5];
 for (let d = 10; d <= TOP; d *= 10) for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (d * m <= TOP) STOPS.push(Math.round(d * m));
-export const num = n => n.toLocaleString('en-US');
+export const num = n => n.toLocaleString();
 // Place on the scale, 0 to 1, or past 1 for a count over the top. The first stretch is for under 10 reviews; above that every tenfold is the same distance.
 const START = 0.12;
 const DEC = Math.log10(TOP / 10) / 0.88;
@@ -44,7 +44,7 @@ export function outcome(guess, count) {
     exact = d === 0,
     low = d < 0;
   const tier = near ? 5 : TIERS.findLastIndex(([max]) => ratio <= max + 1e-9),
-    x = ratio < 10 ? ratio.toFixed(1).replace('.0', '') : num(Math.round(ratio)),
+    x = ratio < 10 ? num(+ratio.toFixed(1)) : num(Math.round(ratio)),
     side = low ? 'low' : 'high';
   const how = exact
     ? 'Exactly right, to the review.'

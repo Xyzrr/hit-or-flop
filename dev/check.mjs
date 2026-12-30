@@ -157,6 +157,25 @@ for (const [count, name] of [[0, 'Nailed it'], [9, 'Nailed it'], [10, 'Spot on!'
 
 // Free play works from the packed catalog, and from whole rows when the database has no packed catalog yet.
 const stories = [
+  ['locale', async ({ page, server }) => {
+    await page.goto(server.url + '?guess=10&count=12345&show=read');
+    await page.click('#sign');
+    for (const input of ['１２.３４５', '۱۲٬۳۴۵', '١٢٬٣٤٥']) {
+      await page.fill('#exactIn', input);
+      assert.equal(await page.inputValue('#exactIn'), '12345');
+    }
+    await page.click('#exact .go');
+    await page.waitForFunction(() => document.getElementById('signNum').textContent === '12.345');
+    await page.click('#go');
+    await landed(page);
+    assert.equal(await text(page, 'count'), '12.345');
+    assert.equal(await text(page, 'pay'), '+100');
+    await page.evaluate(async () => {
+      const { usd, releaseDate } = await import('/format.js');
+      if (!usd(12.5).includes('12,50') || releaseDate('Jan 4, 2027') !== '04.01.2027'
+        || releaseDate('Coming soon') !== 'Coming soon') throw Error('Unexpected German display format');
+    });
+  }, { locale: 'de-DE', timezoneId: 'America/Los_Angeles', reducedMotion: 'reduce' }],
   ...[[150, 'launch'], [11362, 'freeze'], [1001, 'skip'], [11362, 'calm']].map(([guess, mode]) => [
     'exact-' + mode,
     async ({ page, server, shot }) => {

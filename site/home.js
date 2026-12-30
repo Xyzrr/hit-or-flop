@@ -46,6 +46,7 @@ export function home() {
   const d = play.rival && outcomes(play.rival.guesses),
     nm = play.rival?.name || 'A friend';
   $('home').classList.toggle('dare', !!d);
+  $('hTitle').translate = !!d;
   $('hTitle').textContent = d ? `${nm} scored ${points(d)}.` : 'Flopcast';
   $('hText').textContent = d
     ? `${play.free ? 'Free play' : 'Daily #' + play.day.number} · Guess the reviews for the same six games. Beat ${nm === 'A friend' ? 'their' : nm + '’s'} score.`

@@ -91,8 +91,8 @@ export function showFacts(g, n, target = $) {
   const F = play.facts[g.id] || {},
     H = historyOf(g.id),
     e = target('stats'),
-    price = parseFloat(String(g.price).replace(/[^0-9.]/g, '')) || 0,
-    short = v => (v >= 1e6 ? +(v / 1e6).toPrecision(2) + 'M' : v >= 1e3 ? +(v / 1e3).toPrecision(2) + 'k' : num(+v.toPrecision(2))),
+    price = g.priceUSD,
+    short = v => (v >= 1e6 ? num(+(v / 1e6).toPrecision(2)) + 'M' : v >= 1e3 ? num(+(v / 1e3).toPrecision(2)) + 'k' : num(+v.toPrecision(2))),
     range = (a, b, u = '') => `~${u}${short(a)}–${u}${short(b)}`,
     L = n ? [[range(n * 30, n * 50), 'copies sold']] : [];
   if (price && n) L.push([range(n * 18 * price, n * 30 * price, '$'), 'revenue']);

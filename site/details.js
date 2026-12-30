@@ -1,3 +1,4 @@
+import { releaseDate } from './format.js';
 import { el } from './dom.js';
 import { play } from './state.js';
 import { num } from './rules.js';
@@ -46,10 +47,11 @@ export function openDetails(index, results, rivals) {
     find('header b').textContent = `${i + 1} of ${results.length}`;
     art.hidden = false;
     art.src = game.art;
+    find('h2').translate = false;
     find('h2').textContent = game.name;
     const pct = game.facts?.pct;
     const rating = result.count && pct != null ? pct + '% positive' : null;
-    find('.detail-game span').textContent = [game.price, game.out, rating].filter(Boolean).join(' · ');
+    find('.detail-game span').textContent = [game.price, releaseDate(game.out), rating].filter(Boolean).join(' · ');
     find('strong').textContent = num(result.count) + (result.count === 1 ? ' review' : ' reviews');
     find('.detail-result b').textContent = `${(result.jackpot ? '★ ' : '') + result.name} · +${result.pts}`;
     drawChart(result, rivals?.[i], game, target);

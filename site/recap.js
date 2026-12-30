@@ -76,7 +76,9 @@ export function recap(finished = false) {
     const q = el('small', 'nums');
     q.append(el('b', '', num(x.count)), el('i', '', num(x.guess)));
     q.ariaLabel = `${num(x.count)} reviews. You said ${num(x.guess)}.`;
-    t.append(el('b', '', G.name), q);
+    const title = el('b', '', G.name);
+    title.translate = false;
+    t.append(title, q);
     if (x.jackpot) t.append(el('small', 'star', '★ Exact'));
     const e = el('em'), award = el('strong', '', '+' + x.pts);
     award.dataset.tier = x.tier;
@@ -166,7 +168,9 @@ function sharing(g, o, sum) {
     actions.append(box);
     box.showModal();
   };
-  box.append(close, heading, el('p', 'shareIntro', 'Send your score and a link to play the same six games.'),
+  const header = el('div', 'challengeHead');
+  header.append(heading, close);
+  box.append(header, el('p', 'shareIntro', 'Send your score and a link to play the same six games.'),
     option.label, copy, share, status, preview, groupChallenge(box));
   option.label.onchange = resetMessage;
   return actions;
