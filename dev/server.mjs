@@ -27,7 +27,7 @@ function refresh() {
   asked = Date.now();
   return asking = (async () => {
     for (let day = FIRST; ; day = nextDay(day)) {
-      if (copy.days[day]) continue;
+      if (copy.days[day]?.games.every(g => copy.pages[g.app]?.demo)) continue;
       const found = await live('daily:get', { day });
       if (!found) break;
       await Promise.all(found.games.map(async ({ app }) => {
@@ -45,7 +45,7 @@ function refresh() {
 async function dayFor(day, exact) {
   const have = () => Object.keys(copy.days).sort();
   const wanted = () => exact ? copy.days[day] && day : have().findLast(d => d < day);
-  if (exact ? !wanted() : wanted() !== nextDay(day, -1)) await refresh();
+  if (!wanted() || (!exact && wanted() !== nextDay(day, -1)) || copy.days[wanted()].games.some(g => !copy.pages[g.app]?.demo)) await refresh();
   const from = wanted() ?? (exact ? null : have()[0]);
   return from ? { ...copy.days[from], day } : null;
 }

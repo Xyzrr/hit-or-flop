@@ -253,7 +253,7 @@ const stories = [
           await shot('forecast');
         }
         await forecast(page, guess);
-        if (i > 0) assert.equal(await page.locator('#page .demo').count(), 0);
+        assert.match(await page.locator('#page .demo a').getAttribute('href'), /^steam:\/\/install\/[1-9]\d*$/);
         await page.click('#go');
         if (i === 1) {
           // Leaving in the middle of a launch keeps the guess and moves on to the next game.
