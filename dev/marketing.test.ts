@@ -129,3 +129,12 @@ test('counts only valid primary topics and avoids extrapolating from partial arc
   expect(assess({ input: { ...input, possiblyTruncated: true } }, output).marketing).toContain('at least 6');
   expect(assess({ input }, { ...output, postTopics: [] }).marketing).toBe(baseline[0].text);
 });
+
+test('a pair of announcements can share a topic without implying a withheld post does', () => {
+  const input = { recordedPosts: 2, baseline: [{ id: 'posts', text: '' }],
+    announcements: [{ id: 0, title: 'Beta' }, { id: 1, title: 'Playtest' }] };
+  const output = { claims: [], urls: new Set(), postTopics: [0, 1].map(id => ({ id, topic: 'playtest' })) };
+  expect(assess({ input }, output).marketing).toBe('Both pre-launch Steam posts covered playtests.');
+  input.announcements[0].title = '';
+  expect(assess({ input }, output).marketing).not.toMatch(/Both/);
+});

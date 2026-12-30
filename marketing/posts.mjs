@@ -27,12 +27,12 @@ export function characterize(input, classifications = []) {
   const list = new Intl.ListFormat('en').format(ranked.slice(0, 3).map(([key]) => labels[key]));
   let text;
   if (possiblyTruncated) {
-    text = 'There were ' + intro + ', including coverage of ' + list + '.';
+    text = (recordedPosts === 1 ? 'There was ' : 'There were ') + intro + ', including coverage of ' + list + '.';
   } else if (first[1] === recordedPosts) {
-    text = (recordedPosts === 1 ? 'The only' : 'All ' + recordedPosts) + ' pre-launch Steam ' +
+    text = (recordedPosts === 1 ? 'The only' : recordedPosts === 2 ? 'Both' : 'All ' + recordedPosts) + ' pre-launch Steam ' +
       (recordedPosts === 1 ? 'post' : 'posts') + ' covered ' + list + '.';
   } else if (recordedPosts <= 4 || first[1] === 1) {
-    text = 'The ' + intro + ' covered ' + list + '.';
+    text = 'Topics across the ' + intro + ' included ' + list + '.';
   } else {
     text = 'Of ' + intro + ', ' + first[1] + ' focused on ' + labels[first[0]] +
       (second?.[1] > 1 ? ' and ' + second[1] + ' on ' + labels[second[0]] : '') + '.';
