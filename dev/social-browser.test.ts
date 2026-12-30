@@ -78,7 +78,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await a.getByRole('button',{name:'Cancel'}).click();
     await a.getByRole('button',{name:'Invite friends'}).waitFor();
     await a.getByText('+ Create group').click();
-    await a.getByPlaceholder('Group name').fill('Cinema club');
+    await a.getByPlaceholder('Group name').fill('Cinema');
     await a.getByRole('button',{name:'Create group',exact:true}).click();
     const addGroup=a.locator('.groupNav').getByRole('button',{name:'Create group'});
     await addGroup.click();
@@ -91,6 +91,22 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(url).toMatch(/\/#group-[a-f0-9]{32}$/);
     const b=await visit('Bobby',new URL(url).hash);
     await b.getByText('Alice',{exact:true}).waitFor();
+    await a.getByRole('button',{name:'Settings'}).click();
+    const rename=a.getByRole('button',{name:'Rename group'});
+    await rename.click();
+    const groupName=a.getByPlaceholder('Group name');
+    expect(await groupName.inputValue()).toBe('Cinema');
+    await groupName.fill('Discard this');
+    await a.getByRole('button',{name:'Cancel'}).click();
+    expect(await rename.evaluate(b=>b===document.activeElement)).toBe(true);
+    await rename.click();
+    expect(await groupName.inputValue()).toBe('Cinema');
+    await groupName.fill('Cinema club');
+    await groupName.press('Enter');
+    await a.locator('.socialTabs .selected').filter({hasText:'Cinema club'}).waitFor();
+    await a.getByText('Bobby',{exact:true}).waitFor();
+    await a.getByText('Copy group link',{exact:true}).click();
+    expect(await a.evaluate(()=>navigator.clipboard.readText())).toBe(url);
     const day = await b.evaluate(()=>JSON.parse(localStorage.flopcast).day);
     await t.run(async ctx=>{
       const alice=await ctx.db.query('profiles').filter(q=>q.eq(q.field('name'),'Alice')).unique();
@@ -111,6 +127,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await Promise.all([a.waitForEvent('load'),a.getByText('Link my guest profile').click()]);
     expect(await a.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);
     await b.getByRole('button',{name:'Settings'}).click();
+    expect(await b.getByRole('button',{name:'Rename group'}).count()).toBe(0);
     await b.getByText('Mock Google').click();
     await b.getByText('Sign in as Alice?').waitFor();
     await Promise.all([b.waitForEvent('load'),b.getByText('Keep separate',{exact:true}).click()]);

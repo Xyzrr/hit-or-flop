@@ -46,6 +46,10 @@ test('membership, invite rotation, early scores and guess visibility',async()=>{
   expect(await read()).toMatchObject({score:600,guesses:round(100).guesses});
   await t.mutation(social.manage,{session:alice.session,change:{share:false}});
   expect(await read()).toMatchObject({guesses:null,points:Array(6).fill(100)});
+  await expect(t.mutation(social.manage,{session,change:{group,name:'New name'}})).rejects.toThrow(/organizer/);
+  await t.mutation(social.manage,{session:alice.session,change:{group,name:'New name'}});
+  expect(await t.query(social.preview,{kind:'group',token:invite})).toBe('New name');
+  expect(await read()).toMatchObject({score:600,guesses:null});
   await expect(t.mutation(social.manage,{session,change:{group,rotate:bob.invite}})).rejects.toThrow(/organizer/);
   await t.mutation(social.manage,{session:alice.session,change:{group,rotate:bob.invite}});
   expect(await t.query(social.preview,{kind:'group',token:invite})).toBeNull();

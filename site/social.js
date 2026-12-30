@@ -221,7 +221,7 @@ function render(data, group) {
   const header = el('div','socialHeading');
   header.append(title('Friends'),icon('Settings',gear,settingsView));
   panel.replaceChildren(header);
-  const create = button(data.groups.length ? '+' : '+ Create group',createGroup,data.groups.length ? 'addGroup' : 'quiet');
+  const create = button(data.groups.length ? '+' : '+ Create group',()=>groupForm(create),data.groups.length ? 'addGroup' : 'quiet');
   if (data.groups.length) {
     create.title = create.ariaLabel = 'Create group';
     const row = el('div','groupNav');
@@ -246,28 +246,38 @@ function render(data, group) {
   panel.append(actions);
   if (creating && dialog.open) {
     creating = false;
-    createGroup();
+    groupForm(create);
   }
 
-  function createGroup() {
+  function groupForm(trigger, rename = false) {
     view++;
     const form = el('form','groupForm'), field = input('Group name',40);
+    if (rename) field.value = club.name;
     const previous = [...panel.children];
     const cancel = button('Cancel',()=>{
       panel.replaceChildren(...previous);
-      create.focus();
+      trigger.focus();
     },'quiet');
     cancel.type = 'button';
-    const submit = el('button','primary','Create group');
+    const submit = el('button','primary',rename ? 'Save' : 'Create group');
     form.onsubmit = async e => {
       e.preventDefault();
       submit.disabled = cancel.disabled = true;
-      try { await show(await client.mutation(api.makeGroup,{session:who,invite:token(),name:field.value})); }
+      try {
+        if (rename) {
+          await client.mutation(api.manage,{session:who,change:{group,name:field.value}});
+          boards.clear(); // Every cached board includes the group tabs.
+          await show(group);
+        } else {
+          await show(await client.mutation(api.makeGroup,{session:who,invite:token(),name:field.value}));
+        }
+      }
       catch (err) { error(err); submit.disabled = cancel.disabled = false; }
     };
     form.append(field,submit,cancel);
-    panel.replaceChildren(title('Create group'),form);
+    panel.replaceChildren(title(rename ? 'Rename group' : 'Create group'),form);
     field.focus();
+    if (rename) field.select();
   }
 
   async function settingsView() {
@@ -302,6 +312,7 @@ function render(data, group) {
     sharing.append(toggle);
     settings.append(sharing,hint,el('h3','',club?.name || 'Friends'),
       text(club ? 'Anyone with this link can join and invite others.' : 'Anyone who accepts your link becomes your friend.'));
+    if (club?.owner) settings.append(button('Rename group',b=>groupForm(b,true)));
     if (!club || club.owner) settings.append(button('Reset invite link',()=>confirm('Invalidate the previous link?') && manage({rotate:token(),group})));
     if (club) settings.append(button('Leave group',()=>confirm('Leave this group?') && manage({leave:group},null)));
     else for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,()=>manage({remove:r.id})));
