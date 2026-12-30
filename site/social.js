@@ -53,6 +53,7 @@ async function syncToday() {
 }
 // The latest boards, so Friends opens complete and refreshes behind the scenes.
 const boards = new Map();
+const profileLabel = data => data.linked && active() ? 'Signed in as ' + data.name : data.name + ' (Guest)';
 const boardKey = group => [session(),Data.today(),group].join();
 async function fetchBoard(group) {
   const key = boardKey(group);
@@ -68,7 +69,7 @@ async function fetchBoard(group) {
     profile.append(name);
     if (!signedIn) profile.append(el('span','guestLabel','(Guest)'));
     friends.append(profile);
-    friends.title = friends.ariaLabel = 'Friends · ' + (signedIn ? 'Signed in as ' + data.name : data.name + ' (Guest)');
+    friends.title = friends.ariaLabel = 'Friends · ' + profileLabel(data);
   }
   if (!group && key === boardKey()) {
     showActivity(data);
@@ -232,7 +233,7 @@ function render(data, group) {
   };
   const header = el('div','socialHeading');
   const identity = el('div');
-  identity.append(title('Friends'), el('small','profileName',data.linked && active() ? 'Signed in as ' + data.name : data.name + ' · Guest'));
+  identity.append(title('Friends'), el('small','profileName',profileLabel(data)));
   header.append(identity,icon('Settings',gear,settingsView));
   panel.replaceChildren(header);
   const create = button(data.groups.length ? '+' : '+ Create group',()=>groupForm(create),data.groups.length ? 'addGroup' : 'quiet');
@@ -309,7 +310,7 @@ function render(data, group) {
     const heading = el('div','socialHeading');
     heading.append(back,title('Settings'));
     const identity = el('div','settingsIdentity');
-    identity.append(el('b','',data.name + (data.linked ? ' · Google account' : ' · Guest')));
+    identity.append(el('b','',data.linked ? data.name + ' (Google account)' : profileLabel(data)));
     account.append(identity);
     panel.replaceChildren(heading,account,privacy,settings);
     back.focus();

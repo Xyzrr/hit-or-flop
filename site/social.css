@@ -140,6 +140,7 @@
   #friends .navName, #friends .guestLabel, #friends .navProfile::before,
   #friends .navProfile:has(.guestLabel), #friends:has(.profileInitial) svg { display:none }
 }
+@media(min-width:700px) { .socialHeading .profileName { display:none } }
 .profileName { display:block; font-size:14px; color:#705366; margin-top:3px; overflow-wrap:anywhere }
 
 .emptyBoard {

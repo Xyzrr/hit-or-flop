@@ -70,6 +70,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
       expect(gear.x + gear.width).toBeLessThanOrEqual(close.x);
     };
     await checkHeader(a);
+    expect(await a.locator('.socialHeading .profileName').isVisible()).toBe(false);
     expect(await a.locator('#friends .navName').innerText()).toBe('Alice');
     expect(await a.locator('#friends .guestLabel').isVisible()).toBe(true);
     // Reopening shows the last board at once, even while the server hasn't answered.
@@ -158,7 +159,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await b.evaluate(()=>!localStorage.flopcastAccount)).toBe(true);
     await b.locator('#friends').click();
     await b.getByRole('button',{name:'Settings'}).click();
-    await b.getByText('Bobby · Guest').waitFor();
+    await b.getByText('Bobby (Guest)').waitFor();
     expect(await b.locator('.settingsSection h3').allTextContents()).toEqual(['Account','Privacy','Friends']);
     expect(await b.locator('#friends .profileInitial').count()).toBe(0);
     const sharing = b.getByRole('switch',{name:'Share my guesses'});
@@ -265,6 +266,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await narrow.locator('#friends .navName').evaluate(e=>e.scrollWidth>e.clientWidth)).toBe(true);
     await narrow.setViewportSize({width:320,height:640});
     await checkHeader(narrow);
+    await narrow.getByText('LongDisplayNameForMobile (Guest)').waitFor();
     expect(await narrow.locator('#friends .navProfile').isVisible()).toBe(false);
     await narrow.close();
     const guest=await visit('', '', false);
