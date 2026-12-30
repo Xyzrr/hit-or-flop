@@ -1,7 +1,7 @@
 #friends { display:none; margin-left:auto; padding:9px 13px; border-radius:20px; background:#32102a12; font-weight:800 }
 .home #friends,.recapping #friends { display:block }
 :is(.home,.recapping) #mute { margin-left:0 }
-#social { width:min(440px,calc(100vw - 24px)); max-height:88dvh; margin:auto; overflow-wrap:anywhere }
+#social { width:min(440px,calc(100vw - 24px)); max-height:82dvh; margin:12dvh auto auto; overflow-wrap:anywhere }
 #socialBody:focus { outline:none }
 #closeSocial { float:right; width:36px; height:36px; font-size:26px; background:none }
 #social h2 { font:28px var(--disp); margin:0 0 15px }
@@ -63,7 +63,19 @@
 .saveProfile:not(:empty) { border-bottom:1px solid #32102a24; padding-bottom:16px; margin-bottom:8px }
 #social .saveProfile h3 { font-size:18px; margin-bottom:0 }
 #social .saveProfile p { margin-top:4px }
-.googleButton { display:flex; justify-content:center; margin:16px 0 10px }
+.googleButton { display:flex; justify-content:center; min-height:44px; margin:14px 0 8px }
+.googleButton:empty,.bone { background:#32102a12; border-radius:8px }
+.googleButton:empty { min-height:40px; margin:16px 0 10px; border-radius:4px }
+.boneRow { height:28px; margin:0 0 16px }
+.boneRow:nth-of-type(2) { width:86% }
+.boneRow:nth-of-type(3) { width:72% }
+.boneButton { height:48px; border-radius:28px; margin-top:22px }
+#social .boneHeading { margin:22px 0 16px; font-size:17px }
+.boneStatus { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@media (prefers-reduced-motion:no-preference) {
+  .googleButton:empty,.bone { animation:bone 900ms ease-in-out infinite alternate }
+  @keyframes bone { to { opacity:.45 } }
+}
 #social .googleButton + p { text-align:center }
 #socialBody .socialSettings button { display:block; background:none; padding:12px 0; text-align:left; margin:0; width:100%; border-radius:0; border-top:1px solid #32102a22; font-size:16px }
 #socialBody .socialSettings button:hover { text-decoration:underline }

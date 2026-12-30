@@ -50,6 +50,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
       await page.getByText('Save your progress').waitFor();
       expect(await page.evaluate(()=>document.activeElement?.id)).toBe('socialBody');
       await page.getByText('Continue as guest').click();
+      expect(await page.getByText('Friends can see your scores.').count()).toBe(0);
       const displayName = page.getByPlaceholder('Your display name');
       await displayName.press('Enter');
       expect(await displayName.evaluate(input=>input.matches(':invalid'))).toBe(true);
@@ -60,6 +61,15 @@ test('guest group invite across browsers, promotion and returning to a separate 
     }
     const a=await visit('Alice');
     await a.getByText('Invite friends to compare scores.').waitFor();
+    // Reopening shows the last board at once, even while the server hasn't answered.
+    let release = () => {};
+    const held = new Promise<void>(done=>{ release = done; });
+    await a.route('**/api/**',async route=>{ await held; await route.fallback(); });
+    await a.locator('#closeSocial').click();
+    await a.locator('#friends').click();
+    expect(await a.locator('.inviteActions').count()).toBe(1);
+    expect(await a.locator('.bone').count()).toBe(0);
+    release();
     expect(await a.locator('.socialTabs,.standing,.groupForm,.googleButton').count()).toBe(0);
     await a.getByText('+ Create group').click();
     expect(await a.locator('.inviteActions,.dailyHeading,.standing').count()).toBe(0);

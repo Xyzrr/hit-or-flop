@@ -50,9 +50,18 @@ async function syncToday() {
   const rounds = completed(saved).filter(r => r.day === Data.today());
   if (rounds.length) await client.mutation(api.sync, { session: session(), rounds });
 }
+// The latest boards, so Friends opens complete and refreshes behind the scenes.
+const boards = new Map();
+const boardKey = group => [session(),Data.today(),group].join();
+async function fetchBoard(group) {
+  const key = boardKey(group);
+  const data = await client.query(api.board, { session: session(), day: Data.today(), group });
+  boards.set(key,data);
+  return data;
+}
 async function board(group) {
   await syncToday();
-  return client.query(api.board, { session: session(), day: Data.today(), group });
+  return fetchBoard(group);
 }
 const PAY = [0,15,30,50,75,100];
 // One line per player. Opening it shows points for each game, plus the guesses once you've both finished the same six.
@@ -90,6 +99,7 @@ function standings(data) {
     if (compare) add(row.self ? ['Game','You','Actual'] : ['Game',row.name,'You','Actual']);
     row.points.forEach((points,i) => add([games && mine?.done ? games[i].name : 'Game ' + (i + 1),
       ...compare ? [row.guesses[i],...row.self ? [] : [mine.guesses[i]],games[i].count] : []],points));
+    detail.dataset.id = row.id;
     detail.append(line,table);
     list.append(detail);
   }
@@ -111,16 +121,45 @@ function icon(label, path, action) {
 const gear = 'M10 2h4l.6 2.6 2 .9 2.4-1.1 2.6 3.4-1.8 2v3.9l1.8 2-2.6 3.6-2.4-1.1-2 .9L14 22h-4l-.6-2.9-2-.9L5 19.3l-2.6-3.6 1.8-2V9.8l-1.8-2L5 4.4l2.4 1.1 2-.9z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0';
 const refresh = 'M20 10a8 8 0 1 0-1 6M20 4v6h-6';
 
+// Holds the shape of what's coming, so the popup doesn't jump when it arrives.
+function placeholder(link) {
+  const bone = name => el('div','bone ' + name);
+  panel.replaceChildren(title(link ? 'You’re invited' : 'Friends'));
+  if (!link) panel.append(el('h3','boneHeading','Today’s Daily'));
+  panel.append(...Array.from({length:3},()=>bone('boneRow')),bone('boneButton'));
+  const status = el('p','boneStatus','Loading…');
+  status.role = 'status';
+  panel.append(status);
+}
+
+// Each change of view takes a number. A slow answer for an earlier view is dropped.
+let view = 0;
+// Shows the last known board at once, then replaces it only if something changed.
+async function showCached(group) {
+  const cached = !invite() && session() && boards.get(boardKey(group));
+  if (!cached) return show(group);
+  const turn = ++view, before = JSON.stringify(cached);
+  render(cached,group);
+  const fresh = await board(group);
+  if (turn !== view || JSON.stringify(fresh) === before) return;
+  const opened = [...panel.querySelectorAll('.standings [open]')].map(d => d.dataset.id);
+  render(fresh,group);
+  for (const d of panel.querySelectorAll('.standings details')) d.open = opened.includes(d.dataset.id);
+}
+
 async function show(group) {
+  const turn = ++view;
   const link = invite();
   const who = session();
   if (link || !who) {
     const name = link && await client.query(api.preview,link);
+    if (turn !== view) return;
     if (link && !name) return panel.replaceChildren(title('Invitation expired'),text('Ask for a new link.'));
     const field = input('Your display name');
     const action = !link ? 'Continue as guest' : link.kind === 'group' ? 'Join group' : 'Add friend';
     const signIn = el('div','saveProfile');
     const guest = el('form','guestProfile');
+    const note = el('p','socialNote','Friends can see your scores.');
     panel.replaceChildren(title(!link ? 'Friends' : link.kind === 'friend' ? 'Add ' + name + '?' : 'Join ' + name + '?'));
     if (!who) panel.append(signIn);
     panel.append(guest);
@@ -146,6 +185,7 @@ async function show(group) {
     if (who) guest.append(proceed);
     else {
       const fallback = button('Continue as guest',()=>{
+        if (signIn.isConnected) note.remove(); // it was on the step before
         signIn.remove();
         fallback.replaceWith(field,proceed);
         proceed.textContent = link ? action : 'Create guest profile';
@@ -154,14 +194,19 @@ async function show(group) {
       },'quiet');
       fallback.type = 'button';
       guest.replaceChildren(fallback);
-      google(signIn,field).then(available=>{
+      google(signIn,field).catch(()=>false).then(available=>{
         if (!available && fallback.isConnected) fallback.click();
-      }).catch(()=>{ if (fallback.isConnected) fallback.click(); });
+      });
     }
-    panel.append(el('p','socialNote','Friends can see your scores.'));
+    panel.append(note);
     return;
   }
   const data = await board(group);
+  if (turn === view) render(data,group);
+}
+
+function render(data, group) {
+  const who = session();
   const club = data.groups.find(g => g.id === group);
   const manage = async (change, next = group) => {
     await client.mutation(api.manage,{session:who,change});
@@ -176,7 +221,7 @@ async function show(group) {
     const row = el('div','groupNav');
     const tabs = el('div','socialTabs');
     for (const g of [{name:'Friends'},...data.groups]) {
-      const tab = button(g.name,()=>show(g.id),group === g.id ? 'selected' : '');
+      const tab = button(g.name,()=>showCached(g.id),group === g.id ? 'selected' : '');
       tab.ariaPressed = String(group === g.id);
       tabs.append(tab);
     }
@@ -195,6 +240,7 @@ async function show(group) {
   panel.append(actions);
 
   function createGroup() {
+    view++;
     const form = el('form','groupForm'), field = input('Group name',40);
     const previous = [...panel.children];
     const cancel = button('Cancel',()=>{
@@ -215,8 +261,9 @@ async function show(group) {
   }
 
   async function settingsView() {
+    view++;
     const settings = el('div','socialSettings');
-    const back = icon('Back to Friends','M20 12H4m7-7-7 7 7 7',()=>show(group));
+    const back = icon('Back to Friends','M20 12H4m7-7-7 7 7 7',()=>showCached(group));
     const heading = el('div','socialHeading');
     heading.append(back,title('Settings'));
     panel.replaceChildren(heading,el('p','',data.name + (data.linked ? ' · Google account' : ' · Guest')));
@@ -259,6 +306,15 @@ async function show(group) {
 }
 
 async function google(container,field) {
+  // Lay everything out first. Only the button itself arrives late, into space kept for it.
+  const host = el('div','googleButton');
+  container.append(el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.'),host);
+  try {
+    if (await googleButton(container,host,field)) return true;
+    container.remove();
+  } catch (e) { container.remove(); throw e; }
+}
+async function googleButton(container,host,field) {
   const id = await client.query(api.googleClient,{});
   if (!id || !dialog.open) return;
   if (!window.google?.accounts) await new Promise((resolve,reject) => {
@@ -268,9 +324,7 @@ async function google(container,field) {
     script.onerror = reject;
     document.head.append(script);
   });
-  const host = el('div','googleButton');
   if (!container.isConnected || !dialog.open) return false;
-  container.append(el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.'),host);
   window.google.accounts.id.initialize({ client_id:id, ux_mode:'popup', auto_select:false,
     callback: ({credential}) => review(credential,field).catch(error) });
   window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',width:Math.min(380,host.clientWidth)});
@@ -278,6 +332,7 @@ async function google(container,field) {
 }
 
 async function review(credential, field) {
+  view++;
   const verified = new convex.ConvexHttpClient(CONVEX_URL);
   verified.setAuth(credential);
   const existing = await verified.query(api.account,{});
@@ -351,9 +406,10 @@ async function refreshSave() {
 
 function open() {
   dialog.showModal();
-  panel.replaceChildren(text('Loading…'));
   $('socialError').textContent = '';
-  show().catch(error);
+  if (invite() || session() && !boards.has(boardKey())) placeholder(invite());
+  const turn = view + 1;
+  showCached().catch(e => { if (turn === view) error(e); });
 }
 export function initSocial() {
   $('friends').onclick = open;
@@ -361,7 +417,7 @@ export function initSocial() {
   addEventListener('hashchange',()=>{ if (invite()) open(); });
   addEventListener('storage',e=>{ if (['flopcastGuest','flopcastAccount'].includes(e.key)) location.reload(); });
   if (invite()) open();
-  else if (session()) refreshSave().catch(()=>{});
+  else if (session()) refreshSave().then(() => fetchBoard()).catch(()=>{});
 }
 export function socialRecap() {
   const box = el('div','socialRecap');
