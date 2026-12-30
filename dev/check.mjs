@@ -700,6 +700,11 @@ const crowds = [
     assert.ok(await page.isEnabled('#next'));
     await page.waitForTimeout(1300);
     assert.equal(await text(page, 'count'), count.toLocaleString('en-US'));
+    if (count < 10) {
+      const label = count ? `${count} user review${count === 1 ? '' : 's'} – Need more user reviews to generate a score` : 'No user reviews';
+      assert.equal(await text(page, 'rating'), label);
+      assert.ok(await page.isHidden('#review-total'));
+    }
     const result = outcome(guess, count);
     const dim = await page.evaluate(() => window.testScene.dim);
     assert.equal(dim, guess > count && result.tier < 3 ? 1 - count / guess : 0);

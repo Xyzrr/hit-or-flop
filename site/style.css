@@ -1300,7 +1300,8 @@ dialog .go {
 }
 .landed #mood::before { content: '('; }
 .landed #mood:not([hidden]) + #count::after { content: ')'; }
-.landed #rating:empty, .landed #rating.unrated:not(:empty) + #review-total { display: none; }
+.landed #rating.unrated { flex: 1; }
+.landed #rating.unrated + #review-total { display: none; }
 :is(#stats, .detail-stats) {
   display: flex;
   flex-wrap: wrap;

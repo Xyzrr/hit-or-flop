@@ -140,7 +140,8 @@ export function showFacts(g, n, target = $) {
 
 function reviewLabel(n, pct, recent) {
   if (!n) return 'No user reviews';
-  if (n < 10 || pct == null) return '';
+  if (n < 10) return `${n} user review${n === 1 ? '' : 's'} – Need more user reviews to generate a score`;
+  if (pct == null) return `${num(n)} user reviews`;
   if (pct >= 95 && n >= 500) return 'Overwhelmingly Positive';
   if (pct >= 80) return recent || n >= 50 ? 'Very Positive' : 'Positive';
   if (pct >= 70) return 'Mostly Positive';
