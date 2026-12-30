@@ -94,21 +94,27 @@ export function showFacts(g, n, target = $) {
     price = g.priceUSD,
     short = v => (v >= 1e6 ? num(+(v / 1e6).toPrecision(2)) + 'M' : v >= 1e3 ? num(+(v / 1e3).toPrecision(2)) + 'k' : num(+v.toPrecision(2))),
     range = (a, b, u = '') => `~${u}${short(a)}–${u}${short(b)}`,
-    L = n ? [[range(n * 30, n * 50), 'copies sold']] : [];
-  if (price && n) L.push([range(n * 18 * price, n * 30 * price, '$'), 'revenue']);
+    estimates = n ? [[range(n * 30, n * 50), 'copies sold']] : [];
+  if (price && n) estimates.push([range(n * 18 * price, n * 30 * price, '$'), 'revenue']);
   const wk =
     F.week ??
     (H?.by === 'week' && g.out && H.from === new Date(Date.parse(g.out + ' UTC') || 0).toISOString().slice(0, 10)
       ? Math.round((H.n[0] / H.sum) * 100)
       : null);
-  if (wk != null) L.push([wk + '%', 'in week one']);
-  if (F.play != null) L.push([F.play < 1 ? Math.round(F.play * 60) + ' min' : F.play + ' hrs', 'typical playtime']);
-  if (F.now != null) L.push([num(F.now), 'playing now']);
-  e.innerHTML = '';
-  for (const [v, l] of L) {
-    const d = el('div');
-    d.append(el('b', '', v), el('span', '', l));
-    e.append(d);
+  const activity = [];
+  if (wk != null) activity.push([wk + '%', 'in week one']);
+  if (F.play != null) activity.push([F.play < 1 ? Math.round(F.play * 60) + ' min' : F.play + ' hrs', 'typical playtime']);
+  if (F.now != null) activity.push([num(F.now), 'playing now']);
+  e.replaceChildren();
+  for (const [items, name] of [[estimates, 'estimates'], [activity, 'activity']]) {
+    if (!items.length) continue;
+    const row = el('div', name);
+    for (const [value, label] of items) {
+      const stat = el('div');
+      stat.append(el('b', '', value), el('span', '', label));
+      row.append(stat);
+    }
+    e.append(row);
   }
   showLanguages(F, target('languages'));
   const c = target('past');
