@@ -5,8 +5,9 @@ export function curve(score, bins) {
   const chart = el('div', 'distribution');
   const at = score / 5;
   // Smooth only the drawing. The percentage uses the original bins and excludes ties.
+  const sigma = 1.25; // Each bin represents five score points.
   const heights = Array.from({ length: 121 }, (_, i) =>
-    bins.reduce((sum, n, j) => sum + n * Math.exp(-0.5 * ((i - j) / 8) ** 2), 0));
+    bins.reduce((sum, n, j) => sum + n * Math.exp(-0.5 * ((i - j) / sigma) ** 2), 0));
   const peak = Math.max(...heights) || 1;
   const y = i => 96 - 88 * heights[i] / peak;
   const line = heights.map((_, i) => i * 5 + ',' + y(i).toFixed(2)).join(' ');

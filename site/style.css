@@ -1090,7 +1090,20 @@ dialog .go {
 }
 #shareResult:active, #keepPlaying:active { box-shadow: none; }
 .challengeTitle, .shareStatus, .dareBox .note { grid-column: 1 / -1; }
-.challengeTitle { text-align: center; }
+.challengeTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 15px;
+  color: #684d5f;
+}
+.challengeTitle::before, .challengeTitle::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #32102a38;
+}
 .shareStatus { text-align: center; font-weight: 700; color: var(--actual); }
 .shareStatus:empty { display: none; }
 .note {
