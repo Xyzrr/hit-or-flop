@@ -147,6 +147,21 @@ export const unsafe = internalMutation({
   },
 });
 
+// Games to leave out of the scheduled intake and planner, such as daily-skip.txt's.
+export const skip = internalMutation({
+  args: { rows: v.array(v.object({ app: v.string(), why: v.string() })) },
+  handler: async (ctx, { rows }) => {
+    few(rows);
+    const result = { added: 0, same: 0 };
+    for (const row of rows) {
+      if (await ctx.db.query("skipped").withIndex("by_app", q => q.eq("app", row.app)).first()) { result.same++; continue; }
+      await ctx.db.insert("skipped", row);
+      result.added++;
+    }
+    return result;
+  },
+});
+
 // Marketing notes, full descriptions and replacement covers, for games we already have.
 export const pages = internalMutation({
   args: { rows: v.array(v.object({ app: v.string(), marketing: v.optional(v.string()), html: v.optional(v.string()), cover: v.optional(v.string()) })) },

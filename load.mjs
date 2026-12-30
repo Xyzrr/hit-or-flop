@@ -6,7 +6,7 @@
 //   days          future days. Days already planned or started are skipped.
 // To fill in or change one thing about games we already have:
 //   change-days   replaces the games of planned days that haven't started
-//   notes, descriptions, covers, histories, free, unsafe, ai
+//   notes, descriptions, covers, histories, free, unsafe, skip, ai
 // To fill in or repair the small catalog that Free play picks from. It takes no file:
 //   node load.mjs catalog <deployment> [--dry]
 // --dry prints counts and writes nothing. It works for games, days, change-days and catalog.
@@ -37,6 +37,7 @@ const KINDS = {
   games: ['load:games', 'rows', x => x, 10],
   days: ['load:days', 'rows', day, 5],
   'change-days': ['load:days', 'rows', day, 5, { change: true }],
+  skip: ['load:skip', 'rows', x => ({ app: x.app, why: x.why }), 200],
   unsafe: ['load:unsafe', 'rows', x => ({ app: x.app, why: x.why }), 200],
   notes: ['load:pages', 'rows', x => ({ app: x.app, marketing: x.marketing }), 100],
   descriptions: ['load:pages', 'rows', x => ({ app: x.app, html: x.html }), 100],
@@ -49,8 +50,9 @@ if (!KINDS[kind] || !file || !deployment || !(most > 0)) throw new Error('Use: n
 if (dry && !['games', 'days', 'change-days'].includes(kind)) throw new Error('No dry run for ' + kind);
 const [fn, field, shape, size, options] = KINDS[kind];
 const text = readFileSync(file, 'utf8');
-// Descriptions come as one object, { app: html }. Everything else has one JSON object per line.
-const rows = (kind === 'descriptions' && !file.endsWith('.jsonl') ? Object.entries(JSON.parse(text)).map(([app, html]) => ({ app, html }))
+// daily-skip.txt has an app id and a comment on each line. Descriptions come as one object, { app: html }. Everything else has one JSON object per line.
+const rows = (kind === 'skip' && !file.endsWith('.jsonl') ? text.split('\n').filter(l => l.trim()).map(l => { const [app, ...why] = l.trim().split(/\s+/); return { app, why: why.join(' ') || 'left out by hand' }; })
+  : kind === 'descriptions' && !file.endsWith('.jsonl') ? Object.entries(JSON.parse(text)).map(([app, html]) => ({ app, html }))
   : text.split('\n').filter(Boolean).map(l => JSON.parse(l))).slice(0, +most).map(shape);
 
 function run(deployment, fn, args) {
