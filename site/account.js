@@ -1,5 +1,11 @@
 // Keep the original guest save separate, including on shared computers.
-export const active = () => JSON.parse(localStorage.flopcastAccount || 'null');
+export function active() {
+  try {
+    const account = JSON.parse(localStorage.flopcastAccount || 'null');
+    if (typeof account?.id === 'string' && account.id && typeof account.session === 'string' && account.session) return account;
+  } catch {}
+  return null;
+}
 export function saveKey() {
   const account = active();
   return account ? 'flopcast.' + account.id : 'flopcast';

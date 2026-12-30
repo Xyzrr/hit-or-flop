@@ -1,6 +1,6 @@
 import { languageGroups } from './languages.js';
 import { setMarquee, lightMarquee, showCount, showLiked } from './marquee.js';
-import { dayNumber, isDone, play, resultMood, saveRound, saved, screenLight, sendGuesses, setMode, store } from './state.js';
+import { dayNumber, isDone, play, resultMood, roundIsCurrent, saveRound, saved, screenLight, sendGuesses, setMode, store } from './state.js';
 import { $, bodyClass, calm, view, wait } from './dom.js';
 import { Sound } from './sound.js';
 import { height, num, outcome, valueAt } from './rules.js';
@@ -25,6 +25,7 @@ export function restoreResult() {
 
 export async function commit() {
   if (play.mode !== 'read' || play.guess == null || bodyClass.contains('stamped')) return;
+  if (!roundIsCurrent()) return location.reload();
   Sound.wake();
   const my = ++play.token;
   prepareResult();
@@ -38,7 +39,7 @@ export async function commit() {
     saved.last = t;
   }
   if (!play.free && !play.archived && play.outcome.jackpot) saved.exact.push({ n: play.outcome.count, day: dayNumber() });
-  store();
+  if (!store()) return location.reload();
   sendGuesses();
   document.activeElement?.blur();
   $('ink').firstChild.textContent = num(play.guess);

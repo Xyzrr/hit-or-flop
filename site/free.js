@@ -2,17 +2,12 @@ import { decodeFree, num } from './rules.js';
 import { $, el } from './dom.js';
 import { MIXES, band, pickSix, sample } from './mix.js';
 import { Data } from './data.js';
-import { beginRound, play, saved, store } from './state.js';
+import { beginRound, play, refreshProgress, saved, store } from './state.js';
 import { readPage } from './forecast.js';
 import { Sound } from './sound.js';
 
 const dialog = $('filters');
 const defaults = { demos: true, platform: '', genre: '', players: '', released: '0' };
-// Preserve the previous Mac checkbox and the lineup it was saved with.
-if (saved.free?.filters && 'mac' in saved.free.filters) {
-  const { mac, ...rest } = saved.free.filters;
-  saved.free.filters = { ...rest, platform: mac ? 'mac' : '' };
-}
 const genres = ['Action', 'Adventure', 'Casual', 'Early Access', 'Free To Play', 'Indie', 'Massively Multiplayer', 'Racing', 'RPG', 'Simulation', 'Sports', 'Strategy'];
 for (const name of genres) $('genre').append(el('option', '', name));
 let catalog, loading, request = 0;
@@ -86,9 +81,16 @@ function openFilters() {
   dialog.showModal();
   $('restart').hidden = true;
   $('deal').dataset.resume = 'no';
+  const id = ++request;
   busy(true);
   $('matches').textContent = 'Loading games…';
-  load().then(() => { busy(false); offer(); update(); }).catch(() => {
+  load().then(() => {
+    if (id !== request) return;
+    busy(false);
+    offer();
+    update();
+  }).catch(() => {
+    if (id !== request) return;
     busy(false);
     $('matches').textContent = 'Couldn’t load games. Try again.';
     $('deal').textContent = 'Retry';
@@ -148,7 +150,7 @@ async function draw(f, id) {
   const mix = MIXES[Math.floor(Math.random() * MIXES.length)];
   const sample = [];
   let checked = 0;
-  // The live catalog doesn't include review counts. Bound the page reads
+  // Legacy catalogs don't include review counts. Bound the page reads
   // even when a filter has no hits, and never relax the player's filters.
   while (candidates.length) {
     if (id !== request) return;
@@ -249,10 +251,11 @@ async function start(resume = false) {
       return;
     }
     if (!resume) {
+      refreshProgress();
       const apps = games.map(g => g.id);
       const seen = [...new Set([...(saved.free?.seen ?? []), ...apps])];
       saved.free = { apps, g: [], filters: f, seen };
-      store();
+      if (!store()) return location.reload();
     }
     dialog.close();
     enterFree(games);
@@ -287,7 +290,11 @@ export function leaveFree() {
 }
 $('freeplay').onclick = openFilters;
 $('closeFilters').onclick = () => dialog.close();
-dialog.onclose = () => { request++; busy(false); };
+dialog.onclose = () => {
+  if (dialog.open) return; // A queued close event can follow a fast reopen.
+  request++;
+  busy(false);
+};
 $('pickGames').onchange = () => { if (catalog) update(); };
 $('clearFilters').onclick = () => { setFilters({ ...defaults, demos: false }); if (catalog) update(); };
 $('pickGames').onsubmit = e => { e.preventDefault(); start($('deal').dataset.resume === 'yes'); };

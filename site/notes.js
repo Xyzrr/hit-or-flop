@@ -1,4 +1,4 @@
-import { $, bodyClass, view } from './dom.js';
+import { $, bodyClass } from './dom.js';
 
 // Past review counts are the best evidence, so they come before demos and news posts.
 // A sentence that leans on the one before it moves with it.
@@ -21,7 +21,7 @@ export function fitNote() {
   const memo = $('memo'), text = $('memoText'), more = $('memoMore');
   memo.classList.remove('brief');
   more.hidden = true;
-  if (!view.phone || !bodyClass.contains('reading') || memo.hidden) return;
+  if (memo.parentNode !== $('folder') || !bodyClass.contains('reading') || memo.hidden) return;
   memo.classList.add('brief');
   const long = text.scrollHeight > text.clientHeight + 2;
   memo.classList.toggle('brief', long && !open);

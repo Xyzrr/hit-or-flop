@@ -61,14 +61,30 @@ export const Data = (() => {
     } while (cursor);
     return games;
   }
-  const page = app => server.query(api.games.page, { app });
+  const strings = values => Array.isArray(values) ? values.filter(v => typeof v === 'string') : [];
+  const count = value => Number.isSafeInteger(value) && value >= 0;
+  const percentage = value => Number.isFinite(value) && value >= 0 && value <= 100;
+  // Optional stats and media can be absent on older pages. A missing answer
+  // must never become a zero or leave an unplayable game in a round.
+  async function page(app) {
+    const data = await server.query(api.games.page, { app });
+    if (!count(data?.answer?.n) || data.answer.n > 10_000_000) return null;
+    const genres = strings(data.genres);
+    const shots = Array.isArray(data.shots) ? data.shots.filter(pair =>
+      Array.isArray(pair) && pair.length === 2 && pair.every(url => typeof url === 'string' && url && !Skip.has(url))) : [];
+    return { ...data, genres, shots, features: strings(data.features), os: strings(data.os) };
+  }
   async function game(g, me, details) {
     const [p, guesses] = await Promise.all([
       details ?? page(g.app),
       server.query(api.guesses.histogram, { app: g.app, player: me }).catch(() => null), // the game works without the chart
     ]);
     if (!p?.answer) throw new Error('No page or answer for ' + g.app);
-    const { n, pct, play, week, now } = p.answer;
+    const { n, pct, play, week, now, languageSample, languageTotal } = p.answer;
+    const langs = Array.isArray(p.answer.langs) ? p.answer.langs.filter(row =>
+      typeof row?.name === 'string' && percentage(row.share) && row.share > 0) : [];
+    const histogram = Array.isArray(guesses?.bars) && guesses.bars.every(count) &&
+      Array.isArray(guesses.tiers) && guesses.tiers.length === 6 && guesses.tiers.every(count) ? guesses : null;
     const { name, art, price } = p.game ?? g; // the packed catalog has none of these
     return {
       id: g.app,
@@ -85,17 +101,23 @@ export const Data = (() => {
       price: price ? usd(price) : p.genres.includes('Free To Play') ? 'Free To Play' : null,
       memo: strongestFirst(p.marketing) || (p.earlier && 'Earlier games: ' + p.earlier),
       pitch: p.pitch,
-      about: p.about,
+      about: p.about ?? '',
       html: p.html,
       dev: p.dev,
       pub: p.pub,
       out: p.out,
       genres: p.genres,
       features: p.features,
-      shots: p.shots.filter(sizes => !sizes.some(Skip.has)),
+      shots: p.shots,
       video: [p.video, p.poster].some(Skip.has) ? null : p.video,
       poster: p.poster,
-      facts: { pct, play, week, now, langs: p.answer.langs, languageSample: p.answer.languageSample, languageTotal: p.answer.languageTotal, guesses, history: p.history },
+      facts: {
+        pct: percentage(pct) ? pct : null,
+        play: Number.isFinite(play) && play >= 0 ? play : null,
+        week: percentage(week) ? week : null,
+        now: count(now) ? now : null,
+        langs, languageSample, languageTotal, guesses: histogram, history: p.history,
+      },
     };
   }
   // { day, number, games }, or an error if today can't be played.

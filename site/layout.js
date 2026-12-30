@@ -52,6 +52,12 @@ function cameraFor(mode = play.mode) {
     };
   }
   if (mode === 'read') {
+    if (shortLandscape()) {
+      const width = Math.min(320, Math.floor(view.width * 0.45));
+      const g = view.height - 144;
+      return { g, lx: view.width - width, lw: width - 32, ps: 13, vx: view.width - width / 2 - 16,
+        vw: width - 32, vh: Math.max(45, g - 122), n: 0, up: 0 };
+    }
     if (view.phone)
       return { g: view.height - 146, lx: 28, lw: view.width - 56, ps: 13, vx: view.width / 2, vw: view.width - 90, vh: 112, n: 0, up: 0 };
     const g = view.height < 700 ? 262 : 322;
@@ -102,13 +108,16 @@ function cameraFor(mode = play.mode) {
   };
 }
 
+// A stacked phone layout leaves no room to read the store in landscape.
+const shortLandscape = () => view.width >= 500 && view.height < 500;
+
 export function layout(ms = 0) {
   view.width = innerWidth;
   view.height = innerHeight;
   view.phone = view.width < 700;
   World.size();
   const m = $('memo');
-  const inFolder = view.phone || document.body.classList.contains('revisiting');
+  const inFolder = view.phone || view.height < 600 || document.body.classList.contains('revisiting');
   if (inFolder) m.style.left = m.style.width = m.style.top = '';
   if (inFolder !== (m.parentNode === $('folder'))) inFolder ? $('folder').prepend(m) : document.body.insertBefore(m, $('panel'));
   fitNote();
@@ -159,16 +168,23 @@ export function boxes() {
     r.bottom = '20px';
   }
   if (play.mode === 'read') {
-    const top = view.phone ? 148 : g.vh + 44;
+    const compact = shortLandscape();
+    const top = view.phone && !compact ? 148 : g.vh + 44;
+    if (compact) {
+      f.left = '8px';
+      f.right = '';
+      f.width = g.lx - 48 + 'px';
+      f.bottom = '10px';
+    }
     l.left = g.lx - 16 + 'px';
     l.width = g.lw + 32 + 'px';
     l.top = g.g - top + 'px';
     l.height = top + 62 + 'px';
-    c.left = (view.phone ? 12 : view.width - 344) + 'px';
-    c.width = (view.phone ? view.width - 24 : 320) + 'px';
+    c.left = compact ? l.left : (view.phone ? 12 : view.width - 344) + 'px';
+    c.width = compact ? l.width : (view.phone ? view.width - 24 : 320) + 'px';
     c.top = g.g + (view.phone ? 74 : 78) + 'px';
-    const m = $('memo').style;
-    if (!view.phone) {
+    if ($('memo').parentNode !== $('folder')) {
+      const m = $('memo').style;
       m.left = view.width - 344 + 'px';
       m.width = '320px';
       m.top = g.g + 154 + 'px';
@@ -190,7 +206,7 @@ export function boxes() {
       // Keep Next at Launch's height. Scroll tall results inside the panel
       // instead of pushing the button out from under the pointer.
       const desired = cameraFor('read').g + 78 - $('next').offsetTop;
-      const top = clamp(desired, 60, view.height - $('next').offsetTop - $('next').offsetHeight - 14);
+      const top = clamp(desired, 60, Math.max(60, view.height - $('next').offsetTop - $('next').offsetHeight - 14));
       p.top = top + 'px';
       p.setProperty('--panel-top', p.top);
     }

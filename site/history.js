@@ -3,7 +3,9 @@ export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', '
 
 export const historyOf = game => {
   const H = game.facts?.history;
-  if (!H || !H.up?.length) return null;
+  if (!H || !['week', 'month'].includes(H.by) || !Number.isFinite(Date.parse(H.from))) return null;
+  const valid = values => Array.isArray(values) && values.every(n => Number.isSafeInteger(n) && n >= 0);
+  if (!valid(H.up) || !valid(H.down) || H.up.length !== H.down.length) return null;
   const n = H.up.map((x, i) => x + (H.down[i] || 0)),
     sum = n.reduce((a, b) => a + b, 0);
   return sum ? { ...H, n, sum } : null;

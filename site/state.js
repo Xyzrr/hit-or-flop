@@ -1,3 +1,4 @@
+import { readSave } from './save.js';
 import { saveKey } from './account.js';
 import { Data } from './data.js';
 import { outcome } from './rules.js';
@@ -25,17 +26,15 @@ export const play = {
 
 // What's remembered between visits. day is the day g, the guesses, belongs to. unsent holds guesses not in Convex yet.
 // People have saves in this shape, so changes must still read the old one.
-let KEY = 'flopcast';
-try { KEY = saveKey(); } catch {}
-
+const KEY = saveKey();
 export const dayNumber = () => Date.parse(play.day.day) / 864e5;
 
-export const saved = { lineups: {}, history: {}, challenges: {}, free: null, player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
+function stored() {
+  try { return localStorage[KEY]; } catch { return undefined; }
+}
 
-try {
-  const o = JSON.parse(localStorage[KEY] || 'null');
-  if (o && Array.isArray(o.g)) for (const k in saved) saved[k] = o[k] ?? saved[k];
-} catch {}
+let snapshot = stored();
+export const saved = readSave(snapshot);
 
 // Before lineups were saved, the first two Dailies were corrected after opening.
 // Their first games stayed in place. Never score an old guess against a replacement.
@@ -46,6 +45,7 @@ if (saved.player) {
 saved.player ||= Data.player();
 
 export function setDaily(daily, archived) {
+  refreshProgress();
   play.day = daily;
   play.archived = archived;
   play.games = daily.games;
@@ -68,22 +68,50 @@ function reconcileLineup({ day, games }) {
   saved.lineups[day] = apps;
 }
 
-export const store = () => {
+// A delayed upload or sign-in response must never replace another tab's progress.
+export function store() {
+  if (stored() !== snapshot) return false;
   try {
-    localStorage[KEY] = JSON.stringify(saved);
-  } catch {}
-};
+    const next = JSON.stringify(saved);
+    localStorage[KEY] = next;
+    snapshot = next;
+  } catch {} // Private browsing and full storage still allow in-memory play.
+  return true;
+}
+
+export function refreshProgress() {
+  const raw = stored();
+  if (raw === snapshot) return;
+  const latest = readSave(raw);
+  latest.player ||= saved.player;
+  Object.assign(saved, latest);
+  snapshot = raw;
+}
+
+// Re-read before submitting. A different mode can safely advance in a second
+// tab, but never attach a guess to a replaced lineup or an already played turn.
+export function roundIsCurrent() {
+  refreshProgress();
+  const apps = play.free ? play.challenge?.apps ?? saved.free?.apps : saved.lineups[play.day.day];
+  if (!apps || play.games.some((game, i) => game.id !== apps[i])) return false;
+  if (!play.free && !play.archived && play.day.day !== saved.day) return false;
+  return play.run.g.join(',') === roundGuesses().join(',');
+}
 
 let sending = false;
 
 export async function sendGuesses() {
   if (sending || !saved.unsent.length) return;
   sending = true;
-  const n = saved.unsent.length,
-    left = await Data.send(saved.player, saved.unsent.slice(0, n));
-  saved.unsent = [...left, ...saved.unsent.slice(n)];
+  const batch = saved.unsent.slice();
+  const left = await Data.send(saved.player, batch);
   sending = false;
-  store();
+  // Refreshing from another tab can replace the queue during the request.
+  // Never remove items from a different batch just because its length matches.
+  if (batch.every((item, i) => saved.unsent[i] === item)) {
+    saved.unsent.splice(0, batch.length - left.length);
+    store();
+  }
   if (!left.length && saved.unsent.length) sendGuesses();
 }
 

@@ -1,6 +1,7 @@
 import { TIERS } from './rules.js';
 import { $, el } from './dom.js';
 import { play, saved, store } from './state.js';
+import { readSave } from './save.js';
 import { active, completed, restore } from './account.js';
 import { layout } from './layout.js';
 import { Data } from './data.js';
@@ -475,7 +476,7 @@ async function review(credential, field) {
           skipped.push(...await verified.mutation(api.sync,{session:next,rounds:rounds.slice(i,i+25),importing:true}));
       }
       const history = await verified.query(api.history,{session:next});
-      const base = choice === 'link' ? saved : JSON.parse(localStorage[key] || '{}');
+      const base = choice === 'link' ? saved : readSave(localStorage[key]);
       localStorage[key] = JSON.stringify(restore(base,history,Data.today()));
       localStorage.flopcastAccount = JSON.stringify({id,session:next});
       if (skipped.length) alert('These Dailies could not be verified and remain in the guest save: ' + skipped.join(', '));
