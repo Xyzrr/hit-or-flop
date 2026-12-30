@@ -53,6 +53,8 @@ Everyone gets the same six games each day, planned ahead. A day starts at each p
     node load.mjs change-days added/daily.jsonl <deployment>
     npx convex run --deployment <deployment> daily:tick   # open today now, instead of within the hour
 
+New picks and replacements require a Steam demo app ID by default. Append `--all-games` to include games without demos. When no eligible demo has 1,000+ reviews for a hit slot, the planner warns and tries one with 500–999. Existing days stay as scheduled. The result card opens the demo in the Steam client.
+
 The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because it gives future days away. `days` only adds days that aren't planned yet, and `change-days` also replaces planned ones. A day that has started always keeps its games.
 
 ## Safe to stream

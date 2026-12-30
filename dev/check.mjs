@@ -149,6 +149,9 @@ const stories = [
         }
         await landed(page);
         assert.equal(await text(page, 'pay'), '+' + POINTS[i]);
+        // The first game in the saved day has a demo. The following games don't.
+        assert.equal(await page.isVisible('#demo'), i === 0);
+        assert.equal(await page.getAttribute('#demo', 'href'), i === 0 ? 'steam://install/5380690' : null);
         await page.waitForFunction(
           sum => document.getElementById('sum').textContent === sum,
           String(POINTS.slice(0, i + 1).reduce((a, b) => a + b)),

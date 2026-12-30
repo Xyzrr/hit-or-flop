@@ -34,6 +34,7 @@ export const Data = (() => {
     return {
       id: g.app,
       name: g.name,
+      demo: /^[1-9]\d*$/.test(p.demo) ? p.demo : null,
       art: g.art,
       cover: p.cover,
       count: n,

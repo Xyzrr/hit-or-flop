@@ -8,7 +8,8 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const lines = f => existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(x => x.trim()) : [];
 const swapping = process.argv[2] === 'swap', count = swapping ? 0 : +process.argv[2];
-const first = swapping ? null : process.argv[3], folders = process.argv.slice(swapping ? 3 : 4);
+const first = swapping ? null : process.argv[3], args = process.argv.slice(swapping ? 3 : 4);
+const demoOnly = !args.includes('--all-games'), folders = args.filter(x => x !== '--all-games');
 if (!folders.length || (!swapping && (!(count > 0) || !/^\d{4}-\d\d-\d\d$/.test(first)))) throw new Error('Use: node daily.mjs <days> <first day> <data folder>...  or  node daily.mjs swap <data folder>...');
 
 const added = folders.at(-1).replace(/\/?$/, '/added/'), PLAN = added + 'daily.jsonl';
@@ -37,6 +38,7 @@ const LATIN = s => s.replace(/[^\p{L}]/gu, '').replace(/\p{Script=Latin}/gu, '')
 const ADULT = /hentai|nsfw|erotic|\bsex(?:y|ual|ually)?\b|nudity|\bnude\b|\blewd|uncensored|adults? only|\b18\+|porn|waifu/i;
 function usable([app, g]) {
   const p = g.page;
+  if (demoOnly && !/^[1-9]\d*$/.test(p.demo)) return false;
   return g.n < FAMOUS && !skip.has(app) && p.video && p.poster && p.shots.length >= 5 && p.about.length >= 300 && g.art
     && !/prologue|playtest|\bVR\b/i.test(g.name) && (g.price > 0 || p.genres.includes('Free To Play')) && LATIN(g.name) && LATIN(p.about) && !ADULT.test(g.name + p.pitch + p.about);
 }
@@ -65,6 +67,16 @@ function pick(kind, today) {
   for (const list of [kinds[kind + older], kinds[kind + !older]]) {
     const i = list?.findIndex(fine) ?? -1;
     if (i >= 0) return list.splice(i, 1)[0];
+  }
+  // Keep the demo requirement even when the catalog has run out of hits.
+  if (demoOnly && kind === 'hit') {
+    for (const list of [kinds['middling' + older], kinds['middling' + !older]]) {
+      const i = list?.findIndex(app => pool.get(app).n >= 500 && fine(app)) ?? -1;
+      if (i >= 0) {
+        console.warn('No eligible hit with a demo. Using a demo with 500–999 reviews.');
+        return list.splice(i, 1)[0];
+      }
+    }
   }
   throw new Error(`Out of ${kind} games. Add newer game data, or plan fewer days.`);
 }
