@@ -58,8 +58,13 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await a.getByText('Invite friends to compare scores.').waitFor();
     expect(await a.locator('.socialTabs,.standing,.groupForm,.googleButton').count()).toBe(0);
     await a.getByText('+ Create group').click();
+    expect(await a.locator('.inviteActions,.dailyHeading,.standing').count()).toBe(0);
+    expect(await a.getByPlaceholder('Group name').evaluate(e=>e===document.activeElement)).toBe(true);
+    await a.getByRole('button',{name:'Cancel'}).click();
+    await a.getByRole('button',{name:'Invite friends'}).waitFor();
+    await a.getByText('+ Create group').click();
     await a.getByPlaceholder('Group name').fill('Cinema club');
-    await a.getByText('Create group',{exact:true}).click();
+    await a.getByRole('button',{name:'Create group',exact:true}).click();
     await a.getByText('Copy group link',{exact:true}).click();
     const url=await a.evaluate(()=>navigator.clipboard.readText());
     expect(url).toMatch(/\/#group-[a-f0-9]{32}$/);

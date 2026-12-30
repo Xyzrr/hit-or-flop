@@ -175,17 +175,21 @@ async function show(group) {
   actions.append(share(club ? 'group' : 'friend',club?.invite ?? data.invite));
   const create = button('+ Create group',()=>{
     const form = el('form','groupForm'), field = input('Group name',40);
-    const cancel = button('Cancel',()=>{ form.replaceWith(create); create.focus(); },'quiet');
+    const previous = [...panel.children];
+    const cancel = button('Cancel',()=>{
+      panel.replaceChildren(...previous);
+      create.focus();
+    },'quiet');
     cancel.type = 'button';
     const submit = el('button','primary','Create group');
     form.onsubmit = async e => {
       e.preventDefault();
-      submit.disabled = true;
+      submit.disabled = cancel.disabled = true;
       try { await show(await client.mutation(api.makeGroup,{session:who,invite:token(),name:field.value})); }
-      catch (err) { error(err); submit.disabled = false; }
+      catch (err) { error(err); submit.disabled = cancel.disabled = false; }
     };
     form.append(field,submit,cancel);
-    create.replaceWith(form);
+    panel.replaceChildren(title('Create group'),form);
     field.focus();
   },'quiet');
   actions.append(create);

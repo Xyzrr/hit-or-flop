@@ -43,8 +43,8 @@
 #socialBody button.quiet:hover { text-decoration:underline }
 .socialTabs { display:flex; gap:6px; overflow-x:auto; position:relative; padding-bottom:12px }
 #socialBody .socialTabs button { flex:none; font-size:14px; margin:0; padding:8px 14px }
-.inviteActions,.guestProfile { text-align:center }
-#socialBody :is(.inviteActions,.guestProfile) > .primary { display:block; width:100%; margin:4px 0; padding:13px; border-radius:28px }
+.inviteActions,.guestProfile,.groupForm { text-align:center }
+#socialBody :is(.inviteActions,.guestProfile,.groupForm) > .primary { display:block; width:100%; margin:4px 0; padding:13px; border-radius:28px }
 #socialBody .inviteActions > .quiet { margin-bottom:-8px }
 .groupForm { margin-top:14px }
 #social .socialNote { font-size:13px; color:#705366; margin-bottom:0 }
