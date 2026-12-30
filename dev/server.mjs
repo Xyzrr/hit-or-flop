@@ -83,6 +83,13 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
     : [];
   const pages = new Map(extras.map(({ page }) => [page.app, page]));
   const answers = {
+    // Demo scores for the local recap. The cached pages only have per-game bars.
+    'guesses:scores': () => {
+      const bins = Array(121).fill(0);
+      for (const score of [90, 150, 180, 195, 215, 225, 235, 240, 250, 255, 265, 275,
+        280, 285, 290, 300, 300, 310, 320, 325, 335, 350, 360, 380, 400, 425, 470]) bins[score / 5]++;
+      return bins;
+    },
     'daily:get': async ({ day }) => {
       const savedDay = await dayFor(day, exact);
       if (!extras.length) return savedDay;
@@ -97,30 +104,32 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
       const { games } = freeLibrary(), offset = Number(cursor), end = offset + numItems;
       return { page: games.slice(offset, end), continueCursor: String(end), isDone: end >= games.length };
     },
-    'games:page': async ({ app }) => {
-      const page = copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app) ?? null;
-      // Older fixtures and the Free play import only have plain text. Keep their
-      // answers and the offline test fixtures intact when filling in Steam markup.
-      if (page && !page.html && !exact) {
-        try {
-          const fresh = await live('games:page', { app }, 3000);
-          if (fresh?.html) page.html = fresh.html;
-        } catch (e) {
-          console.log('Using plain description for', app, e.message);
-        }
-      }
-      return page;
-    },
-    // Demo scores for the local recap. The cached pages only have per-game bars.
-    'guesses:scores': () => {
-      const bins = Array(121).fill(0);
-      for (const score of [90, 150, 180, 195, 215, 225, 235, 240, 250, 255, 265, 275,
-        280, 285, 290, 300, 300, 310, 320, 325, 335, 350, 360, 380, 400, 425, 470]) bins[score / 5]++;
-      return bins;
-    },
+    'games:page': ({ app }) => copy.pages[app] ?? pages.get(app) ?? library?.pages.get(app) ?? null,
     'guesses:histogram': ({ app }) => copy.guesses[app] ?? null,
     'guesses:save': guess => { saved.push(guess); return null; },
   };
+  // Interactive previews read current details for local games. Never forward
+  // guesses or player IDs. Automated tests use the saved fixtures exclusively.
+  if (!exact) {
+    const localPage = answers['games:page'];
+    const current = async (path, args, fallback) => {
+      try {
+        return await live(path, args, 3000);
+      } catch (e) {
+        console.log('Using saved data for', path, args.app, e.message);
+        return fallback;
+      }
+    };
+    answers['games:page'] = async ({ app }) => {
+      const page = localPage({ app });
+      if (!page) return null;
+      const fresh = await current('games:page', { app }, null);
+      return fresh?.answer ? { ...page, ...fresh } : page;
+    };
+    answers['guesses:histogram'] = ({ app }) => localPage({ app })
+      ? current('guesses:histogram', { app, player: 'preview' }, copy.guesses[app] ?? null)
+      : null;
+  }
   const files = { '/convex.js': 'node_modules/convex/dist/browser.bundle.js', '/dev/states.js': 'dev/states.js', '/dev': 'dev/states.html' };
   const server = createServer(async (req, res) => {
     const send = (code, type, body) => res.writeHead(code, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store' }).end(body);

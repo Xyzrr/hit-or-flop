@@ -5,10 +5,11 @@
 // It uses the preview's saved games and its own server, so nothing reaches the live site. Screenshots go in .preview/shots/.
 import { chromium, webkit } from 'playwright';
 import { MIXES, band, pickSix } from '../site/mix.js';
-import { estimate, outcome, scoreBands, height } from '../site/rules.js';
+import { outcome, scoreBands, height } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { start, dayCounts, descriptions } from './server.mjs';
+import { estimate } from '../site/rules.js';
 
 const certain = estimate(Array(6).fill({ tiers: [0, 0, 0, 1, 0, 0] }));
 assert.equal(certain[60], 1);
