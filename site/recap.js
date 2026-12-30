@@ -3,7 +3,7 @@ import { curve } from './distribution.js';
 import { outcomes, play, points, saved, setMode } from './state.js';
 import { layout, reset } from './layout.js';
 import { $, el } from './dom.js';
-import { TIERS, encode, encodeFree, estimate, num } from './rules.js';
+import { TIERS, encode, encodeFree, estimate, num, roundTitle } from './rules.js';
 import { untilMidnight } from './home.js';
 import { playAgain } from './free.js';
 import { World } from './world/world.js';
@@ -40,14 +40,16 @@ export function recap() {
         continue;
       }
       const c = el('div', w ? 'win' : '');
-      c.append(el('b', '', v), el('span', '', who));
+      c.append(el('b', '', v), el('span', '', who), el('strong', 'roundTitle', roundTitle(v)));
       d.append(c);
     }
     R0.append(d);
   } else {
     const t = el('h1', 'sum', num(sum));
     t.append(el('small', '', ' / 600'));
-    R0.append(t);
+    const heading = el('div', 'roundHeading');
+    heading.append(t, el('strong', 'roundTitle', roundTitle(sum)));
+    R0.append(heading);
   }
   const key = el('div', 'nums key');
   key.append(el('b', '', 'Actual reviews'), el('i', '', 'Your guess'));
@@ -87,7 +89,7 @@ export function recap() {
   }
   layout();
   World.live(false);
-  $('sr').textContent = `${sum} points out of 600.`;
+  $('sr').textContent = `${sum} points out of 600. ${roundTitle(sum)}.`;
 }
 
 function sharing(g, o, sum) {
@@ -101,7 +103,7 @@ function sharing(g, o, sum) {
     ? `${PAGE}#${encodeFree(play.games.map(game => game.id), g)}`
     : `${PAGE}?day=${play.day.day}#${encode(play.day.number, g)}`;
   const title = play.free ? 'Free play' : '#' + play.day.number;
-  const text = `Flopcast ${title} 🎟️\n${sum}/600\n${grid}\n${url}`;
+  const text = `Flopcast ${title} 🎟️\n${sum}/600 · ${roundTitle(sum)}\n${grid}\n${url}`;
   const preview = el('p', 'note', text);
   preview.hidden = true;
   const status = el('span', 'shareStatus');

@@ -10,6 +10,10 @@ export const TIERS = [
   [1.5, 75, 'Sharp read', '🟪'],
   [1.15, 100, 'Nailed it', '🟨'],
 ];
+// A title for the whole six-game score. Only a perfect round earns Oracle.
+const ROUND_TITLES = ['Out of Touch', 'Armchair Critic', 'In the Loop', 'Trendspotter', 'Tastemaker', 'Visionary', 'Oracle'];
+export const roundTitle = score => ROUND_TITLES[Math.floor(score / 100)];
+
 export const STOPS = [0, 5];
 for (let d = 10; d <= TOP; d *= 10) for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (d * m <= TOP) STOPS.push(Math.round(d * m));
 export const num = n => n.toLocaleString('en-US');

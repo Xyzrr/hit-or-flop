@@ -10,7 +10,12 @@ import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { GENRES, pack } from '../convex/catalog.ts';
 import { start, dayCounts, descriptions } from './server.mjs';
-import { estimate } from '../site/rules.js';
+import { estimate, roundTitle } from '../site/rules.js';
+
+for (const [i, title] of ['Out of Touch', 'Armchair Critic', 'In the Loop', 'Trendspotter', 'Tastemaker', 'Visionary', 'Oracle'].entries()) {
+  assert.equal(roundTitle(i * 100), title);
+  if (i < 6) assert.equal(roundTitle(i * 100 + 99), title);
+}
 
 const apps = ['7', '20', '19', '400', '5', '6'];
 const guesses = [0, 5, 100000, 22001, 42, 17];
@@ -232,6 +237,7 @@ const stories = [
       }
       await page.waitForSelector('#again');
       assert.match(await text(page, 'recap'), /^600 \/ 600/);
+      assert.equal(await page.locator('.roundTitle').innerText(), 'Oracle');
       await shot('recap');
       if (name === 'free') assert.equal(await page.locator('.standing').innerText(), 'You outscored an estimated 98% of players');
       else {
@@ -247,7 +253,7 @@ const stories = [
       await page.click('#shareResult');
       const copied = await page.evaluate(() => window.copied);
       assert.equal(await page.evaluate(() => window.shared.text), copied);
-      assert.match(copied, /^Flopcast Free play 🎟️\n600\/600/);
+      assert.match(copied, /^Flopcast Free play 🎟️\n600\/600 · Oracle/);
       const hash = new URL(copied.split('\n').at(-1)).hash;
       assert.deepEqual(decodeFree(hash), { apps: first, guesses: first.map(reviews) });
       await page.click('#again');
@@ -437,7 +443,7 @@ const stories = [
       assert.equal(await page.locator('#recap').evaluate(e => e.scrollTop), scroll);
       await page.click('#copyResult');
       const dare = await page.evaluate(() => window.copied);
-      assert.ok(dare.startsWith(`Flopcast #1 🎟️\n${TOTAL}/600\n`));
+      assert.ok(dare.startsWith(`Flopcast #1 🎟️\n${TOTAL}/600 · Trendspotter\n`));
       assert.match(dare, /day=2026-12-29#dare-1-[a-z0-9]+$/);
       await page.click('#shareResult');
       assert.equal(await page.evaluate(() => window.shared.text), dare);
@@ -508,7 +514,7 @@ const stories = [
         await page.click('#next');
       }
       await page.waitForSelector('#recap:not([hidden])');
-      assert.match(await text(page, 'recap'), new RegExp(`^You win\\. ${FRIEND_TOTAL} You to ${TOTAL} Ana`));
+      assert.match(await text(page, 'recap'), new RegExp(`^You win\\. ${FRIEND_TOTAL} You Visionary to ${TOTAL} Ana Trendspotter`));
       await shot('recap');
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'share', { value: undefined });
