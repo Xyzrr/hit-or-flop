@@ -266,8 +266,7 @@ async function google(container,field) {
   });
   const host = el('div','googleButton');
   if (!container.isConnected || !dialog.open) return false;
-  container.append(el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.'),host,
-    el('p','socialNote','Google sign-in is currently limited to testers.'));
+  container.append(el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.'),host);
   window.google.accounts.id.initialize({ client_id:id, ux_mode:'popup', auto_select:false,
     callback: ({credential}) => review(credential,field).catch(error) });
   window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',width:Math.min(380,host.clientWidth)});
