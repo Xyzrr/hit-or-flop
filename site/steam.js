@@ -16,7 +16,7 @@ h2{font-size:26px;line-height:1.25;color:#fff;margin:2px 0 12px;overflow-wrap:an
 dl{display:grid;grid-template-columns:96px 1fr;gap:2px 10px;margin:12px 0;font-size:12px}dt{color:#8f98a0}dd{color:#66c0f4;overflow-wrap:anywhere}
 .tags{display:flex;flex-wrap:wrap;gap:3px}.tags span{padding:0 7px;line-height:20px;font-size:11px;border-radius:2px;color:#67c1f5;background:#67c1f533}
 .low{display:grid;grid-template-columns:minmax(0,1fr) 324px;gap:16px;margin-top:28px}.left{display:grid;gap:34px;align-content:start}
-.demo{color:#b7df80;font-size:14px;margin-top:5px}
+.buy.demo{background:linear-gradient(110deg,#49728b,#314b61)}.demo a:hover{color:white;filter:brightness(1.15)}
 .buy{position:relative;padding:16px 16px 30px;border-radius:4px;background:linear-gradient(-60deg,#e2f4ff4d,#546b734d) #33424f}.buy h3{font-size:21px;line-height:1.25;color:#fff}
 .price{position:absolute;right:16px;bottom:-17px;display:flex;align-items:center;gap:2px;padding:2px;border-radius:2px;background:#000;font-size:13px}.price span{padding:0 12px;line-height:30px}.price a{line-height:30px;padding:0 15px;border-radius:2px;font-size:15px;color:#d2efa9;background:linear-gradient(90deg,#75b022,#588a1b);text-decoration:none}
 .hd{font-size:14px;text-transform:uppercase;letter-spacing:.03em;color:#fff;padding-bottom:5px;margin-bottom:10px;border-bottom:1px solid #3b6e8c}.ab{white-space:pre-line;line-height:1.6;overflow-wrap:anywhere}
@@ -93,9 +93,17 @@ ul{list-style:none;padding:12px;display:grid;gap:3px;align-content:start;align-s
     top.append(media, gl);
     const low = el('div', 'low'),
       left = el('div', 'left');
+    if (g.demo) {
+      const demo = el('div', 'buy demo'), action = el('div', 'price');
+      const install = el('a', '', 'Install free demo');
+      install.href = 'steam://install/' + g.demo;
+      install.onclick = () => stop();
+      action.append(install);
+      demo.append(el('h3', '', `Download ${g.name} Demo`), action);
+      left.append(demo);
+    }
     const buy = el('div', 'buy');
     buy.append(el('h3', '', `Buy ${g.name}`));
-    if (g.demo) buy.append(el('p', 'demo', 'Free demo available after your guess'));
     const price = el('div', 'price');
     price.append(el('span', '', g.price ?? 'Not for sale yet'));
     buy.append(price);

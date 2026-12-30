@@ -130,9 +130,6 @@ export function land() {
   showFacts(play.game, o.count);
   $('next').textContent = play.run.g.length >= 6 ? 'See your score' : 'Next game';
   $('steam').href = SteamPage.url(play.game);
-  $('demo').hidden = !play.game.demo;
-  if (play.game.demo) $('demo').href = 'steam://install/' + play.game.demo;
-  else $('demo').removeAttribute('href');
   scene.party = o.tier >= 4;
   scene.lit = 1;
   showTotal();

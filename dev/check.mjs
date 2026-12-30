@@ -120,6 +120,13 @@ const stories = [
           await page.waitForSelector('.reading #range', { state: 'attached' });
           await page.waitForTimeout(500);
           await shot('unset');
+          const install = page.locator('#page .demo a');
+          assert.equal(await install.getAttribute('href'), 'steam://install/5380690');
+          assert.equal(await page.locator('#page .demo + .buy').count(), 1);
+          assert.equal(await page.locator('#page .buy a[href^="https:"]').count(), 0);
+          await install.click({ trial: true });
+          await shot('demo');
+          await page.locator('#folder').evaluate(folder => folder.scrollTop = 0);
           const lane = await page.locator('#grab').boundingBox(),
             knob = await page.locator('#knob').boundingBox();
           await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
@@ -130,6 +137,7 @@ const stories = [
           await shot('forecast');
         }
         await forecast(page, guess);
+        if (i > 0) assert.equal(await page.locator('#page .demo').count(), 0);
         await page.click('#go');
         if (i === 1) {
           // Leaving in the middle of a launch keeps the guess and moves on to the next game.
@@ -149,9 +157,7 @@ const stories = [
         }
         await landed(page);
         assert.equal(await text(page, 'pay'), '+' + POINTS[i]);
-        // The first game in the saved day has a demo. The following games don't.
-        assert.equal(await page.isVisible('#demo'), i === 0);
-        assert.equal(await page.getAttribute('#demo', 'href'), i === 0 ? 'steam://install/5380690' : null);
+        assert.equal(await page.locator('#verdict a[href^="steam:"]').count(), 0);
         await page.waitForFunction(
           sum => document.getElementById('sum').textContent === sum,
           String(POINTS.slice(0, i + 1).reduce((a, b) => a + b)),
