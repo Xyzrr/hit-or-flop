@@ -229,6 +229,7 @@ $('mute').onclick = e => {
   e.stopPropagation();
   Sound.wake();
   Sound.mute();
+  play.page?.setMuted(Sound.muted);
   showMuted();
 };
 

@@ -181,7 +181,7 @@ To run the site against a Convex deployment of your own, use `npx convex dev`, t
 
 ## Third-party software
 
-`site/hls.min.js` is the unmodified light build of [hls.js 1.5.17](https://github.com/video-dev/hls.js/tree/v1.5.17), licensed under the Apache License, Version 2.0. Copyright (c) 2017 Dailymotion. Parts are derived from the HLS library for video.js, Copyright (c) 2013-2015 Brightcove, under the same license. See `site/hls.LICENSE.txt` for the full notice.
+`site/hls.min.js` is the unmodified full build of [hls.js 1.5.17](https://github.com/video-dev/hls.js/tree/v1.5.17), licensed under the Apache License, Version 2.0. Copyright (c) 2017 Dailymotion. Parts are derived from the HLS library for video.js, Copyright (c) 2013-2015 Brightcove, under the same license. See `site/hls.LICENSE.txt` for the full notice.
 
 The page loads the fonts Yeseva One and Albert Sans from Google Fonts.
 

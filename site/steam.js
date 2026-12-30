@@ -111,7 +111,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     return item;
   }
   let stop = () => {};
-  function mount(host, g) {
+  function mount(host, g, muted = false) {
     stop();
     const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
     root.textContent = '';
@@ -134,7 +134,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
       view = el('div', 'view'),
       big = el('img', 'big'),
       strip = el('div', 'strip'),
-      film = g.video ? trailer(g) : null;
+      film = g.video ? trailer(g, muted) : null;
     const picture = (img, src) => {
       img.classList.add('pending');
       img.onload = img.onerror = () => img.classList.remove('pending');
@@ -233,6 +233,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     pg.append(top, low);
     return {
       stop: () => stop(),
+      setMuted: value => film?.setMuted(value),
       reveal() {
         if (price.querySelector('a')) return;
         const a = el('a', '', 'View on Steam');
@@ -249,8 +250,8 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     return e;
   };
   // Until Play is pressed there's only a poster and our own button. A video that is attached but not loading makes Chrome's controls
-  // show a spinner that never ends. The trailer starts muted.
-  function trailer(g) {
+  // show a spinner that never ends.
+  function trailer(g, muted) {
     const box = el('div'),
       v = el('video', 'big'),
       play = el('button', 'play'),
@@ -259,6 +260,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     play.ariaLabel = 'Play trailer';
     play.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18l15-9z"/></svg>';
     v.playsInline = true;
+    v.muted = muted;
     box.append(v, play, bad);
     const clear = () => {
       v.pause();
@@ -292,7 +294,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
         else v.onwaiting = failed;
       };
       bad.hidden = play.hidden = true;
-      v.controls = v.muted = true;
+      v.controls = true;
       if (self.Hls?.isSupported()) {
         hls = new Hls({ startPosition: at || -1 });
         hls.on(Hls.Events.ERROR, (e, d) => {
@@ -316,6 +318,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     return {
       box,
       stop: clear,
+      setMuted(value) { v.muted = value; },
       show(on) {
         box.hidden = !on;
         if (!on) v.pause();

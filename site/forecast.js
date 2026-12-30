@@ -32,7 +32,7 @@ export function readPage(i = play.run.i) {
   reset();
   setMode('read');
   World.live(false);
-  play.page = SteamPage.mount($('page'), play.game);
+  play.page = SteamPage.mount($('page'), play.game, Sound.muted);
   $('folder').scrollTop = 0;
   $('memoText').textContent = play.game.memo;
   $('memo').hidden = !play.game.memo;
