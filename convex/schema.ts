@@ -34,6 +34,20 @@ export default defineSchema({
   // Games with sexual content or nudity. Free play leaves them out, so the site is safe to stream.
   unsafe: defineTable({ app: v.string(), why: v.string() }),
 
+  // Games the scheduled intake and planner leave alone, and why: their page didn't suit the site, or we chose not to use them.
+  skipped: defineTable({ app: v.string(), why: v.string() }).index("by_app", ["app"]),
+
+  // One row, for the daily Steam run in upkeep.ts: what it's doing, where it got to, and when each part last finished.
+  // Only the run with this number may write, and only one is active until "until" passes.
+  jobs: defineTable({
+    name: v.string(), run: v.number(), until: v.number(), startedAt: v.number(),
+    phase: v.union(v.literal("counts"), v.literal("pick"), v.literal("add"), v.literal("idle")),
+    cursor: v.union(v.null(), v.string()), queue: v.array(v.string()),
+    asked: v.number(), answered: v.number(), changed: v.number(), added: v.number(),
+    failures: v.number(), retryAt: v.optional(v.number()), lastError: v.optional(v.string()),
+    countedAt: v.optional(v.number()), addedAt: v.optional(v.number()),
+  }).index("by_name", ["name"]),
+
   // Sent with the page. The site shows it once you've guessed.
   answers: defineTable({
     app: v.string(), n: v.number(), pct: v.union(v.null(), v.number()), after: v.string(),

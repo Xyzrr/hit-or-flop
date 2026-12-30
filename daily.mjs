@@ -28,17 +28,16 @@ for (const dir of folders.map(d => d.replace(/\/?$/, '/'))) {
 }
 
 import { band, MIXES } from './site/mix.js';
+import { clean, latin, realGame } from './suits.mjs';
 // Most games in the data came out within weeks of being collected, but the older ones include most of the hits.
 // A third of each kind is older, so the release date on the page isn't much of a clue.
 const OLDER = new Date('2026-10-01');
 const FAMOUS = 10000; // most people who'd play this know a game with this many reviews
-const LATIN = s => s.replace(/[^\p{L}]/gu, '').replace(/\p{Script=Latin}/gu, '').length <= s.length * .05;
-const ADULT = /hentai|nsfw|erotic|\bsex(?:y|ual|ually)?\b|nudity|\bnude\b|\blewd|uncensored|adults? only|\b18\+|porn|waifu/i;
 function usable([app, g]) {
   const p = g.page;
   if (demoOnly && !/^[1-9]\d*$/.test(p.demo)) return false;
   return g.n < FAMOUS && !skip.has(app) && p.video && p.poster && p.shots.length >= 5 && p.about.length >= 300 && g.art
-    && !/prologue|playtest|\bVR\b/i.test(g.name) && (g.price > 0 || p.genres.includes('Free To Play')) && LATIN(g.name) && LATIN(p.about) && !ADULT.test(g.name + p.pitch + p.about);
+    && realGame(g.name) && (g.price > 0 || p.genres.includes('Free To Play')) && latin(g.name) && latin(p.about) && clean(g.name + p.pitch + p.about);
 }
 
 const skip = new Set(lines(added + 'daily-skip.txt').map(l => l.trim().split(/\s/)[0]));

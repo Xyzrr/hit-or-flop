@@ -70,6 +70,36 @@ New picks and replacements require a Steam demo app ID by default. Append `--all
 
 The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because it gives future days away. `days` only adds days that aren't planned yet, and `change-days` also replaces planned ones. A day that has started always keeps its games.
 
+## Keeping it going
+
+Three jobs in `convex/crons.ts` run every hour. They need nobody's computer, no key and no paid service.
+
+- **Days** (`daily:tick`) opens and closes the daily.
+- **Steam** (`upkeep:start`) does one run a day, in small steps that each save their work:
+  1. It refreshes the review count and share of positive reviews of every game, 50 at a time, and the review history of games that have outgrown theirs. Games in a day that's open keep their numbers until it's over everywhere, so everyone plays against the same ones.
+  2. It picks about 33 games to look at: two thirds came out 7 to 90 days ago, the rest are older. It wants the most hits, because the daily runs out of those first, and at least half with demos when there are enough.
+  3. It adds the ones that suit the site. A game is passed over if it lacks a trailer, five pictures, a price or enough English text, if Steam or its own words mark it as sexual, or if its page hints at what happened after launch (`suits.mjs`). Those go in `skipped` and aren't looked at again.
+- **Plan** (`plan:extend`) adds days when fewer than 21 are planned, always after the last one, so days planned by hand come first. It follows the daily's mixes, never uses a game twice, and leaves out `unsafe` and `skipped` games.
+
+When Steam is down or says to slow down, the run waits 5 minutes, then 15, 60 and 360, or as long as Steam asks, and carries on from the same place. The site keeps the last good numbers. A step that dies is picked up within the hour.
+
+New games arrive without marketing notes and AI guesses. The page hides an empty note, and the guess chart fills up as people play. The planner prefers games with notes when it finds some. Notes added later go in with `load.mjs notes`, and guesses with `load.mjs ai`.
+
+**Must daily games have a demo?** For the days it plans itself, one setting decides, with no deploy needed:
+
+    npx convex env set DAILY_DEMOS every --deployment <deployment>   # all six, the default
+    npx convex env set DAILY_DEMOS small --deployment <deployment>   # only games under 1,000 reviews
+    npx convex env set DAILY_DEMOS any --deployment <deployment>     # none has to
+
+If games that fit run out, it loosens the rule rather than leave a day empty, and after that brings back games from at least 180 days before. The log says when it does.
+
+    npx convex run --deployment <deployment> upkeep:health                    # when each part last finished, and the last planned day
+    npx convex run --deployment <deployment> upkeep:start '{"now":true}'      # run now
+    npx convex run --deployment <deployment> plan:extend '{"dry":true}'       # try the planner without saving
+    node load.mjs skip added/daily-skip.txt <deployment>                      # games never to add or plan
+
+`npm test` plays all this through against a made-up Steam.
+
 ## Safe to stream
 
 `added/unsafe.jsonl` in the data folder lists games with sexual content or nudity, one `{"app", "why"}` per line. `daily.mjs` doesn't pick them, and `games:list` leaves them out.
@@ -115,7 +145,7 @@ This only adds. A game we already have, even in part, is skipped and counted as 
 
 `load.mjs` adds data to a named deployment in small batches and touches only the fields in the file. It's safe to run again. Its last argument limits the number of rows, to try a few first.
 
-    node load.mjs <days|unsafe|notes|descriptions|covers|histories|free|ai> <file> <deployment> [most rows]
+    node load.mjs <days|unsafe|skip|notes|descriptions|covers|histories|free|ai> <file> <deployment> [most rows]
 
 `covers` are for games whose Steam header hints at what happened after launch, such as an update banner. Each line is `{ app, replace }`, and the site shows that screenshot instead, with the game's name on the venue's screen.
 
