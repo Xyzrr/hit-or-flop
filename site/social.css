@@ -24,3 +24,10 @@
   #friends { font-size:13px; padding:8px }
   :is(.home,.recapping) #total { display:none }
 }
+.roundPoints { display:grid; grid-template-columns:repeat(6,1fr); gap:4px; margin-bottom:10px; text-align:center; font-size:14px; font-weight:800 }
+.roundPoints span { background:var(--ink); color:var(--cream); border-radius:6px; padding:4px 0 }
+.roundPoints [data-points="15"] { background:#e1d7df; color:var(--ink) }
+.roundPoints [data-points="30"] { background:#b4e6f5; color:var(--ink) }
+.roundPoints [data-points="50"] { background:#c02539 }
+.roundPoints [data-points="75"] { background:#773fa0 }
+.roundPoints [data-points="100"] { background:var(--sun); color:var(--ink) }

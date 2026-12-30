@@ -53,13 +53,25 @@ async function board(group) {
 }
 function standings(data) {
   const list = el('div','standings');
-  if (!data.unlocked) list.append(text('Finish today’s six to see scores.'));
-  for (const row of data.rows) {
+  if (!data.unlocked && data.rows.some(r => r.done)) list.append(text('Finish today’s six to compare guesses.'));
+  let rank = 0;
+  for (const [index, row] of data.rows.entries()) {
+    if (row.score !== null && row.score !== data.rows[index - 1]?.score) rank = index + 1;
     const line = el('div','standing');
-    const label = row.name + (row.self ? ' (you)' : '');
+    const label = (row.score === null ? '' : '#' + rank + ' · ') + row.name + (row.self ? ' (you)' : '');
     const score = row.score ?? (row.done ? 'Finished' : 'Yet to play');
     line.append(el('b','',label), el('strong','',score));
     list.append(line);
+    if (row.points) {
+      const strip = el('div','roundPoints');
+      row.points.forEach((points,i) => {
+        const cell = el('span','',points);
+        cell.dataset.points = points;
+        cell.ariaLabel = 'Game ' + (i + 1) + ', ' + points + ' points';
+        strip.append(cell);
+      });
+      list.append(strip);
+    }
     if (row.guesses && !row.self && !play.archived && play.day?.day === Data.today()) {
       const detail = el('details'), mine = data.rows.find(r => r.self);
       detail.append(el('summary','','Compare guesses'));
@@ -92,7 +104,7 @@ async function show(group) {
     const field = input('Your display name');
     const action = !link ? 'Create guest profile' : link.kind === 'group' ? 'Join group' : 'Add friend';
     panel.replaceChildren(title(!link ? 'Friends' : link.kind === 'friend' ? 'Add ' + name + '?' : 'Join ' + name + '?'),
-      text('Friends and group members see your name and completion status. After finishing the same Daily, they can see your score and guesses. You can hide guesses in Friends.'));
+      text('Friends and group members see your name, total and per-game scores, even before they play. They can compare guesses after finishing the same Daily. You can hide guesses in Friends.'));
     if (!who) panel.append(text('This guest profile lives in this browser. Clearing site data can lose access.'),field);
     panel.append(button(action, async () => {
       if (!session()) {

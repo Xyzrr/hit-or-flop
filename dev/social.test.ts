@@ -27,20 +27,25 @@ async function fixture() {
   await t.mutation(social.join,{session:bob.session,kind:'friend',token:alice.invite});
   return t;
 }
-test('membership, invite rotation, scoreboard lock and guess visibility',async()=>{
+test('membership, invite rotation, early scores and guess visibility',async()=>{
   const t = await fixture(), session = bob.session;
   const group = await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});
   await expect(t.query(social.board,{session,day,group})).rejects.toThrow(/Join/);
   await t.mutation(social.join,{session,kind:'group',token:invite});
   await t.mutation(social.sync,{session:alice.session,rounds:[round(100)]});
   const read = async ()=>(await t.query(social.board,{session,day,group})).rows.find(r=>!r.self);
-  expect(await read()).toMatchObject({done:true,score:null,guesses:null});
+  for (const args of [{session,day}, {session,day,group}]) {
+    const board = await t.query(social.board,args);
+    expect(board.unlocked).toBe(false);
+    expect(board.rows[0]).toMatchObject({self:false,done:true,score:600,points:Array(6).fill(100),guesses:null});
+    expect(board.rows[1]).toMatchObject({self:true,done:false,score:null,points:null,guesses:null});
+  }
   await t.mutation(social.sync,{session,rounds:[{...round(10),apps:[...apps].reverse()}]});
-  expect((await read())?.score).toBeNull();
+  expect(await read()).toMatchObject({score:600,guesses:null});
   await t.mutation(social.sync,{session,rounds:[round(10)]});
   expect(await read()).toMatchObject({score:600,guesses:round(100).guesses});
   await t.mutation(social.manage,{session:alice.session,change:{share:false}});
-  expect((await read())?.guesses).toBeNull();
+  expect(await read()).toMatchObject({guesses:null,points:Array(6).fill(100)});
   await expect(t.mutation(social.manage,{session,change:{group,rotate:bob.invite}})).rejects.toThrow(/organizer/);
   await t.mutation(social.manage,{session:alice.session,change:{group,rotate:bob.invite}});
   expect(await t.query(social.preview,{kind:'group',token:invite})).toBeNull();

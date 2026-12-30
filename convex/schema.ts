@@ -14,7 +14,7 @@ export default defineSchema({
     members: v.array(v.id("profiles")),
   }).index("invite", ["invite"]),
   finishes: defineTable({
-    profile: v.id("profiles"), day: v.string(), guesses: v.array(v.number()), apps: v.array(v.string()), score: v.number(),
+    profile: v.id("profiles"), day: v.string(), guesses: v.array(v.number()), apps: v.array(v.string()), score: v.number(), points: v.optional(v.array(v.number())),
   }).index("profile_day", ["profile", "day"]),
 
   // Just enough to browse and filter.

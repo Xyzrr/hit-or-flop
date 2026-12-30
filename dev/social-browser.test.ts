@@ -60,6 +60,17 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(url).toMatch(/\/#group-[a-f0-9]{32}$/);
     const b=await visit('Bobby',new URL(url).hash);
     await b.getByText('Alice',{exact:true}).waitFor();
+    const day = (await b.locator('#social h3').innerText()).split(' · ')[1];
+    await t.run(async ctx=>{
+      const alice=await ctx.db.query('profiles').filter(q=>q.eq(q.field('name'),'Alice')).unique();
+      const apps=['1','2','3','4','5','6'];
+      for(const app of apps) await ctx.db.insert('answers',{app,n:100,pct:null,after:'',langs:[],play:null,week:null,now:null});
+      await ctx.db.insert('finishes',{profile:alice!._id,day,apps,guesses:[1e4,1000,400,200,140,100],score:270});
+    });
+    await b.getByText('Refresh',{exact:true}).click();
+    await b.getByText('#1 · Alice',{exact:true}).waitFor();
+    expect(await b.locator('.roundPoints span').allTextContents()).toEqual(['0','15','30','50','75','100']);
+    expect(await b.locator('.standings details, .standings table').count()).toBe(0);
     await a.getByText('Mock Google').click();
     await Promise.all([a.waitForEvent('load'),a.getByText('Link my guest profile').click()]);
     expect(await a.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);

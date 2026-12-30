@@ -162,9 +162,10 @@ export const sync = mutation({
       if (same && !importing) continue;
       const counts = await Promise.all(apps.map(app => ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique()));
       if (counts.some(x => !x)) { skipped.push(day); continue; }
-      const score = guesses.reduce((s, g, i) => s + Number(outcome(g, counts[i]!.n).pts), 0);
+      const points = guesses.map((g, i) => Number(outcome(g, counts[i]!.n).pts));
+      const score = points.reduce((s, n) => s + n, 0);
       if (same && old.score >= score) continue;
-      const row = { profile: me._id, day, apps, guesses, score };
+      const row = { profile: me._id, day, apps, guesses, score, points };
       if (old) await ctx.db.replace(old._id, row);
       else await ctx.db.insert("finishes", row);
     }
@@ -183,10 +184,25 @@ export const board = query({
     }));
     const ids = group ? (await ctx.db.get(group))!.members : [me._id, ...me.friends];
     const mine = await finish(ctx, me._id, day);
+    // Older finishes only stored a total. Reconstruct them once per lineup
+    // and omit the breakdown if updated review counts would change the score.
+    const counts = new Map<string, Promise<number | undefined>>();
+    function count(app: string) {
+      if (!counts.has(app)) counts.set(app, ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique().then(a => a?.n));
+      return counts.get(app)!;
+    }
     const rows = await Promise.all(ids.map(async id => {
       const p = (await ctx.db.get(id))!, f = id === me._id ? mine : await finish(ctx, id, day);
       const unlocked = mine && f && mine.apps.every((a,i) => f.apps[i] === a);
-      return { id, name: p.name, self: id === me._id, done: !!f, score: unlocked ? f.score : null,
+      let points = f?.points ?? null;
+      if (f && !points) {
+        const answers = await Promise.all(f.apps.map(count));
+        if (answers.every(n => n !== undefined)) {
+          const breakdown = f.guesses.map((g,i) => Number(outcome(g, answers[i]!).pts));
+          if (breakdown.reduce((s,n) => s + n, 0) === f.score) points = breakdown;
+        }
+      }
+      return { id, name: p.name, points, self: id === me._id, done: !!f, score: f?.score ?? null,
         guesses: unlocked && (p.share || id === me._id) ? f.guesses : null };
     }));
     return { groups, rows: rows.sort((a,b) => (b.score ?? -1) - (a.score ?? -1)), name: me.name,
