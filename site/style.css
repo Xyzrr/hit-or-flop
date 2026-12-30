@@ -742,7 +742,7 @@ details summary {
   font-weight: 600;
   opacity: 0.75;
 }
-.landed #count { color: var(--verdict); }
+
 #how u {
   position: absolute;
   top: 0;
@@ -825,21 +825,19 @@ details summary {
   padding-left: 19px;
   background: radial-gradient(circle at 6px 50%, var(--sun) 4.5px, var(--ink) 5px 6px, #0000 6.5px);
 }
-#tier { color: var(--verdict); }
-#score span {
-  white-space: nowrap;
-}
-#score {
-  margin-bottom: 12px !important;
+#score, .launching #rating { display: none; }
+.landed #panel { container-type: inline-size; }
+#tier { color: var(--verdict); text-wrap: balance; }
+.landed #score {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 14px;
-  font: 400 32px/1.1 var(--disp);
-  color: var(--ink);
-  margin-top: 10px;
+  margin: 0 8px 16px 0;
+  font: 400 clamp(32px, 12cqw, 52px)/1.05 var(--disp);
+  letter-spacing: -.035em;
 }
+#pay { white-space: nowrap; }
 #vs {
   font-weight: 700;
   margin: -8px 0 16px;
@@ -866,9 +864,6 @@ details summary {
 }
 .landed #verdict > * {
   animation: rise 0.35s backwards;
-}
-#score {
-  animation-delay: 0.12s !important;
 }
 #score.win #pay { animation: collect 440ms 140ms backwards; }
 #pay, .row strong {
@@ -1108,10 +1103,6 @@ dialog .go {
   font-size: 16px;
 }
 @media (max-width: 1000px) {
-  .landed #big {
-    flex-wrap: wrap;
-    column-gap: 10px;
-  }
   .links {
     white-space: nowrap;
     font-size: 14px;
@@ -1168,21 +1159,9 @@ dialog .go {
     line-height: 32px;
     min-width: 52px;
   }
-  .landed #big {
-    gap: 8px;
-    align-items: baseline;
-  }
-  .landed #big b {
-    font-size: clamp(29px, calc((100vw - 206px) * 1.48 / var(--digits)), 62px);
-  }
-  .landed #big span { font-size: clamp(15px, 4.5vw, 19px); }
   .landed #panel {
     border-radius: 20px 20px 0 0;
     padding: 14px 20px calc(8px + env(safe-area-inset-bottom));
-  }
-  #score {
-    margin-top: 6px;
-    font-size: 26px;
   }
   #recap {
     border-radius: 0;
@@ -1202,9 +1181,6 @@ dialog .go {
   .landed #panel {
     padding: 14px 24px 6px;
   }
-  .landed #big b {
-    font-size: 64px;
-  }
   #memo p {
     font-size: 14px;
   }
@@ -1221,26 +1197,29 @@ dialog .go {
   }
 }
 
-#mood {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
+.landed #big {
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  align-items: baseline;
+  padding: 12px 15px;
+  background: linear-gradient(110deg, #1b2838, #243b50);
+  color: #c6d4df;
+  font: 14px/1.2 Arial, sans-serif;
+  border-radius: 4px;
 }
-#mood svg {
-  width: 0.95em;
-  height: 0.95em;
-  fill: currentColor;
+#rating {
+  width: 100%;
+  font-size: clamp(17px, 6cqw, 22px);
 }
-#mood b {
-  font: inherit !important;
-  letter-spacing: 0 !important;
+#rating.positive { color: #66c0f4; }
+#rating.mixed { color: #b9a6c9; }
+#rating.negative { color: #f19a74; }
+.landed #big #count {
+  color: #fff;
+  font: bold 18px/1.2 Arial, sans-serif;
 }
-.landed #mood {
-  color: var(--actual);
-  margin-left: auto;
-  font-size: 22px;
-}
+.landed #big span { font: inherit; }
+.landed #mood::before { content: '·'; margin-right: 5px; }
 #stats {
   display: flex;
   flex-wrap: wrap;
@@ -1323,21 +1302,6 @@ dialog .go {
 
 #big span {
   white-space: nowrap;
-}
-@media (min-width: 700px) {
-  .landed #big {
-    flex-wrap: wrap;
-    column-gap: 10px;
-  }
-  .landed #big b {
-    font-size: clamp(56px, 5.8vw, 84px);
-  }
-  .landed #big span {
-    font-size: 18px;
-  }
-  .landed #mood {
-    font-size: 20px;
-  }
 }
 @media (min-width: 700px) and (max-width: 1199px) {
   #stats {
@@ -1448,7 +1412,7 @@ dialog .go {
 }
 
 .launching #total { display: none; }
-#comparison { font-size: 15px; color: var(--actual); text-align: center; }
+#comparison { margin-bottom: 10px; font-size: 15px; color: var(--actual); text-align: center; }
 #comparison span { display: block; font-weight: 800; color: var(--ink); }
 .dailySummary { font-weight: 700; margin: 0 0 12px; }
 

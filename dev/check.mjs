@@ -186,6 +186,8 @@ const stories = [
         await forecast(page, reviews(first[i]));
         await page.click('#go');
         await landed(page);
+        assert.equal(await text(page, 'mood'), '80% positive');
+        assert.equal(await text(page, 'rating'), await text(page, 'count') === '20' ? 'Positive' : 'Very Positive');
         assert.match(await text(page, 'languages'), name === 'free' ? /Lifetime/ : /Latest 4 reviews/);
         const segments = page.locator('#languages .language-bar i');
         assert.deepEqual(await segments.evaluateAll(nodes => nodes.map(n => n.style.flexGrow)), ['75', '25']);
@@ -508,7 +510,7 @@ const crowds = [
     assert.equal(await page.evaluate(() => window.testScene.balloon), !result.low && result.tier === 0);
     assert.equal(await page.evaluate(() => window.testScene.party), result.tier >= 4);
     assert.equal(await text(page, 'tier'), result.jackpot ? 'Called it exactly' : result.name);
-    assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('#count')).color === getComputedStyle(document.querySelector('#tier')).color));
+    assert.ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#tier')).fontSize) > parseFloat(getComputedStyle(document.querySelector('#count')).fontSize)));
     const sizes = await page.evaluate(() => [...window.sizes]),
       zoom = await page.evaluate(async () => (await import('/world/canvas.js')).camera.z);
     assert.equal(sizes.length, 1, 'people changed size: ' + sizes);

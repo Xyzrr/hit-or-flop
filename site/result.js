@@ -139,6 +139,17 @@ function showFacts(g, n) {
   bars.ariaHidden = 'true';
 }
 
+function reviewLabel(n, pct) {
+  if (n < 10 || pct == null) return 'All Reviews';
+  if (pct >= 95 && n >= 500) return 'Overwhelmingly Positive';
+  if (pct >= 80) return n >= 50 ? 'Very Positive' : 'Positive';
+  if (pct >= 70) return 'Mostly Positive';
+  if (pct >= 40) return 'Mixed';
+  if (pct >= 20) return 'Mostly Negative';
+  if (n >= 500) return 'Overwhelmingly Negative';
+  return n >= 50 ? 'Very Negative' : 'Negative';
+}
+
 export function land() {
   const my = ++play.token,
     o = play.outcome,
@@ -154,8 +165,6 @@ export function land() {
   camera.up = 0;
   play.page.reveal();
   showCount(o.count);
-  $('count').dataset.tier = o.tier;
-  $('big').style.setProperty('--digits', Math.max(4, num(o.count).length));
   scene.seats = o.guess;
   scene.last = 2;
   scene.marquee = o.tier === 5 && !calm ? 2 : o.tier >= 3 ? 1 : 0;
@@ -170,7 +179,11 @@ export function land() {
   $('pay').textContent = `+${o.pts}`;
   const rv = !play.free && play.rival ? outcome(play.rival.guesses[i], o.count) : null;
   drawChart(o, rv);
-  showLiked(play.facts[play.game.id]?.pct ?? null);
+  const pct = o.count ? play.facts[play.game.id]?.pct : null;
+  showLiked(pct);
+  const rating = $('rating');
+  rating.textContent = reviewLabel(o.count, pct);
+  rating.className = o.count < 10 || pct == null ? '' : pct >= 70 ? 'positive' : pct >= 40 ? 'mixed' : 'negative';
   showFacts(play.game, o.count);
   $('next').textContent = play.run.g.length >= 6 ? 'See your score' : 'Next game';
   $('steam').href = SteamPage.url(play.game);
