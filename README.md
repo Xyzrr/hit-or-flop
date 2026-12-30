@@ -16,7 +16,7 @@ Guess how many Steam reviews a game got. Six games a day, the same for everyone.
 | `rules.js` | The scale, the six tiers and their points, dare codes |
 | `data.js` | Loads today's games and sends guesses |
 | `steam.js`, `about.js` | The Steam page, its trailer and its full description |
-| `skip.js` | Pictures and clips not to show, because they give the answer away |
+| `skip.js` | Pictures, clips and passages not to show, because they give the answer away |
 | `sound.js` | The sounds, all made in code |
 | `dom.js` | Small helpers |
 

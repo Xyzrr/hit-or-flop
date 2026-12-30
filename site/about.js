@@ -83,7 +83,7 @@ export const describe = (() => {
       seen.observe(v);
       return [v];
     }
-    if (!TAGS[node.tagName]) return [];
+    if (!TAGS[node.tagName] || (/^(P|H\d|UL|OL)$/.test(node.tagName) && Skip.passage(node.textContent))) return [];
     const e = make(TAGS[node.tagName]);
     if (node.getAttribute('align') === 'center') e.style.textAlign = 'center';
     e.append(...[...node.childNodes].flatMap(build));
