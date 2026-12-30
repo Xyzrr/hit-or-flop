@@ -7,6 +7,7 @@ import { camera, scene } from './world/canvas.js';
 import { STOPS, TOP, height, nearest, num } from './rules.js';
 import { Sound } from './sound.js';
 import { commit } from './launch.js';
+import { showNote } from './notes.js';
 
 // The art for the venue's screen: Steam's header, or a screenshot with the game's name if the header fails or gives the answer away.
 export const venueArt = g => {
@@ -35,8 +36,7 @@ export function readPage(i = play.run.i) {
   World.live(false);
   play.page = SteamPage.mount($('page'), play.game, Sound.muted);
   $('folder').scrollTop = 0;
-  $('memoText').textContent = play.game.memo;
-  $('memo').hidden = !play.game.memo;
+  showNote(play.game.memo);
   scene.lit = 0;
   scene.art = venueArt(play.game);
   $('revisit').textContent = 'Revisit game info';

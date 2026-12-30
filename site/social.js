@@ -154,7 +154,7 @@ async function show(group) {
         if (!available && fallback.isConnected) fallback.click();
       }).catch(()=>{ if (fallback.isConnected) fallback.click(); });
     }
-    panel.append(el('p','socialNote','Friends and group members see your scores. They can compare guesses after playing unless you hide them in settings.'));
+    panel.append(el('p','socialNote','Friends can see your scores.'));
     return;
   }
   const data = await board(group);

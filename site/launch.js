@@ -1,6 +1,6 @@
 import { languageGroups } from './languages.js';
 import { setMarquee, lightMarquee } from './marquee.js';
-import { dayNumber, isDone, play, resultMood, saveRound, saved, sendGuesses, setMode, store } from './state.js';
+import { dayNumber, isDone, play, resultMood, saveRound, saved, screenLight, sendGuesses, setMode, store } from './state.js';
 import { $, bodyClass, calm, view, wait } from './dom.js';
 import { Sound } from './sound.js';
 import { height, num, outcome, valueAt } from './rules.js';
@@ -191,7 +191,7 @@ function climb(my, steps) {
             Sound.motorOff();
             resultMood(play.outcome);
             if (play.outcome.tier === 0) {
-              scene.lit = 0;
+              scene.lit = screenLight(play.outcome);
               if (!play.outcome.low) Sound.cricket();
             } else if (!play.outcome.low) ended = 0.45;
           }

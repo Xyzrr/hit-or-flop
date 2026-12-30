@@ -5,6 +5,7 @@ import { World } from './world/world.js';
 import { height } from './rules.js';
 import { Sound } from './sound.js';
 import { Effects } from './world/effects.js';
+import { fitNote } from './notes.js';
 
 // Where everything goes on each screen. The slider's scale runs from lx for lw pixels.
 export const cameraNow = () => {
@@ -110,6 +111,7 @@ export function layout(ms = 0) {
   const inFolder = view.phone || document.body.classList.contains('revisiting');
   if (inFolder) m.style.left = m.style.width = m.style.top = '';
   if (inFolder !== (m.parentNode === $('folder'))) inFolder ? $('folder').prepend(m) : document.body.insertBefore(m, $('panel'));
+  fitNote();
   boxes();
   World.go(cameraNow(), calm ? 0 : ms);
   signs();

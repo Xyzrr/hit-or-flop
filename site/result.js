@@ -1,7 +1,7 @@
 import { languageGroups } from './languages.js';
 import { comparisonText, TOP, height, num, outcome } from './rules.js';
 import { $, calm, clamp, el, view, wait } from './dom.js';
-import { outcomes, play, points, resultMood, setMode, total } from './state.js';
+import { outcomes, play, points, resultMood, screenLight, setMode, total } from './state.js';
 import { MONTHS, historyOf } from './history.js';
 import { Sound } from './sound.js';
 import { camera, houseDim, scene } from './world/canvas.js';
@@ -221,7 +221,7 @@ export function land({ emptyFinish = false } = {}) {
   $('next').textContent = play.run.g.length >= 6 ? 'See your score' : 'Next game';
   $('steam').href = SteamPage.url(play.game);
   scene.party = o.tier >= 4;
-  scene.lit = o.tier === 0 ? 0 : 1;
+  scene.lit = screenLight(o);
   showTotal();
   boxes();
   World.go(cameraNow(), calm || !first ? 0 : 450);

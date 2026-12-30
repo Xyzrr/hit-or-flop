@@ -461,6 +461,24 @@ details summary {
   line-height: 1.42;
   max-width: 76ch;
 }
+#memoMore {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  background: none;
+  color: inherit;
+  font: 800 15px/1.42 'Albert Sans', sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 0;
+}
+#memo.brief p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
 #memo svg {
   position: absolute;
   left: 11px;

@@ -48,6 +48,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
       await page.goto(server.url+hash);
       if(!hash) await page.locator('#friends').click();
       await page.getByText('Save your progress').waitFor();
+      expect(await page.evaluate(()=>document.activeElement?.id)).toBe('socialBody');
       await page.getByText('Continue as guest').click();
       const displayName = page.getByPlaceholder('Your display name');
       await displayName.press('Enter');

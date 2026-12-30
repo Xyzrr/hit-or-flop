@@ -2,6 +2,7 @@
 .home #friends,.recapping #friends { display:block }
 :is(.home,.recapping) #mute { margin-left:0 }
 #social { width:min(440px,calc(100vw - 24px)); max-height:88dvh; margin:auto; overflow-wrap:anywhere }
+#socialBody:focus { outline:none }
 #closeSocial { float:right; width:36px; height:36px; font-size:26px; background:none }
 #social h2 { font:28px var(--disp); margin:0 0 15px }
 #social h3 { margin:15px 0 8px }

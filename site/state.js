@@ -111,6 +111,9 @@ export const total = (less = 0) => {
   return points(outcomes(less ? g.slice(0, -less) : g));
 };
 
+// A total misread dims the screen, but the game stays recognizable.
+export const screenLight = o => (o.tier === 0 ? 0.45 : 1);
+
 // Apply the same lighting when the count settles and when a reveal is skipped.
 export function resultMood(o) {
   bodyClass.toggle('miss', o.miss);
