@@ -23,44 +23,41 @@ const total=(less=0)=>{const g=run?run.g:S.g;return points(result(less?g.slice(0
 const setMode=m=>{mode=m;B.remove('home','reading','launching','landed','reporting','peek','away','stamped');B.add({read:'reading',launch:'launching',result:'landed',report:'reporting',home:'home'}[m]);B.toggle('night',m==='launch'||m==='result')};
 
 // ---- layout: one camera for each screen. The scale runs from C.lx for C.lw pixels, on the desk and on launch night alike ----
-const camera=()=>({gb:ph&&mode==='result'?46:9999,z:mode==='result'?V.res:1,ax:W-4,...stage()});
+const camera=()=>{const c=stage();return{gb:ph&&mode==='result'?46:9999,z:mode==='result'?V.res:1,ax:c.vx,...c}};
 // After a forecast that was too high, the camera moves in on the few who came. The emptier the venue, the closer.
-const closeUp=o=>o.low||o.tier>3?1:Math.min(1.9,1+.45*Math.log10(o.guess/Math.max(1,o.count)));
+const closeUp=o=>o.low||o.tier>3?1:Math.min(2.2,1+.55*Math.log10(o.guess/Math.max(1,o.count)));
 function stage(){const big=clamp(HH*.042,24,42);
   if(mode==='home'){if(ph){const g=HH-$('home').offsetHeight-62;return{g,lx:W+60,lw:300,ps:21,n:0,up:0,vx:W/2,vw:W-84,vh:Math.min(g-96,W*.95)}}
-    const g=HH*.84,vw=Math.min(W*.46,760);return{g,lx:W*2,lw:900,ps:big,n:0,up:0,vx:W-vw/2-big*2.6,vw,vh:Math.min(g-96,vw*.78)}}
+    const g=HH*.84,vw=Math.min(W*.46,760);return{g,lx:W*2,lw:900,ps:big,n:0,up:0,vx:W-vw/2-Math.max(28,W*.06),vw,vh:Math.min(g-96,vw*.78)}}
   if(mode==='read'){if(ph)return{g:HH-146-SAFE,lx:28,lw:W-56,ps:13,vx:W/2,vw:W-90,vh:112,n:0,up:0};const g=HH<700?262:322;return{g,lx:W-330,lw:292,ps:15,vx:W-184,vw:296,vh:g-122,n:0,up:0}}
-  if(mode==='report'){const x=Math.max(24,(W-1080)/2);return{g:HH-Math.max(70,HH*.13),lx:W+400,lw:600,ps:W>=1040?56:20,n:0,up:0,vx:W>=1040?x+130:-400,vw:400,vh:200}}
+  if(mode==='report')return{g:HH-Math.max(70,HH*.13),lx:W+400,lw:600,ps:20,n:0,up:0,vx:W/2,vw:400,vh:200};
   // On a phone the venue is as big on launch night as it will be above the tallest result, so nobody changes size in between.
-  if(ph){const launch=mode==='launch',low=Math.max(250,HH*.44-44),g=launch?HH*.7:Math.max(low,HH-$('panel').offsetHeight-44);return{g,lx:20,lw:W-46,ps:21,vx:(launch?W+70:W+20)/2,vw:W-130,vh:low-112,n:1,up:0}}
-  const g=HH*.82,L=Math.min(W*.4,620);return{g,lx:0,lw:W,ps:big,vx:(L+W-big*2.9)/2,vw:W-L-big*2.9-16,vh:Math.min(g-150,(W-L)*.62),n:1,up:0}}
+  if(ph){const launch=mode==='launch',low=Math.max(250,HH*.44-44),g=launch?HH*.7:Math.max(low,HH-$('panel').offsetHeight-44);return{g,lx:20,lw:W-46,ps:21,vx:launch?W/2+44:W/2,vw:W-120,vh:low-112,n:1,up:0}}
+  const g=HH*.82,L=Math.min(W*.4,620);return{g,lx:0,lw:W,ps:big,vx:(L+W)/2+14,vw:W-L-100,vh:Math.min(g-150,(W-L)*.62),n:1,up:0}}
 let SAFE=0;
-function layout(ms=0){W=innerWidth;HH=innerHeight;ph=W<700;World.size();const m=$('memo');if(ph!==(m.parentNode===$('folder')))ph?$('folder').prepend(m):document.body.insertBefore(m,$('panel'));boxes();World.go(camera(),calm?0:ms);actors()}
+function layout(ms=0){W=innerWidth;HH=innerHeight;ph=W<700;World.size();const m=$('memo');if(ph!==(m.parentNode===$('folder')))ph?$('folder').prepend(m):document.body.insertBefore(m,$('panel'));boxes();World.go(camera(),calm?0:ms);signs()}
 function boxes(){const p=$('panel').style,ho=$('home').style,f=$('file').style,r=$('report').style,c=$('commit').style,l=$('lane').style,g=camera();
   if(ph){ho.left=ho.right='18px';ho.top='';ho.bottom='18px';ho.width='';ho.translate='';f.left=f.right='8px';f.width='';f.top='62px';f.bottom=HH-g.g+158+'px';r.left=r.right=r.bottom='0';r.width='';r.top='56px'}
-  else{const hx=Math.max(28,W*.075);ho.left=hx+'px';ho.right=ho.bottom='';ho.top='50%';ho.translate='0 -50%';ho.width=Math.min(620,W*.42)+'px';f.left='20px';f.right='';f.width=W-384+'px';f.top='66px';f.bottom='16px';const rx=W>=1040?Math.max(24,(W-1080)/2)+290:Math.max(20,(W-720)/2);r.left=rx+'px';r.right='auto';r.width=Math.min(720,W-rx-24)+'px';r.top='64px';r.bottom='20px'}
+  else{const hx=Math.max(28,W*.075);ho.left=hx+'px';ho.right=ho.bottom='';ho.top='50%';ho.translate='0 -50%';ho.width=Math.min(620,W*.42)+'px';f.left='20px';f.right='';f.width=W-384+'px';f.top='66px';f.bottom='16px';const rx=Math.max(20,(W-720)/2);r.left=rx+'px';r.right='auto';r.width=Math.min(720,W-rx-24)+'px';r.top='64px';r.bottom='20px'}
   if(mode==='read'){const top=ph?148:g.vh+44;l.left=g.lx-16+'px';l.width=g.lw+32+'px';l.top=g.g-top+'px';l.height=top+62+'px';c.left=(ph?12:W-344)+'px';c.width=(ph?W-24:320)+'px';c.top=g.g+(ph?74:78)+'px';const m=$('memo').style;if(ph)m.left=m.width=m.top='';else{m.left=W-344+'px';m.width='320px';m.top=g.g+154+'px'}}
   if(mode==='launch'||mode==='result'){if(ph){p.left=p.right='0';p.width='';p.translate='';if(mode==='launch'){p.top='74px';p.bottom=''}else{p.top='';p.bottom='0'}}
     else{const px=Math.max(26,W*.03);p.left=px+'px';p.width=Math.min(W*.4,620)-px-24+'px';p.right=p.bottom='';p.top=mode==='launch'?HH*.2+'px':'50%';p.translate=mode==='launch'?'':'0 -52%'}}}
-// You, the walrus, and the number over the door sit on top of the canvas, so they follow the venue.
-function actors(){const C=World.C,b=World.venue();$('actor').hidden=mode==='report'&&W<1040;$('sign').hidden=mode==='home'||mode==='report';
-  const big=mode!=='read',set=V.cap!=null,bh=C.ps*(big?4.3:3.6),x=set?clamp(b.x+b.w-bh*(big?.3:.45),2,W-bh-2):C.vx-bh/2,y=big&&V.cap!=null?C.g+C.ps*.5:C.g+2;
-  // Both are part of the scene, so they follow the camera's zoom.
-  const z=C.z,sx=v=>C.ax+(v-C.ax)*z,sy=v=>C.g+(v-C.g)*z;$('actor').style.cssText=`width:${bh*z}px;height:${bh*z}px;transform:translate(${sx(x)}px,${sy(y-bh*.965)}px)`;
-  const s=$('sign'),sw=s.offsetWidth,sh=s.offsetHeight;s.style.transform=`translate(${sx(clamp((set?b.x+b.w/2:C.vx)-sw/2,4,W-sw-4))}px,${sy(set?b.top-sh-3-C.up:C.g-bh-sh-4)}px) scale(${z})`;
+// The number over the door, and the slider's handle, sit on top of the canvas, so they follow the scene and its zoom. Before there's a forecast the sign stands on the empty lot.
+function signs(){const C=World.C,b=World.venue(),s=$('sign'),w=s.offsetWidth,h=s.offsetHeight,set=V.cap!=null;s.hidden=mode==='home'||mode==='report';
+  const x=clamp((set?b.x+b.w/2:C.vx)-w/2,4,W-w-4),y=set?b.top-h-3-C.up:C.g-h-30;s.style.transform=`translate(${C.ax+(x-C.ax)*C.z}px,${C.g+(y-C.g)*C.z}px) scale(${C.z})`;
   $('knob').style.left=16+(guess==null?.46:height(guess))*C.lw+'px'}
-World.onpaint=actors;
+World.onpaint=signs;
 
 // ---- the bar: your score today ----
 function bar(v=total(mode==='launch'||mode==='result'?1:0)){$('sum').textContent=v}
 const icon=()=>{$('mute').ariaLabel=Snd.muted?'Turn sound on':'Mute';$('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3 9.5v5h4l5 4v-13l-5 4z"/>${Snd.muted?'<path d="m16 9 5 6m0-6-5 6"/>':'<path d="M16 9q2 3 0 6m3-9q4 6 0 12"/>'}</svg>`};
 $('mute').onclick=e=>{e.stopPropagation();Snd.wake();Snd.mute();icon()};
-const reset=()=>{$('total').className='';Object.assign(V,{last:0,res:1,walk:null,ambient:false,cap:null,count:0,party:false,moving:false,flame:false,weed:null,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();World.pose();World.look(0);$('report').hidden=true;$('panel').style.visibility='';$('jack').className='';$('actor').className=''};
+const reset=()=>{$('total').className='';Object.assign(V,{last:0,res:1,walk:null,ambient:false,cap:null,count:0,party:false,moving:false,flame:false,weed:null,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();$('report').hidden=true;$('panel').style.visibility='';$('jack').className=''};
 
 // ---- home ----
 const untilMidnight=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),t=Math.max(1,Math.round((m-n)/6e4));return t>=60?`${Math.floor(t/60)}h ${t%60}m`:`${t}m`};
 // The start screen's party: a full house, with more people always on the way.
-const party=()=>{Object.assign(V,{cap:800,count:640,pct:1,art:null,lit:1,party:true,ambient:true,walk:{from:0,n:110,dur:7,travel:ph?2:3.6}});World.pose('joy');layout();World.live(!calm)};
+const party=()=>{Object.assign(V,{cap:800,count:640,pct:1,art:null,lit:1,party:true,ambient:true,walk:{from:0,n:110,dur:7,travel:ph?2:3.6}});layout();World.live(!calm)};
 function home(){token++;setMode('home');run=null;guess=null;out=null;reset();
   const d=rival&&result(rival.guesses),nm=rival?.name||'A friend',done=isDone();$('home').classList.toggle('dare',!!d);
   $('hTitle').textContent=d?`${nm} scored ${points(d)}.`:'Flopcast';
@@ -98,7 +95,7 @@ async function commit(){if(mode!=='read'||guess==null||B.contains('stamped'))ret
   document.activeElement?.blur();$('ink').firstChild.textContent=num(guess);$('commit').className='';$('sr').textContent='Launch night.';
   if(calm){land();return}
   B.add('stamped');Snd.stamp();$('file').classList.add('jolt');await wait(680);$('file').classList.remove('jolt');if(my!==token)return;
-  setMode('launch');B.add('stamped');void $('file').offsetWidth;B.add('away');World.pose('meh');World.look(1);V.count=0;when('');mood(null);setCount(0);bar();boxes();World.live(true);World.go(camera(),1000);await wait(1150);if(my!==token)return;
+  setMode('launch');B.add('stamped');void $('file').offsetWidth;B.add('away');V.count=0;when('');mood(null);setCount(0);bar();boxes();World.live(true);World.go(camera(),1000);await wait(1150);if(my!==token)return;
   Snd.doors();await wait(560);if(my!==token)return;climb(my)}
 const setCount=v=>{V.count=v;const t=num(v);$('count').textContent=t;$('big').style.setProperty('--len',Math.max(3,t.length));$('unit').textContent=v===1?'review':'reviews'},mood=p=>{V.pct=p==null?1:p/100;const e=$('mood');e.hidden=p==null;if(p!=null)e.lastChild.textContent=p+'%'},when=t=>{const e=$('when');e.textContent=t;e.className='';void e.offsetWidth;e.className='pop'+(t.length>12?' long':'')};
 // Real reviews per week or month, from Steam. They can be a few off our count, so they're scaled to end on the exact number.
@@ -111,7 +108,7 @@ function beats(g,count){const H=past(g.id),one=[{label:'',pct:null,from:0,to:cou
   if(!early&&(month?!same:d>2&&d<7))return one; // the first period isn't the first week, so don't call it that
   const none=!month&&d>=7,n=none?0:H.n[0],to=Math.round(n/H.sum*count),label=month&&!early&&o.getUTCDate()>3?`${MON[f.getUTCMonth()]} ${f.getUTCFullYear()}`:`First ${H.by}${early?' of early access':''}`;
   return[{label,pct:pct!=null&&n>=10?Math.round(H.n.length>1?H.up[0]/n*100:pct):null,from:0,to},{label:'Now',pct,from:to,to:count}]}
-function climb(my){const steps=beats(game,out.count),mark=height(guess);let i=-1,p=0,s=0,h0=0,h1=0,dur=0,wait=0,last=performance.now(),beat=0,step=0,near=false,over=false,ended=0,lull=0;Snd.motorOn();
+function climb(my){const steps=beats(game,out.count),mark=height(guess);let i=-1,p=0,s=0,h0=0,h1=0,dur=0,wait=0,last=performance.now(),beat=0,step=0,over=false,ended=0,lull=0;Snd.motorOn();
   // The path is empty before each beat, for as long either way, so the pause gives nothing away. How thick the crowd is when it comes into view does.
   const travel=ph?.8:1.05;
   const begin=()=>{const x=steps[++i],any=x.to>x.from;V.last=i===steps.length-1?1:0;p=0;h0=height(x.from);h1=height(x.to);dur=any?.6+(h1-h0)*2.5:.3;wait=travel+.25;V.walk=any?{from:x.from,n:x.to-x.from,dur,travel}:null;V.step=-wait/dur;when(x.label);if(i)Snd.bell();else mood(null);if(any)Snd.walk(x.to-x.from)};begin();setTimeout(()=>{if(my===token)V.lit=1},420);
@@ -123,14 +120,14 @@ function climb(my){const steps=beats(game,out.count),mark=height(guess);let i=-1
     const x=steps[i],val=ended?out.count:s>=h1-1e-9&&p>=1?x.to:Math.max(V.count,Math.min(x.to,Math.floor(valueAt(s)+1e-6)));if(val!==V.count)setCount(val);if(s*26>step+1){step=Math.floor(s*26);Snd.count(s)}Snd.motor(Math.min(1,v/.36));
     const d=mark-s,ov=val-guess;
     if(!V.burst&&ov>6&&outcome(guess,val).tier<4)burst();
-    else if(!over&&ov>0){over=true;World.pose('shock');Snd.whoosh()}
-    else if(!over&&d<.07&&!near){near=true;World.pose('worry','panic')}else if(!over&&d<.25&&!near&&$('walrus').className!=='worry')World.pose('worry');
+    else if(!over&&ov>0){over=true;Snd.whoosh()}
     if(Math.abs(d)<.1&&!V.burst&&t-beat>(Math.abs(d)<.04?430:620)){beat=t;Snd.heart(.55)}
     requestAnimationFrame(frame)};requestAnimationFrame(frame)}
-function burst(){V.burst=true;V.shake=16;Snd.burst();World.pose('shock');const b=World.venue();World.smoke(b.x+b.w,World.C.g-b.h*.35,26);World.smoke(b.x,World.C.g-b.h*.35,14);$('actor').classList.add('spun')}
+function burst(){V.burst=true;V.shake=16;Snd.burst();const b=World.venue();World.smoke(b.x+b.w,World.C.g-b.h*.35,26);World.smoke(b.x,World.C.g-b.h*.35,14)}
 // The result, on the same scale as the slider: where everyone's guesses fell, the real count, your handle where you left it, and the gap between.
-const BARS=[0,15,30,60,120,250,500,1000,2000,4000,8000,15000,30000,60000,120000,250000];
-function gap(o,rv){const e=$('how'),pc=v=>height(v)*100,a=pc(o.guess),b=pc(o.count),G=FACTS[game.id]?.guesses,bars=G?.bars||[],top=Math.max(4,...bars),all=bars.reduce((x,y)=>x+y,0),add=(tag,c,css,t)=>{const x=h(tag,c,t);Object.assign(x.style,css);e.append(x);return x};e.innerHTML='';
+// The bars are the ones guesses:histogram counts. It goes on past the top, so whatever is there joins the last bar.
+const BARS=[0,15,30,60,120,250,500,1000,2000,4000,8000,15000,30000,60000,TOP];
+function gap(o,rv){const e=$('how'),pc=v=>Math.min(1,height(v))*100,a=pc(o.guess),b=pc(o.count),G=FACTS[game.id]?.guesses,bars=BARS.slice(0,-1).map((_,i,a)=>(G?.bars??[]).slice(i,i<a.length-1?i+1:undefined).reduce((x,y)=>x+y,0)),top=Math.max(4,...bars),all=bars.reduce((x,y)=>x+y,0),add=(tag,c,css,t)=>{const x=h(tag,c,t);Object.assign(x.style,css);e.append(x);return x};e.innerHTML='';
   bars.forEach((n,i)=>{if(n)add('s','',{left:pc(BARS[i])+'%',width:`calc(${pc(BARS[i+1])-pc(BARS[i])}% - 2px)`,height:n/top*40+'px'})});if(all)add('small','',{},`${num(all)} guess${all===1?'':'es'}`);
   add('u','',{left:Math.min(a,b)+'%',width:Math.abs(a-b)+'%'});add('i','real',{left:b+'%'});
   const mark=(c,p,t)=>{const m=add('i',c,{left:p+'%'}),l=h('span','',t);l.style.translate=`-${clamp(p,0,100)}% 0`;m.append(l)};if(rv)mark('pal',pc(rv.guess),`${(rival.name||'Friend').slice(0,10)} ${num(rv.guess)}`);mark('mine',a,`You ${num(o.guess)}`);e.ariaLabel=`You said ${num(o.guess)}. ${o.how}`}
@@ -139,21 +136,20 @@ function stats(g,n){const F=FACTS[g.id]||{},H=past(g.id),e=$('stats'),price=pars
   if(price&&n)L.push([range(n*18*price,n*30*price,'$'),'revenue']);const wk=F.week??(H?.by==='week'&&g.out&&H.from===new Date(Date.parse(g.out+' UTC')||0).toISOString().slice(0,10)?Math.round(H.n[0]/H.sum*100):null);if(wk!=null)L.push([wk+'%','in week one']);if(F.play!=null)L.push([F.play<1?Math.round(F.play*60)+' min':F.play+' hrs','typical playtime']);if(F.now!=null)L.push([num(F.now),'playing now']);
   e.innerHTML='';for(const[v,l]of L){const d=h('div');d.append(h('b','',v),h('span','',l));e.append(d)}
   const c=$('past');c.innerHTML='';if(!H)return;const m=Math.max(...H.n),day=k=>{const d=new Date(H.from),w=H.by==='week';w?d.setUTCDate(d.getUTCDate()+k*7):d.setUTCMonth(d.getUTCMonth()+k);return`${MON[d.getUTCMonth()]} ${w?d.getUTCDate()+', ':''}${d.getUTCFullYear()}`};const bars=h('div','bars');H.n.forEach((x,i)=>{const b=h('i');b.style.height=x?Math.max(2,x/m*38)+'px':'0';b.style.setProperty('--up',x?H.up[i]/x*100+'%':'0%');bars.append(b)});const k=h('div','ends');k.append(h('span','',day(0)),h('span','',`reviews per ${H.by}`),h('span','',day(H.n.length-1)));c.append(bars,k);bars.ariaHidden='true'}
-const POSE=[o=>o.low?['shock']:['sulk'],o=>o.low?['shock']:['sulk'],()=>['meh'],()=>['glad'],()=>['joy'],()=>['joy']];
 function land(){const my=++token,o=out,first=mode!=='result',i=run.i;Snd.motorOff();setMode('result');$('jack').className='';V.flame=false;V.moving=false;World.C.up=0;sheet.reveal();
   setCount(o.count);V.cap=o.guess;V.last=2;V.res=closeUp(o);if(o.low&&o.tier<4)V.burst=true;$('signNum').textContent=num(o.guess);V.balloon=!o.low&&o.tier<3;V.walk=null;$('tier').textContent=o.jackpot?'Called it exactly':o.name;$('pay').textContent=`+${o.pts}`;
   const rv=rival?outcome(rival.guesses[i],o.count):null;gap(o,rv);mood(FACTS[game.id]?.pct??null);stats(game,o.count);
   $('next').textContent=run.g.length>=6?'See your score':'Next game';$('steam').href=SteamPage.url(game);
-  V.party=o.tier>=4;V.lit=1;World.pose(...POSE[o.tier](o));World.look(o.low?-1:0);
+  V.party=o.tier>=4;V.lit=1;
   bar();boxes();World.go(camera(),calm||!first?0:V.res>1?1000:ph?450:0);World.live(!calm);
   $('sr').textContent=`${num(o.count)} reviews. You forecast ${num(o.guess)}. ${o.how} ${o.name}, ${o.pts} points.`;$('next').focus({preventScroll:true});
   if(!first)return;tally(o.pts,my);if(calm)return;if(!o.jackpot)Snd.land[o.tier]();if(o.tier<2&&!o.low){const go=t0=>{const t=performance.now()-t0;if(my!==token||t>5200){V.weed=null;return}V.weed=W+30-(W+80)*t/5200;requestAnimationFrame(()=>go(t0))};go(performance.now()+700)}
-  setTimeout(()=>{if(my!==token)return;const b=$('walrus').getBoundingClientRect(),n=[1,3,8,18,44,130][o.tier];if(o.tier===5){World.works(W/2,80);World.money(n,W/2,-20,W)}else if(o.tier>2)World.money(n,b.left+b.width/2,Math.max(20,b.top-190),300)},o.jackpot?100:350)}
+  setTimeout(()=>{if(my!==token)return;const b=World.venue(),n=[1,3,8,18,44,130][o.tier];if(o.tier===5){World.works(W/2,80);World.money(n,W/2,-20,W)}else if(o.tier>2)World.money(n,b.x+b.w/2,Math.max(20,b.top-60),b.w*.7)},o.jackpot?100:350)}
 // The exact review count, on a game with 100 or more. The whole party takes off.
-async function jackpot(my){World.pose('shock');V.party=true;await wait(500);if(my!==token)return;Snd.heart(.9);await wait(700);if(my!==token)return;
+async function jackpot(my){V.party=true;await wait(500);if(my!==token)return;Snd.heart(.9);await wait(700);if(my!==token)return;
   setCount(out.count);V.flame=true;Snd.land[5]();Snd.whoosh();const C=World.C,gx=C.vx,b0=C.vx;for(let i=0;i<9;i++)setTimeout(()=>my===token&&World.smoke(gx,C.g,16),i*130);
   const anim=(ms,f)=>new Promise(res=>{const t0=performance.now(),go=()=>{if(my!==token)return res();const k=Math.min(1,(performance.now()-t0)/ms);f(k);k<1?requestAnimationFrame(go):res()};go()});
-  await anim(1250,k=>{C.vx=b0+(Math.random()-.5)*7;C.up=2});if(my!==token)return;C.vx=b0;World.pose('joy');await anim(1500,k=>C.up=2+HH*1.5*k**3);if(my!==token)return;
+  await anim(1250,k=>{C.vx=b0+(Math.random()-.5)*7;C.up=2});if(my!==token)return;C.vx=b0;await anim(1500,k=>C.up=2+HH*1.5*k**3);if(my!==token)return;
   $('panel').style.visibility='hidden';$('jack').firstChild.textContent=num(out.count);$('jack').className='on';World.works(W/2,HH*.16);await wait(3000);$('panel').style.visibility='';if(my!==token)return;
   $('jack').className='';await anim(1000,k=>C.up=HH*1.5*(1-k)**2);if(my!==token)return;C.up=0;Snd.stamp();World.smoke(gx,C.g,30);land()}
 const skip=()=>{if(mode==='launch'&&performance.now()-startedAt>900){$('panel').style.visibility='';land()}};
@@ -186,7 +182,7 @@ function report(){const my=++token;reset();setMode('report');guess=null;
     box.append(l,pre,copy);inp.focus()};
   if(S.exact.length)R0.append(h('p','star',`★ ${S.exact.length} exact hit${S.exact.length>1?'s':''}`));
   const f=h('div','foot');f.append(h('b','',`New games in ${untilMidnight()}`),h('p','','Not affiliated with Valve or Steam.'));R0.append(f);
-  const lost=them&&sum<points(them),won=them&&sum>points(them);World.pose(lost?'sulk':won||sum>=360?'joy':sum>=150?'glad':'meh');layout();World.live(!calm&&W>=1040);$('sr').textContent=`${sum} points out of 600. You called ${n} of 6 launches.`}
+  layout();World.live(false);$('sr').textContent=`${sum} points out of 600. You called ${n} of 6 launches.`}
 // A dare is for one day's six games, so on any other day the link just opens the game.
 const fromHash=()=>{const d=decode(location.hash);if(d)rival=d.day===DAY.number?d:null;return!!d};
 

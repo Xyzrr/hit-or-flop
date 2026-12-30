@@ -2,20 +2,6 @@
 // A seat for each review you forecast, a guest for each one the game got.
 const World=(()=>{
 const {height}=Rules,$=i=>document.getElementById(i);
-const walrus=`<svg class="walrus" viewBox="0 0 120 116" aria-hidden="true"><g class="hop">
-<path class="arm l" d="M30 78Q14 84 15 98"/><circle class="hand l" cx="15" cy="99" r="7"/>
-<path class="suit" d="M24 116C20 70 32 34 60 34S100 70 96 116Z"/><path fill="#fff6ec" d="M46 74h28L60 104Z"/><path class="tie" fill="#ffcf3f" d="M56 76h8l4 24-8 10-8-10Z"/>
-<path class="skin" d="M31 56C30 34 43 25 60 25s30 9 29 31c0 16-13 24-29 24S31 72 31 56Z"/>
-<path class="hat" d="M36 28c1-15 11-22 24-22s23 7 24 22c-8-3-16-4-24-4s-16 1-24 4Z"/><path class="brim" d="M27 30c10-6 22-8 33-8s23 2 33 8"/>
-<ellipse class="mouth" cx="60" cy="74" rx="8" ry="7"/>
-<path class="tusk" d="M47 67c0 11 1 18 4 23 3-5 4-12 4-22Zm18 1c0 10 1 17 4 22 3-5 4-12 4-23Z"/>
-<ellipse class="muzzle" cx="48" cy="61" rx="15" ry="11"/><ellipse class="muzzle" cx="72" cy="61" rx="15" ry="11"/><path class="nose" d="M53 50q7-4 14 0-1 7-7 7t-7-7Z"/>
-<g class="eyes"><circle cx="45" cy="43" r="6.5" fill="#fff"/><circle cx="75" cy="43" r="6.5" fill="#fff"/><g class="pupils"><circle cx="45" cy="43" r="3.2"/><circle cx="75" cy="43" r="3.2"/></g></g>
-<path class="lids" d="M37 43q8-11 16 0m14 0q8-11 16 0"/>
-<path class="brow l" d="M37 33q7-4 14-1"/><path class="brow r" d="M69 32q7-3 14 1"/>
-<path class="arm r" d="M90 78Q106 84 105 98"/><circle class="hand r" cx="105" cy="99" r="7"/>
-<g class="sweat"><path d="M24 40q-6 9 0 11 6-2 0-11Z"/><path d="M98 34q-6 9 0 11 6-2 0-11Z"/><path d="M103 52q-6 9 0 11 6-2 0-11Z"/></g></g></svg>`;
-$('walrus').innerHTML=walrus;
 const cv=$('world');let c=cv.getContext('2d');let W=0,H=0;
 // Camera: g ground line, lx/lw the slider, vx/vw/vh the middle and biggest size of the venue, ps size of a person on the street, n night 0..1, up lift-off in px.
 // z zooms the finished scene in, everything together, with the point (ax, g) staying where it is. Within a scene that's the only thing that may change how big people look.
@@ -33,12 +19,12 @@ const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5;return x-Math.floor(x)};
 // ---- the venue ----
 // Five kinds of place, but every seat plan is made from the exact forecast. Up to about a thousand seats, each seat you see is one seat.
 // Past that the stands show the crowd in proportion, and the front row stays exact: the first eight guests, and the last eight seats to fill.
-const typeOf=n=>n<32?0:n<317?1:n<3163?2:n<31623?3:4,KINDS=[{lo:1,hi:31,wall:'#f6c7b1',step:'#e9b09c',seat:'#c0566f',shell:'#ee7d92'},{lo:32,hi:316,wall:'#6b2350',step:'#571a42',seat:'#a5476a',shell:'#b4395a'},{lo:317,hi:3162,wall:'#8f1f3c',step:'#7a1832',seat:'#c74058',shell:'#f0b7a6'},{lo:3163,hi:31622,wall:'#3f1c5c',step:'#33154c',seat:'#6d4390',shell:'#5fb0bf'},{lo:31623,hi:250000,wall:'#2c5563',step:'#234753',seat:'#4a7f8d',shell:'#f3c9cf'}];
+const typeOf=n=>n<32?0:n<317?1:n<3163?2:n<31623?3:4,KINDS=[{lo:1,hi:31,wall:'#f6c7b1',step:'#e9b09c',seat:'#c0566f',shell:'#ee7d92'},{lo:32,hi:316,wall:'#6b2350',step:'#571a42',seat:'#a5476a',shell:'#b4395a'},{lo:317,hi:3162,wall:'#8f1f3c',step:'#7a1832',seat:'#c74058',shell:'#f0b7a6'},{lo:3163,hi:31622,wall:'#3f1c5c',step:'#33154c',seat:'#6d4390',shell:'#5fb0bf'},{lo:31623,hi:100000,wall:'#2c5563',step:'#234753',seat:'#4a7f8d',shell:'#f3c9cf'}];
 let box={x:0,w:0,h:0,top:0},plan=null,planKey='';
 function layout(n,w,h,cap=.36){const k=[n,Math.round(w),Math.round(h),S.res].join('|');if(k===planKey||plan?.n===n&&plan.res===S.res&&from&&plan.N>600)return plan;planKey=k;const cell=W<700?3.4:Math.max(4.2,W/300),max=Math.max(100,w*h/cell**2/1.1),N=Math.min(n,Math.floor(max));
   let a=Math.min(Math.sqrt(w*h/Math.max(1,N)),h*cap,w*.3,C.ps*1.3);while(Math.floor(w/a)*Math.floor(h/a)<N)a*=.985;
   let cols=Math.floor(w/a),rows=Math.ceil(N/cols);if(rows>1&&N/cols<3){cols=Math.ceil(N/rows)}const px=Math.min(w/cols,a*1.35),py=Math.min(h/rows,a*1.25),X=new Float32Array(N),Y=new Float32Array(N),o=new Float32Array(N);
-  for(let i=0;i<N;i++){const row=Math.floor(i/cols),inRow=row===rows-1?N-row*cols:cols;X[i]=(i%cols-(inRow-1)/2)*px;Y[i]=-row*py;o[i]=row/rows+Math.abs(X[i]/w-(W<700?.12:.27))*1.1+rnd(i+n%97)} // the first guests sit at the front, on the walrus's side
+  for(let i=0;i<N;i++){const row=Math.floor(i/cols),inRow=row===rows-1?N-row*cols:cols;X[i]=(i%cols-(inRow-1)/2)*px;Y[i]=-row*py;o[i]=row/rows+Math.abs(X[i]/w)*1.4+rnd(i+n%97)} // the first guests sit at the front, in the middle
   const order=Uint32Array.from(X.keys()).sort((p,q)=>o[p]-o[q]),rank=new Uint32Array(N);order.forEach((i,j)=>rank[i]=j);
   return plan={n,N,res:S.res,a:Math.min(a,px,py*1.15),py,px,rows,cols,X,Y,order,rank,w,h,still:N>600?stills(w,h):null}}
 // Past 600 seats, whoever has sat down is stamped on a still picture, so only new arrivals cost anything. Two pictures, so half can bounce while the other half lands.
@@ -154,6 +140,5 @@ function works(x,y){const c=['#ffd968','#ff8fa3','#fff1e6','#ff5d5d'];for(let b=
 function smoke(x,y,n){for(let i=0;i<n;i++)bits.push({kind:'spark',c:['#fff1e6','#f3c9cf','#ffd968'][i%3],s:7+Q()*16,x:x+(Q()-.5)*90,y,vx:(Q()-.5)*420,vy:-Q()*70,g:-30,drag:2,r:0,vr:0,a:0,life:.7+Q()*.9,wait:0});kick()}
 const clear=()=>{bits=[]};
 return{money,works,smoke,clear,fxSize}})();
-const pose=(...k)=>{$('walrus').className=k.join(' ')},look=d=>$('walrus').style.setProperty('--look',d);
-return Object.assign(api,Fx,{pose,look});
+return Object.assign(api,Fx);
 })();
