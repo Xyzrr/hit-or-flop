@@ -285,7 +285,7 @@ body:has(#range:focus-visible) #knob {
   display: none;
 }
 .idle #knob {
-  animation: invite 1.5s ease-in-out infinite;
+  animation: invite 1.5s 400ms ease-in-out 2;
 }
 @keyframes invite {
   0%,
