@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="modulepreload" href="app.js">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@500;600;700;800&family=Yeseva+One&display=swap">
-<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="details.css"><link rel="stylesheet" href="revisit.css"></head>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="details.css"><link rel="stylesheet" href="revisit.css"><link rel="stylesheet" href="social.css"></head>
 <body class="home">
 <div id="opening" role="status">
   <svg viewBox="0 0 64 52" aria-hidden="true"><rect y="34" width="17" height="18" fill="#32102a"/><rect x="23" y="17" width="17" height="35" fill="#d92b3a"/><rect x="46" width="17" height="52" fill="#ffd968"/></svg>
@@ -30,7 +30,7 @@
 </div>
 <canvas id="world" aria-hidden="true"></canvas><canvas id="crowd" aria-hidden="true"></canvas>
 <button id="sign" aria-label="Enter an exact review count" aria-haspopup="dialog"><b id="signNum"></b><span>reviews</span><svg viewBox="0 0 24 24"><path d="m4 20 1-5L16 4l4 4L9 19z"/></svg></button>
-<header id="bar"><p id="total"><b id="sum">0</b> / 600</p><button id="skip">Skip reveal <span aria-hidden="true">›</span></button><nav id="modes" aria-label="Game mode"><button id="daily" aria-pressed="true">Daily</button><button id="freeplay" aria-pressed="false" aria-haspopup="dialog">Free play<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 6h4m4 0h10M1 14h10m4 0h4"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg></button></nav><button id="mute" class="icon"></button></header>
+<header id="bar"><p id="total"><b id="sum">0</b> / 600</p><button id="skip">Skip reveal <span aria-hidden="true">›</span></button><nav id="modes" aria-label="Game mode"><button id="daily" aria-pressed="true">Daily</button><button id="freeplay" aria-pressed="false" aria-haspopup="dialog">Free play<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 6h4m4 0h10M1 14h10m4 0h4"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg></button></nav><button id="friends" aria-haspopup="dialog">Friends</button><button id="mute" class="icon"></button></header>
 
 <main id="home"><h1 id="hTitle">Flopcast</h1><p id="hText"></p><button id="start" class="go"></button></main>
 
@@ -52,6 +52,7 @@
 <p id="sr" role="status"></p>
 
 <div id="recap" hidden></div>
+<dialog id="social" aria-label="Friends and groups"><button id="closeSocial" aria-label="Close">×</button><section id="socialBody"></section><p id="socialError" role="alert"></p></dialog>
 <dialog id="filters" aria-labelledby="filterTitle">
   <form id="pickGames">
     <div class="filterHead"><h2 id="filterTitle">Free play</h2><button id="closeFilters" type="button" aria-label="Close filters">×</button></div>

@@ -1,0 +1,114 @@
+import { test, expect, beforeEach, afterEach, vi } from 'vitest';
+import { convexTest } from 'convex-test';
+import { api } from '../convex/_generated/api';
+import schema from '../convex/schema';
+import { completed, restore } from '../site/account.js';
+beforeEach(() => {
+  vi.stubEnv('GOOGLE_TEST_EMAILS','tester@example.com');
+  vi.stubEnv('GOOGLE_CLIENT_ID','mock');
+});
+afterEach(() => { vi.unstubAllEnvs(); });
+const modules = import.meta.glob('../convex/**/*.*s');
+const social = api.social;
+const day = '2026-12-30', apps = ['1','2','3','4','5','6'];
+const round = (n:number) => ({day,apps,guesses:apps.map(()=>n)});
+const alice = { session:'a'.repeat(64), name:'Alice', invite:'1'.repeat(32) };
+const bob = {session:'b'.repeat(64),name:'Bob',invite:'2'.repeat(32)};
+const invite = '3'.repeat(32);
+const identity = { issuer:'https://accounts.google.com', subject:'fixture',email:'tester@example.com',emailVerified:true };
+const link = { ...alice, expected:null, next:'c'.repeat(64), choice:'link' as const };
+async function fixture() {
+  const t = convexTest(schema, modules);
+  await t.run(async ctx=>{
+    await ctx.db.insert('days',{day,apps,number:2,state:'open'});
+    for (const app of apps) await ctx.db.insert('answers',{app,n:100,pct:null,after:'',langs:[],play:null,week:null,now:null});
+  });
+  for (const p of [alice,bob]) await t.mutation(social.register,p);
+  await t.mutation(social.join,{session:bob.session,kind:'friend',token:alice.invite});
+  return t;
+}
+test('membership, invite rotation, scoreboard lock and guess visibility',async()=>{
+  const t = await fixture(), session = bob.session;
+  const group = await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});
+  await expect(t.query(social.board,{session,day,group})).rejects.toThrow(/Join/);
+  await t.mutation(social.join,{session,kind:'group',token:invite});
+  await t.mutation(social.sync,{session:alice.session,rounds:[round(100)]});
+  const read = async ()=>(await t.query(social.board,{session,day,group})).rows.find(r=>!r.self);
+  expect(await read()).toMatchObject({done:true,score:null,guesses:null});
+  await t.mutation(social.sync,{session,rounds:[{...round(10),apps:[...apps].reverse()}]});
+  expect((await read())?.score).toBeNull();
+  await t.mutation(social.sync,{session,rounds:[round(10)]});
+  expect(await read()).toMatchObject({score:600,guesses:round(100).guesses});
+  await t.mutation(social.manage,{session:alice.session,change:{share:false}});
+  expect((await read())?.guesses).toBeNull();
+  await expect(t.mutation(social.manage,{session,change:{group,rotate:bob.invite}})).rejects.toThrow(/organizer/);
+  await t.mutation(social.manage,{session:alice.session,change:{group,rotate:bob.invite}});
+  expect(await t.query(social.preview,{kind:'group',token:invite})).toBeNull();
+});
+test('verified promotion retains profile, friendships, ownership and history, revoking the previous session',async()=>{
+  const t=await fixture(), g=t.withIdentity(identity), session=alice.session;
+  await t.mutation(social.makeGroup,{session,invite,name:'Club'});
+  await t.mutation(social.sync,{session,rounds:[round(100)]});
+  const before=await t.query(social.board,{session,day});
+  await expect(t.mutation(social.connect,link)).rejects.toThrow(/Google/);
+  await expect(t.withIdentity({...identity,issuer:'other'}).mutation(social.connect,link)).rejects.toThrow(/Google/);
+  const id=await g.mutation(social.connect,link);
+  expect(id).toBe(before.rows.find(r=>r.self)?.id);
+  await expect(t.query(social.history,{session})).rejects.toThrow(/expired/);
+  expect(await t.query(social.board,{session:link.next,day})).toEqual({...before,linked:true});
+  await t.mutation(social.logout,{session:link.next});
+  await expect(t.query(social.history,{session:link.next})).rejects.toThrow(/expired/);
+});
+test('account race fails closed, explicit import keeps best score and separate guest access',async()=>{
+  const t=await fixture(), g=t.withIdentity(identity);
+  await t.mutation(social.sync,{session:alice.session,rounds:[round(10)]});
+  await t.mutation(social.sync,{session:bob.session,rounds:[round(100)]});
+  const id=await g.mutation(social.connect,link);
+  const next='d'.repeat(64), args={...link,session:bob.session,next};
+  await expect(g.mutation(social.connect,args)).rejects.toThrow(/changed/);
+  expect(await g.query(social.account,{})).toEqual({id,name:'Alice'});
+  await expect(g.mutation(social.connect,{...args,expected:id})).rejects.toThrow(/exists/);
+  await g.mutation(social.connect,{...args,expected:id,choice:'separate'});
+  expect(await t.query(social.history,{session:next})).toEqual([round(10)]);
+  const sync={session:next,rounds:[round(100),round(10)],importing:true};
+  await expect(t.mutation(social.sync,sync)).rejects.toThrow(/Google/);
+  await g.mutation(social.sync,sync);
+  for(const session of [next,bob.session]) expect(await t.query(social.history,{session})).toEqual([round(100)]);
+  expect((await t.query(social.board,{session:bob.session,day})).name).toBe('Bob');
+});
+test('restore leaves guest copy and unfinished rounds intact',()=>{
+  const yesterday='2026-12-29';
+  const guest={day:yesterday,g:[2],lineups:{[yesterday]:apps},history:{}};
+  const account=restore(guest,[round(100)],day);
+  expect(account.history[yesterday]).toEqual([2]);
+  expect(completed(account)).toEqual([round(100)]);
+  expect(guest.g).toEqual([2]);
+});
+
+test('expired account sessions can reconnect and invalid rounds are reported without overwriting history',async()=>{
+  const t=await fixture(), g=t.withIdentity(identity);
+  const id=await g.mutation(social.connect,link);
+  const session=link.next;
+  expect(await g.mutation(social.sync,{session,importing:true,rounds:[round(100),{...round(10),apps:['missing']}]})).toEqual([day]);
+  vi.useFakeTimers({now:Date.now()+31*86400000});
+  try {
+    await expect(t.query(social.history,{session})).rejects.toThrow(/expired/);
+    const next='9'.repeat(64);
+    await g.mutation(social.connect,{...link,expected:id,choice:'separate',next});
+    expect(await t.query(social.history,{session:next})).toEqual([round(100)]);
+    expect((await t.query(social.board,{session:next,day})).rows).toHaveLength(2);
+  } finally { vi.useRealTimers(); }
+});
+
+test('Google testing requires a verified, listed account on both lookup and linking',async()=>{
+  const t=await fixture();
+  for(const claims of [{emailVerified:false},{email:'another@example.com'}]){
+    const unlisted=t.withIdentity({...identity,...claims});
+    await expect(unlisted.query(social.account,{})).rejects.toThrow(/testers/);
+    await expect(unlisted.mutation(social.connect,link)).rejects.toThrow(/testers/);
+  }
+  vi.stubEnv('GOOGLE_TEST_EMAILS','');
+  expect(await t.query(social.googleClient,{})).toBeNull();
+  await expect(t.withIdentity(identity).mutation(social.connect,link)).rejects.toThrow(/testers/);
+  expect((await t.query(social.board,{session:alice.session,day})).linked).toBe(false);
+});

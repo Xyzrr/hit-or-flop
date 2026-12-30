@@ -16,6 +16,7 @@ import type * as guesses from "../guesses.js";
 import type * as languages from "../languages.js";
 import type * as load from "../load.js";
 import type * as plan from "../plan.js";
+import type * as social from "../social.js";
 import type * as steam from "../steam.js";
 import type * as upkeep from "../upkeep.js";
 
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   languages: typeof languages;
   load: typeof load;
   plan: typeof plan;
+  social: typeof social;
   steam: typeof steam;
   upkeep: typeof upkeep;
 }>;

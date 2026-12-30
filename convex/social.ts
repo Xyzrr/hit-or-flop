@@ -1,0 +1,257 @@
+import { ConvexError, v } from "convex/values";
+import { query, mutation, type QueryCtx, type MutationCtx } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { outcome } from "../site/rules.js";
+
+type User = Id<"profiles">;
+const auth = { session: v.string() };
+function check(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new ConvexError(message);
+}
+function label(value: string, max = 24) {
+  const name = value.trim().replace(/\s+/g, " ");
+  check(name.length >= 2 && name.length <= max && !/[\p{Cc}\p{Cf}]/u.test(name), `Use 2–${max} characters.`);
+  return name;
+}
+function code(s: string) {
+  check(/^[0-9a-f]{32}$/.test(s), "Invalid link.");
+  return s;
+}
+async function digest(s: string) {
+  check(/^[0-9a-f]{64}$/.test(s), "Invalid session.");
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("");
+}
+async function sessionRow(ctx: QueryCtx, session: string) {
+  const key = await digest(session);
+  return ctx.db.query("sessions").withIndex("digest", q => q.eq("digest", key)).unique();
+}
+async function user(ctx: QueryCtx, session: string) {
+  const row = await sessionRow(ctx, session);
+  const me = row && await ctx.db.get(row.profile);
+  check(me, "Session expired. Please reconnect.");
+  check(!me.google || Date.now() - row._creationTime < 30 * 86400000, "Session expired. Please reconnect.");
+  return me;
+}
+async function create(ctx: MutationCtx, name: string, invite: string, google?: string) {
+  // Coarse circuit breaker for bursts of anonymous registrations.
+  const recent = await ctx.db.query("profiles").withIndex("by_creation_time", q => q.gt("_creationTime", Date.now() - 60000)).take(120);
+  check(recent.length < 120, "Too many new profiles. Please try again in a minute.");
+  check(!await ctx.db.query("profiles").withIndex("invite", q => q.eq("invite", code(invite))).first(), "Please try again.");
+  return ctx.db.insert("profiles", { name: label(name), invite, google, friends: [], groups: [], share: true });
+}
+
+export const register = mutation({
+  args: { ...auth, name: v.string(), invite: v.string() },
+  handler: async (ctx, { session, name, invite }) => {
+    if (await sessionRow(ctx, session)) return;
+    const profile = await create(ctx, name, invite);
+    await ctx.db.insert("sessions", { profile, digest: await digest(session) });
+  },
+});
+
+const inviteArgs = { kind: v.union(v.literal("friend"), v.literal("group")), token: v.string() };
+async function club(ctx: QueryCtx, token: string) {
+  return ctx.db.query("clubs").withIndex("invite", q => q.eq("invite", code(token))).unique();
+}
+const friend = (ctx: QueryCtx, token: string) => ctx.db.query("profiles").withIndex("invite", q => q.eq("invite", code(token))).unique();
+export const preview = query({
+  args: inviteArgs,
+  handler: async (ctx, { kind, token }) => {
+    const target = kind === "friend" ? await friend(ctx, token) : await club(ctx, token);
+    return target?.name ?? null;
+  },
+});
+async function limit(ctx: MutationCtx, me: Awaited<ReturnType<typeof user>>) {
+  const now = Date.now();
+  const burst = me.burst && now - me.burst.start < 60000 ? me.burst : { start: now, count: 0 };
+  check(burst.count < 20, "Please wait a minute before trying again.");
+  await ctx.db.patch(me._id, { burst: { start: burst.start, count: burst.count + 1 } });
+}
+export const join = mutation({
+  args: { ...auth, ...inviteArgs },
+  handler: async (ctx, { session, token, kind }) => {
+    const me = await user(ctx, session);
+    await limit(ctx, me);
+    if (kind === "friend") {
+      const other = await friend(ctx, token);
+      check(other, "This invitation has expired.");
+      check(other._id !== me._id, "This is your own invitation.");
+      if (!me.friends.includes(other._id)) {
+        check(me.friends.length < 150 && other.friends.length < 150, "Friend list full.");
+        await ctx.db.patch(me._id, { friends: [...me.friends, other._id] });
+        await ctx.db.patch(other._id, { friends: [...other.friends, me._id] });
+      }
+      return null;
+    }
+    const group = await club(ctx, token);
+    check(group, "This invitation has expired.");
+    if (!group.members.includes(me._id)) {
+      check(me.groups.length < 30 && group.members.length < 100, "Group limit reached.");
+      await ctx.db.patch(group._id, { members: [...group.members, me._id] });
+      await ctx.db.patch(me._id, { groups: [...me.groups, group._id] });
+    }
+    return group._id;
+  },
+});
+
+export const makeGroup = mutation({
+  args: { ...auth, name: v.string(), invite: v.string() },
+  handler: async (ctx, { session, name, invite }) => {
+    const me = await user(ctx, session);
+    await limit(ctx, me);
+    check(me.groups.length < 30, "Group limit reached.");
+    check(!await club(ctx, invite), "Please try again.");
+    const id = await ctx.db.insert("clubs", { name: label(name, 40), invite, owner: me._id, members: [me._id] });
+    await ctx.db.patch(me._id, { groups: [...me.groups, id] });
+    return id;
+  },
+});
+export const manage = mutation({
+  args: { ...auth, change: v.union(
+    v.object({ share: v.boolean() }), v.object({ remove: v.id("profiles") }),
+    v.object({ leave: v.id("clubs") }), v.object({ rotate: v.string(), group: v.optional(v.id("clubs")) }),
+    v.object({ group: v.id("clubs"), name: v.string() }),
+  ) },
+  handler: async (ctx, { session, change }) => {
+    const me = await user(ctx, session);
+    await limit(ctx, me);
+    if ("share" in change) return ctx.db.patch(me._id, { share: change.share });
+    if ("remove" in change) {
+      const other = await ctx.db.get(change.remove);
+      check(other && me.friends.includes(other._id), "Already removed.");
+      await ctx.db.patch(me._id, { friends: me.friends.filter(id => id !== other._id) });
+      return ctx.db.patch(other._id, { friends: other.friends.filter(id => id !== me._id) });
+    }
+    if ("leave" in change) {
+      const g = await ctx.db.get(change.leave);
+      check(g && me.groups.includes(g._id), "Already left.");
+      const members = g.members.filter(id => id !== me._id);
+      await ctx.db.patch(me._id, { groups: me.groups.filter(id => id !== g._id) });
+      if (!members.length) return ctx.db.delete(g._id);
+      return ctx.db.patch(g._id, { members, owner: g.owner === me._id ? members[0] : g.owner });
+    }
+    if ("rotate" in change && !change.group) {
+      check(!await friend(ctx, change.rotate), "Please try again.");
+      return ctx.db.patch(me._id, { invite: change.rotate });
+    }
+    const group = change.group && await ctx.db.get(change.group);
+    check(group && group.owner === me._id, "Only the organizer can change this group.");
+    if ("name" in change) return ctx.db.patch(group._id, { name: label(change.name, 40) });
+    check(!await club(ctx, change.rotate), "Please try again.");
+    return ctx.db.patch(group._id, { invite: change.rotate });
+  },
+});
+
+const result = v.object({ day: v.string(), apps: v.array(v.string()), guesses: v.array(v.number()) });
+const finish = (ctx: QueryCtx, profile: User, day: string) =>
+  ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", profile).eq("day", day)).unique();
+export const sync = mutation({
+  args: { ...auth, rounds: v.array(result), importing: v.optional(v.boolean()) },
+  handler: async (ctx, { session, rounds, importing }) => {
+    const me = await user(ctx, session);
+    if (importing) check(me.google && (await googleAccount(ctx)).google === me.google, "Sign in again to import.");
+    check(rounds.length <= 25, "Too many games.");
+    const skipped: string[] = [];
+    for (const { day, apps, guesses } of rounds) {
+      if (guesses.length !== 6 || guesses.some(n => !Number.isInteger(n) || n < 0 || n > 10_000_000)) { skipped.push(day); continue; }
+      const d = await ctx.db.query("days").withIndex("by_day", q => q.eq("day", day)).unique();
+      if (!d?.state || apps.length !== 6 || apps.some((a,i) => a !== d.apps[i])) { skipped.push(day); continue; }
+      const old = await finish(ctx, me._id, day);
+      const same = old && apps.every((a,i) => a === old.apps[i]);
+      if (same && !importing) continue;
+      const counts = await Promise.all(apps.map(app => ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique()));
+      if (counts.some(x => !x)) { skipped.push(day); continue; }
+      const score = guesses.reduce((s, g, i) => s + Number(outcome(g, counts[i]!.n).pts), 0);
+      if (same && old.score >= score) continue;
+      const row = { profile: me._id, day, apps, guesses, score };
+      if (old) await ctx.db.replace(old._id, row);
+      else await ctx.db.insert("finishes", row);
+    }
+    return skipped;
+  },
+});
+
+export const board = query({
+  args: { ...auth, day: v.string(), group: v.optional(v.id("clubs")) },
+  handler: async (ctx, { session, day, group }) => {
+    const me = await user(ctx, session);
+    if (group) check(me.groups.includes(group), "Join this group to see it.");
+    const groups = await Promise.all(me.groups.map(async id => {
+      const g = (await ctx.db.get(id))!;
+      return { id, name: g.name, owner: g.owner === me._id, invite: g.invite };
+    }));
+    const ids = group ? (await ctx.db.get(group))!.members : [me._id, ...me.friends];
+    const mine = await finish(ctx, me._id, day);
+    const rows = await Promise.all(ids.map(async id => {
+      const p = (await ctx.db.get(id))!, f = id === me._id ? mine : await finish(ctx, id, day);
+      const unlocked = mine && f && mine.apps.every((a,i) => f.apps[i] === a);
+      return { id, name: p.name, self: id === me._id, done: !!f, score: unlocked ? f.score : null,
+        guesses: unlocked && (p.share || id === me._id) ? f.guesses : null };
+    }));
+    return { groups, rows: rows.sort((a,b) => (b.score ?? -1) - (a.score ?? -1)), name: me.name,
+      share: me.share, linked: !!me.google, invite: me.invite, unlocked: !!mine };
+  },
+});
+
+// Remains disabled until the matching OIDC provider is configured.
+declare const process: { env: { GOOGLE_CLIENT_ID?: string; GOOGLE_TEST_EMAILS?: string } };
+// Basic GIS sign-in is exempt from Google's OAuth test-user restriction.
+function testers() {
+  return (process.env.GOOGLE_TEST_EMAILS ?? "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+}
+export const googleClient = query({ args: {}, handler: () => testers().length ? process.env.GOOGLE_CLIENT_ID || null : null });
+
+async function googleAccount(ctx: QueryCtx) {
+  const identity = await ctx.auth.getUserIdentity();
+  check(identity?.issuer === "https://accounts.google.com" && identity.subject, "Sign in with Google again.");
+  check(identity.emailVerified === true && identity.email && testers().includes(identity.email.toLowerCase()),
+    "Google sign-in is limited to testers. You can still play as a guest.");
+  const google = identity.subject;
+  const existing = await ctx.db.query("profiles").withIndex("google", q => q.eq("google", google)).unique();
+  return { google, existing };
+}
+export const account = query({
+  args: {},
+  handler: async ctx => {
+    const { existing } = await googleAccount(ctx);
+    return existing ? { id: existing._id, name: existing.name } : null;
+  },
+});
+
+export const connect = mutation({
+  args: { session: v.optional(v.string()), next: v.string(), invite: v.string(), name: v.string(),
+    expected: v.union(v.id("profiles"), v.null()), choice: v.union(v.literal("link"), v.literal("separate"), v.literal("import")) },
+  handler: async (ctx, { session, next, invite, name, expected, choice }) => {
+    const { google, existing } = await googleAccount(ctx);
+    check((existing?._id ?? null) === expected, "Account changed. Review your choice again.");
+    check(!await sessionRow(ctx, next), "Please sign in again.");
+    let profile = existing?._id;
+    if (choice === "link") {
+      check(!existing && session, "That account already exists.");
+      const guest = await user(ctx, session);
+      check(!guest.google, "Sign out before switching accounts.");
+      profile = guest._id;
+      await ctx.db.patch(profile, { google });
+      await ctx.db.delete((await sessionRow(ctx, session))!._id);
+    }
+    profile ??= await create(ctx, name, invite, google);
+    await ctx.db.insert("sessions", { digest: await digest(next), profile });
+    return profile;
+  },
+});
+export const logout = mutation({
+  args: auth,
+  handler: async (ctx, { session }) => {
+    const row = await sessionRow(ctx, session);
+    if (row) await ctx.db.delete(row._id);
+  },
+});
+export const history = query({
+  args: auth,
+  handler: async (ctx, { session }) => {
+    const me = await user(ctx, session);
+    const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", me._id)).order("desc").take(2000);
+    return rows.map(({ day, guesses, apps }) => ({ day, guesses, apps }));
+  },
+});

@@ -1,3 +1,4 @@
+import { initSocial } from './social.js';
 import './revisit.js';
 import { $, clamp, el } from './dom.js';
 import { roundGuesses, isDone, play, reconcileLineup, saved, sendGuesses, setMode, store } from './state.js';
@@ -21,7 +22,7 @@ $('start').onclick = () => {
 };
 
 addEventListener('keydown', e => {
-  if ($('exact').open || $('filters').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('social').open || $('exact').open || $('filters').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (play.mode === 'launch') {
     if ([' ', 'Enter', 'Escape'].includes(k) && !e.repeat) {
@@ -141,6 +142,7 @@ const fonts = Promise.race([document.fonts?.ready, new Promise(resolve => setTim
 Promise.all([boot(), fonts]).then(() => {
   layout();
   $('opening')?.remove();
+  initSocial();
 });
 
 // Re-enter through boot for new links, including back/forward between two
@@ -157,7 +159,7 @@ addEventListener('hashchange', e => {
 let rz;
 
 addEventListener('resize', () => {
-  if ($('exact').open) return;
+  if ($('social').open || $('exact').open) return;
   clearTimeout(rz);
   rz = setTimeout(layout, 60);
 });

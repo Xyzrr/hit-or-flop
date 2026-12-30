@@ -1,0 +1,77 @@
+import { expect, test, beforeEach, afterEach, vi } from 'vitest';
+import { chromium } from 'playwright';
+import { convexTest } from 'convex-test';
+import schema from '../convex/schema';
+import { api } from '../convex/_generated/api';
+import { start } from './server.mjs';
+
+beforeEach(() => {
+  vi.stubEnv('GOOGLE_TEST_EMAILS','tester@example.com');
+  vi.stubEnv('GOOGLE_CLIENT_ID','mock');
+});
+afterEach(() => { vi.unstubAllEnvs(); });
+const modules = import.meta.glob('../convex/**/*.*s');
+// Only local requests. Stand in for the provider at the boundary where Convex
+// would verify the ID token. No credentials or network access to Google.
+test('guest group invite across browsers, promotion and returning to a separate guest', async () => {
+  const t = convexTest(schema,modules);
+  const signed = t.withIdentity({issuer:'https://accounts.google.com',subject:'test-user',email:'tester@example.com',emailVerified:true});
+  const browser = await chromium.launch();
+  const server = await start({port:0,exact:true});
+  try {
+    async function visit(name:string, hash='') {
+      const page = await browser.newPage({viewport:{width:hash?375:1200,height:800},permissions:['clipboard-write','clipboard-read']});
+      page.setDefaultTimeout(4000);
+      await page.addInitScript(()=>{
+        let callback;
+        (window as any).google={accounts:{id:{
+          initialize(options){callback=options.callback},
+          renderButton(host){const b=document.createElement('button');b.textContent='Mock Google';b.onclick=()=>callback({credential:'fixture'});host.append(b)}
+        }}};
+      });
+      await page.route('**/*',async route=>{
+        const req=route.request();
+        if(!req.url().startsWith(server.url)) return route.abort();
+        if(req.method()!=='POST') return route.continue();
+        const {path,args}=req.postDataJSON();
+        if (!path.startsWith('social:')) {
+          const games = Array.from({length:6},(_,i)=>({app:String(i+1),name:'Movie '+i,art:'',price:5}));
+          const value = path==='daily:get' ? {day:args[0].day,number:1,games} :
+            path==='games:page' ? {answer:{n:100,langs:[]},genres:[],shots:[]} : null;
+          return route.fulfill({json:{status:'success',value,logLines:[]}});
+        }
+        const fn=path.split(':')[1];
+        const db=req.headers().authorization === 'Bearer fixture'?signed:t;
+        const value=await db[req.url().endsWith('/mutation')?'mutation':'query'](api.social[fn],args[0]);
+        return route.fulfill({json:{status:'success',value:value??null,logLines:[]}});
+      });
+      await page.goto(server.url+hash);
+      if(!hash) await page.locator('#friends').click();
+      await page.getByPlaceholder('Your display name').fill(name);
+      await page.getByText(hash?'Join group':'Create guest profile',{exact:true}).click();
+      await page.getByPlaceholder('Group name').waitFor();
+      return page;
+    }
+    const a=await visit('Alice');
+    await a.getByPlaceholder('Group name').fill('Cinema club');
+    await a.getByText('Create group',{exact:true}).click();
+    await a.getByText('Copy group link',{exact:true}).click();
+    const url=await a.evaluate(()=>navigator.clipboard.readText());
+    expect(url).toMatch(/\/#group-[a-f0-9]{32}$/);
+    const b=await visit('Bobby',new URL(url).hash);
+    await b.getByText('Alice',{exact:true}).waitFor();
+    await a.getByText('Mock Google').click();
+    await Promise.all([a.waitForEvent('load'),a.getByText('Link my guest profile').click()]);
+    expect(await a.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);
+    await b.getByText('Mock Google').click();
+    await b.getByText('Sign in as Alice?').waitFor();
+    await Promise.all([b.waitForEvent('load'),b.getByText('Keep separate',{exact:true}).click()]);
+    expect(await b.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);
+    await b.locator('#friends').click();
+    await Promise.all([b.waitForEvent('load'),b.getByText('Sign out',{exact:true}).click()]);
+    expect(await b.evaluate(()=>!localStorage.flopcastAccount)).toBe(true);
+    await b.locator('#friends').click();
+    await b.getByText('Bobby (you)').waitFor();
+    await b.getByText('Cinema club').waitFor();
+  } finally { server.close(); await browser.close(); }
+},25000);

@@ -1,3 +1,4 @@
+import { saveKey } from './account.js';
 import { Data } from './data.js';
 import { outcome } from './rules.js';
 import { bodyClass } from './dom.js';
@@ -25,7 +26,8 @@ export const play = {
 
 // What's remembered between visits. day is the day g, the guesses, belongs to. unsent holds guesses not in Convex yet.
 // People have saves in this shape, so changes must still read the old one.
-const KEY = 'flopcast';
+let KEY = 'flopcast';
+try { KEY = saveKey(); } catch {}
 
 export const dayNumber = () => Date.parse(play.day.day) / 864e5;
 

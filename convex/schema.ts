@@ -3,6 +3,20 @@ import { v } from "convex/values";
 
 // Everything is keyed by Steam app id, so re-importing the games never breaks saved guesses.
 export default defineSchema({
+  profiles: defineTable({
+    name: v.string(), invite: v.string(), google: v.optional(v.string()), share: v.boolean(),
+    burst: v.optional(v.object({ start: v.number(), count: v.number() })),
+    friends: v.array(v.id("profiles")), groups: v.array(v.id("clubs")),
+  }).index("invite", ["invite"]).index("google", ["google"]),
+  sessions: defineTable({ digest: v.string(), profile: v.id("profiles") }).index("digest", ["digest"]),
+  clubs: defineTable({
+    name: v.string(), invite: v.string(), owner: v.id("profiles"),
+    members: v.array(v.id("profiles")),
+  }).index("invite", ["invite"]),
+  finishes: defineTable({
+    profile: v.id("profiles"), day: v.string(), guesses: v.array(v.number()), apps: v.array(v.string()), score: v.number(),
+  }).index("profile_day", ["profile", "day"]),
+
   // Just enough to browse and filter.
   games: defineTable({
     app: v.string(), order: v.number(), name: v.string(), art: v.string(), price: v.number(),

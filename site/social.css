@@ -1,0 +1,26 @@
+#friends { display:none; margin-left:auto; padding:9px 13px; border-radius:20px; background:#32102a12; font-weight:800 }
+.home #friends,.recapping #friends { display:block }
+:is(.home,.recapping) #mute { margin-left:0 }
+#social { width:min(440px,calc(100vw - 24px)); max-height:88dvh; margin:auto; overflow-wrap:anywhere }
+#closeSocial { float:right; width:36px; height:36px; font-size:26px; background:none }
+#social h2 { font:28px var(--disp); margin:0 0 15px }
+#social h3 { margin:15px 0 8px }
+#social p { line-height:1.4; margin:10px 0 }
+#social input { font:600 17px "Albert Sans",sans-serif; padding:10px }
+#socialBody button,.socialRecap button { background:#f6ded5; padding:10px 14px; margin:3px 5px 4px 0; border-radius:20px; font-weight:800; max-width:100%; overflow-wrap:anywhere }
+#socialBody button.primary,.socialRecap button { background:var(--ink); color:var(--cream) }
+#socialBody button.selected { background:var(--sun) }
+#socialError { color:#aa1534 }
+#socialError:empty { display:none }
+.socialRecap { margin:16px 0; color:var(--ink) }
+.standings { text-align:left; font:600 16px "Albert Sans",sans-serif; margin-bottom:12px }
+.standing { display:flex; justify-content:space-between; gap:8px; padding:10px 0; border-top:1px solid #32102a33 }
+.standing strong { color:var(--actual); flex-shrink:0 }
+.standings table { width:100%; font-size:14px; text-align:right; overflow-wrap:anywhere }
+.standings td:first-child { text-align:left }
+.googleButton { margin-top:14px }
+@media (max-width:480px) {
+  :is(.home,.recapping) #bar { gap:4px; padding-inline:6px }
+  #friends { font-size:13px; padding:8px }
+  :is(.home,.recapping) #total { display:none }
+}

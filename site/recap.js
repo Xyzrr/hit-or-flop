@@ -1,3 +1,4 @@
+import { socialRecap } from './social.js';
 import { openDetails } from './details.js';
 import { curve } from './distribution.js';
 import { outcomes, play, points, saved, setMode } from './state.js';
@@ -89,6 +90,7 @@ export function recap() {
   if (bins) key.before(curve(sum, bins));
   key.before(sharing(g, o, sum), keepPlaying());
   if (!play.free) {
+    if (!play.archived) key.before(socialRecap());
     if (saved.exact.length) R0.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
     const f = el('div', 'foot');
     f.append(el('b', '', play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()), el('p', '', 'Not affiliated with Valve or Steam.'));
