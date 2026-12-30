@@ -155,6 +155,26 @@ export const pages = internalMutation({
   },
 });
 
+// Free games that Steam doesn't list as Free To Play. The site shows a price of 0 as free only with that genre.
+export const free = internalMutation({
+  args: { rows: v.array(v.object({ app: v.string() })) },
+  handler: async (ctx, { rows }) => {
+    few(rows);
+    const result = { changed: 0, same: 0, missing: [] as string[] };
+    for (const { app } of rows) {
+      const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", app)).unique();
+      const game = await ctx.db.query("games").withIndex("by_app", q => q.eq("app", app)).unique();
+      if (!page || !game) { result.missing.push(app); continue; }
+      if (game.price || page.genres.includes("Free To Play")) { result.same++; continue; }
+      const genres = [...page.genres, "Free To Play"];
+      await ctx.db.patch("pages", page._id, { genres });
+      await ctx.db.patch("games", game._id, { genres }); // the copy, see listed()
+      result.changed++;
+    }
+    return result;
+  },
+});
+
 export const histories = internalMutation({
   args: {
     rows: v.array(v.object({
