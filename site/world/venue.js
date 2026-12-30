@@ -3,6 +3,7 @@ import { calm, clamp, view } from '../dom.js';
 import { drawStill, planSeats, wave } from './seats.js';
 import { drawSeated } from './people.js';
 import { arena, bar, festivalTower, house, theater } from './facades.js';
+import { drawArt, SCREEN_RATIO } from './art.js';
 import { drawLot } from './lot.js';
 import { drawStreet } from './street.js';
 
@@ -337,61 +338,11 @@ function drawShell(ty, K, w, wall, h, roof, wt, lift, jig, bulge, t) {
 }
 
 // The game itself, on whatever screen the place has. Everyone faces it, and it lights up when the doors open.
-const SCREEN_RATIO = 460 / 215;
 
 function screenBox(ty, w, wall) {
   const top = wall * [0.09, 0.08, 0.13, 0.1, -0.06][ty],
     h = Math.min(wall * [0.46, 0.46, 0.48, 0.46, 0.5][ty], (w * 0.8) / SCREEN_RATIO);
   return { top, h, w: h * SCREEN_RATIO };
-}
-
-// A screenshot doesn't say which game it is, so the name goes along the bottom, on two lines if it's long.
-function caption(name, x, y, w, h) {
-  let f = h * 0.17,
-    lines = [name];
-  const font = () => (ctx.font = `${f}px "Yeseva One",Georgia,serif`),
-    wide = () => Math.max(...lines.map(l => ctx.measureText(l).width));
-  font();
-  if (wide() > w * 0.9 && name.includes(' ')) {
-    const at = [...name.matchAll(/ /g)].map(m => m.index).sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0];
-    lines = [name.slice(0, at), name.slice(at + 1)];
-    f *= 0.85;
-    font();
-  }
-  if (wide() > w * 0.9) {
-    f *= (w * 0.9) / wide();
-    font();
-  }
-  const lh = f * 1.15,
-    bh = lh * lines.length + f * 0.9,
-    g = ctx.createLinearGradient(0, y + h - bh, 0, y + h);
-  g.addColorStop(0, '#1b082600');
-  g.addColorStop(0.35, '#1b0826cc');
-  g.addColorStop(1, '#1b0826f2');
-  ctx.fillStyle = g;
-  ctx.fillRect(x, y + h - bh, w, bh);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fff4ea';
-  lines.forEach((l, i) => ctx.fillText(l, x + w / 2, y + h - f * 0.42 - lh * (lines.length - 1 - i)));
-}
-
-function drawArt(m, name, x, y, sw, h) {
-  if (m?.complete && m.naturalWidth) {
-    const a = m.naturalWidth / m.naturalHeight,
-      cw = a > SCREEN_RATIO ? m.naturalHeight * SCREEN_RATIO : m.naturalWidth,
-      ch = a > SCREEN_RATIO ? m.naturalHeight : m.naturalWidth / SCREEN_RATIO;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(m, (m.naturalWidth - cw) / 2, (m.naturalHeight - ch) / 2, cw, ch, x, y, sw, h);
-    if (m.title) caption(m.title, x, y, sw, h);
-  } else {
-    rect(x, y, sw, h, '#32102a');
-    if (name) {
-      ctx.font = `${h * 0.2}px "Yeseva One",Georgia,serif`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#ffd968';
-      ctx.fillText(name, 0, y + h * 0.57, sw * 0.9);
-    }
-  }
 }
 
 function drawScreen(ty, w, wall, screen, t) {

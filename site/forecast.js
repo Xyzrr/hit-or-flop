@@ -17,6 +17,7 @@ export const venueArt = g => {
       m.title = g.name;
       if (shot) m.src = shot;
     };
+  m.alt = g.name;
   m.onload = World.paint;
   m.onerror = show;
   if (g.cover || !g.art) show();

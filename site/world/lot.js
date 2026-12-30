@@ -1,3 +1,4 @@
+import { drawArt, SCREEN_RATIO } from './art.js';
 import { camera, ctx, disc, line, noise, rect, scene } from './canvas.js';
 import { groupOf, look, peopleSprites } from './people.js';
 import { walkers } from './street.js';
@@ -17,30 +18,47 @@ const letters = {
 };
 const strokes = Object.fromEntries(Object.entries(letters).map(([c, path]) => [c, new Path2D(path)]));
 
-function placard() {
-  line([[17, 0], [20, -60]], '#885038', 4);
-  line([[16, 0], [19, -60]], '#d4965a', 2);
+function placard(scale) {
+  // Keep the chair at street scale. On short screens shrink only the poster above it.
+  const w = 150, h = w / SCREEN_RATIO;
+  for (const side of [-1, 1]) {
+    const x = side * 50 * scale;
+    line([[x + side * 3, 0], [x, -36 - 60 * scale]], '#74402e', 6);
+    line([[x + side * 3 - 1, 0], [x - 1, -36 - 60 * scale]], '#c98551', 3);
+  }
   ctx.save();
-  ctx.translate(10, -55);
-  ctx.rotate(scene.burst ? 0.32 : -0.09);
-  rect(-32, -15, 64, 34, '#8e523b', 1);
-  rect(-32, -17, 64, 34, '#f4c782', 1);
-  rect(-29, -19, 14, 5, '#fff1b9bb');
-  rect(14, 14, 12, 5, '#fff1b9bb');
+  ctx.translate(0, -36);
+  ctx.scale(scale, scale);
+  ctx.rotate(scene.burst ? 0.065 : -0.042);
+  rect(-80, -94, 160, 83, '#74392b', 2);
+  rect(-80, -94, 160, 80, '#e9ad6b', 2);
+  drawArt(scene.art, scene.art?.alt, -w / 2, -89, w, h);
+  for (const x of [-77.5, 77.5]) {
+    for (const y of [-91, -17]) disc(x, y, 1.15, '#764634');
+  }
+
+  ctx.rotate(0.072);
+  rect(-65, -19, 130, 23, '#8e523b', 1);
+  rect(-65, -19, 130, 21, '#ffdb93', 1);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 59, -18);
+    ctx.rotate(side * 0.42);
+    rect(-9, -3, 18, 6, '#fff1b9ce');
+    ctx.restore();
+  }
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.lineWidth = 2.2;
-  for (const [row, word] of ['LAUNCH', 'PARTY'].entries()) {
-    ctx.strokeStyle = row ? '#ac2638' : '#32102a';
-    [...word].forEach((c, i) => {
-      ctx.save();
-      ctx.translate(-26 + i * 9.2, row * 14 - 12 + noise(i + row) * 1.3);
-      ctx.rotate((noise(i + 7) - 0.5) * 0.18);
-      ctx.stroke(strokes[c]);
-      ctx.restore();
-    });
+  for (const [i, c] of [...'LAUNCHPARTY'].entries()) {
+    ctx.save();
+    ctx.strokeStyle = i < 6 ? '#32102a' : '#ac2638';
+    ctx.translate(-55 + i * 9.5 + (i >= 6 ? 6 : 0), -14 + noise(i) * 1.3);
+    ctx.rotate((noise(i + 7) - 0.5) * 0.14);
+    ctx.stroke(strokes[c]);
+    ctx.restore();
   }
-  line([[23, 2], [22, 8]], '#ac2638', 2.5);
-  disc(22, 12, 1.5, '#ac2638');
+  line([[55, -14], [54, -8]], '#ac2638', 2.5);
+  disc(54, -4, 1.5, '#ac2638');
   ctx.restore();
 }
 
@@ -70,10 +88,13 @@ export function drawLot(t) {
   for (const x of [-39, -30, 33, 48]) {
     line([[x - 3, -4], [x, 0], [x + 2, -6]], '#a36a58', 1.7);
   }
-  placard();
+  const scale = Math.max(0.4, Math.min(1, camera.vw * camera.venueScale / (166 * unit),
+    (camera.vh * camera.venueScale / unit - 36) / 101));
+  placard(scale);
   chair();
   ctx.restore();
 
   if (scene.walk || scene.count > 1) walkers(t, camera.vx, Math.max(0, scene.count - 1));
-  return { x: camera.vx - 42 * unit, w: 84 * unit, h: 80 * unit, top: camera.g - 80 * unit };
+  const w = 166 * scale * unit, h = (36 + 101 * scale) * unit;
+  return { x: camera.vx - w / 2, w, h, top: camera.g - h };
 }
