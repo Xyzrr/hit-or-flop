@@ -19,7 +19,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
   const browser = await chromium.launch();
   const server = await start({port:0,exact:true});
   try {
-    async function visit(name:string, hash='') {
+    async function visit(name:string, hash='', setup=true) {
       const page = await browser.newPage({viewport:{width:hash?375:1200,height:800},permissions:['clipboard-write','clipboard-read']});
       page.setDefaultTimeout(4000);
       await page.addInitScript(()=>{
@@ -46,6 +46,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
         return route.fulfill({json:{status:'success',value:value??null,logLines:[]}});
       });
       await page.goto(server.url+hash);
+      if (!setup) return page;
       if(!hash) await page.locator('#friends').click();
       await page.getByText('Save your progress').waitFor();
       expect(await page.evaluate(()=>document.activeElement?.id)).toBe('socialBody');
@@ -134,5 +135,86 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await b.getByText('Cinema club').click();
     await b.getByText('Bobby (you)').waitFor();
     expect(await b.locator('#social').evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
+
+    await b.locator('#closeSocial').click();
+    await t.run(async ctx => {
+      await ctx.db.insert('days',{day,apps:['1','2','3','4','5','6'],number:1,state:'open'});
+    });
+    // Two guests sharing a group aren't friends until the recipient accepts.
+    const finish = page=>page.evaluate(()=>{
+      const save=JSON.parse(localStorage.flopcast);
+      save.g=[100,100,100,100,100,100];
+      localStorage.flopcast=JSON.stringify(save);
+    });
+    await finish(b);
+    await b.reload();
+    await b.locator('.socialRecap .player.self').waitFor();
+    expect(await b.locator('.socialRecap .player').count()).toBe(2);
+    await b.locator('#challengeFriend').click();
+    await b.locator('#copyResult').click();
+    const copied=()=>b.evaluate(()=>navigator.clipboard.readText());
+    expect(await copied()).not.toContain('~');
+    await b.locator('#withInvite').check();
+    await b.locator('#copyResult').click();
+    const challenge=(await copied()).split('\n').at(-1)!;
+    expect(challenge).toMatch(/~[0-9a-f]{32}$/);
+    expect(challenge).not.toContain('Bobby');
+    await b.locator('#closeChallenge').click();
+    await b.locator('#challengeFriend').click();
+    expect(await b.locator('#withInvite').isChecked()).toBe(false);
+    await b.locator('#closeChallenge').click();
+    const c=await visit('Chris');
+    await c.locator('#closeSocial').click();
+    expect(await c.locator('#activity').isVisible()).toBe(false);
+    await finish(c);
+    await c.goto(server.url+new URL(challenge).search+new URL(challenge).hash);
+    const add=c.getByRole('button',{name:'+ Add Bobby as a friend'});
+    await add.waitFor();
+    expect(await c.locator('.socialRecap .player').count()).toBe(0);
+    await add.click();
+    await c.locator('.socialRecap .player.self').waitFor();
+    expect(await c.locator('.socialRecap .player').count()).toBe(2);
+    await c.reload();
+    await c.locator('.socialRecap .player.self').waitFor();
+    expect(await add.count()).toBe(0);
+    await c.locator('#challengeFriend').click();
+    await c.locator('.createChallengeGroup').click();
+    await c.getByPlaceholder('Group name').fill('Indie club');
+    await c.getByRole('button',{name:'Create group',exact:true}).click();
+    await c.getByText('Copy group link',{exact:true}).waitFor();
+    await c.locator('#closeSocial').click();
+    await c.locator('.socialRecap').getByText('Indie club').waitFor();
+    await b.reload();
+    await b.locator('.socialRecap .player.self').waitFor();
+    await b.locator('.socialRecap').getByText('Cinema club').click();
+    await b.locator('.socialRecap .player').getByText('Alice').waitFor();
+    await b.locator('.fullBoard').click();
+    await b.locator('#social .selected').filter({hasText:'Cinema club'}).waitFor();
+    const d=await visit('', '', false);
+    await d.locator('#start').waitFor();
+    await finish(d);
+    await d.goto(server.url+new URL(challenge).search+new URL(challenge).hash);
+    await d.getByRole('button',{name:'+ Add Bobby as a friend'}).click();
+    await d.getByPlaceholder('Your display name').fill('Drew');
+    await d.getByRole('button',{name:'Add friend',exact:true}).click();
+    await d.locator('.socialRecap .player.self').waitFor();
+    await d.evaluate(()=>{ const s=JSON.parse(localStorage.flopcast); s.g=[]; localStorage.flopcast=JSON.stringify(s); });
+    await d.goto(server.url+'?home');
+    await d.getByText('Bobby played today').waitFor();
+    await d.getByText('Bobby played today').click();
+    await d.locator('#social .standings').waitFor();
+
+    const guest=await visit('', '', false);
+    await guest.locator('#start').waitFor();
+    await finish(guest);
+    await guest.reload();
+    await guest.locator('#challengeFriend').click();
+    expect(await guest.locator('#withInvite').isChecked()).toBe(false);
+    await guest.locator('#withInvite').check();
+    expect(await guest.locator('#copyResult').isDisabled()).toBe(true);
+    await guest.getByPlaceholder('Your display name').fill('Casey');
+    await guest.getByRole('button',{name:'Create guest profile'}).click();
+    await guest.locator('#copyResult').click();
+    expect(await guest.evaluate(()=>navigator.clipboard.readText())).toMatch(/~[0-9a-f]{32}$/);
   } finally { server.close(); await browser.close(); }
 },25000);

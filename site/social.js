@@ -1,6 +1,7 @@
 import { $, el } from './dom.js';
 import { play, saved, store } from './state.js';
 import { active, completed, restore } from './account.js';
+import { layout } from './layout.js';
 import { Data } from './data.js';
 
 const api = convex.anyApi.social, client = new convex.ConvexHttpClient(CONVEX_URL);
@@ -57,6 +58,11 @@ async function fetchBoard(group) {
   const key = boardKey(group);
   const data = await client.query(api.board, { session: session(), day: Data.today(), group });
   boards.set(key,data);
+  if (!group && key === boardKey()) {
+    showActivity(data);
+    const check = $('withInvite');
+    if (check) { check.value = data.invite; check.parentElement.hidden = false; }
+  }
   return data;
 }
 async function board(group) {
@@ -65,13 +71,15 @@ async function board(group) {
 }
 const PAY = [0,15,30,50,75,100];
 // One line per player. Opening it shows points for each game, plus the guesses once you've both finished the same six.
-function standings(data) {
+function standings(data, compact = false) {
   const list = el('div','standings');
   const games = !play.archived && play.day?.day === Data.today() && play.day.games;
   const mine = data.rows.find(r => r.self);
+  const start = compact ? Math.max(0, Math.min(data.rows.length - 3, data.rows.indexOf(mine) - 1)) : 0;
   let rank = 0;
   for (const [index, row] of data.rows.entries()) {
     if (row.score !== null && row.score !== data.rows[index - 1]?.score) rank = index + 1;
+    if (compact && (index < start || index >= start + 3)) continue;
     const line = el(row.points ? 'summary' : 'div','player' + (row.self ? ' self' : ''));
     const squares = el('span','squares');
     squares.ariaHidden = 'true';
@@ -160,16 +168,14 @@ async function show(group) {
     const signIn = el('div','saveProfile');
     const guest = el('form','guestProfile');
     const note = el('p','socialNote','Friends can see your scores.');
-    panel.replaceChildren(title(!link ? 'Friends' : link.kind === 'friend' ? 'Add ' + name + '?' : 'Join ' + name + '?'));
+    panel.replaceChildren(title(!link ? (creating ? 'Create a group' : 'Friends') : link.kind === 'friend' ? 'Add ' + name + '?' : 'Join ' + name + '?'));
     if (!who) panel.append(signIn);
     panel.append(guest);
     const proceed = el('button','primary',action);
     const submit = actionHandler(proceed, async () => {
       if (!session()) {
         if (!field.reportValidity()) return;
-        const id = token(32);
-        await client.mutation(api.register,{ session:id, name:field.value, invite:token() });
-        localStorage.flopcastGuest = id;
+        await registerGuest(field.value);
       }
       if (link) {
         group = await client.mutation(api.join,{ session:session(), ...link }) || undefined;
@@ -238,6 +244,10 @@ function render(data, group) {
   actions.append(share(club ? 'group' : 'friend',club?.invite ?? data.invite));
   if (!data.groups.length) actions.append(create);
   panel.append(actions);
+  if (creating && dialog.open) {
+    creating = false;
+    createGroup();
+  }
 
   function createGroup() {
     view++;
@@ -404,24 +414,179 @@ async function refreshSave() {
   if (localStorage['flopcast.' + active().id] === JSON.stringify(saved)) location.reload();
 }
 
-function open() {
+let creating = false;
+function open(group) {
   dialog.showModal();
   $('socialError').textContent = '';
-  if (invite() || session() && !boards.has(boardKey())) placeholder(invite());
+  if (invite() || session() && !boards.has(boardKey(group))) placeholder(invite());
   const turn = view + 1;
-  showCached().catch(e => { if (turn === view) error(e); });
+  showCached(group).catch(e => { if (turn === view) error(e); });
 }
 export function initSocial() {
-  $('friends').onclick = open;
+  $('friends').onclick = () => open();
+  $('activity').onclick = () => open();
+  dialog.onclose = () => {
+    creating = false;
+    view++;
+    if (play.mode === 'recap' && session()) refreshRecap();
+  };
   $('closeSocial').onclick = () => dialog.close();
   addEventListener('hashchange',()=>{ if (invite()) open(); });
   addEventListener('storage',e=>{ if (['flopcastGuest','flopcastAccount'].includes(e.key)) location.reload(); });
   if (invite()) open();
-  else if (session()) refreshSave().then(() => fetchBoard()).catch(()=>{});
+  else if (session() && play.mode !== 'recap') refreshSave().then(() => fetchBoard()).catch(()=>{});
 }
+
+function showActivity(data) {
+  const people = data.rows.filter(r => !r.self && r.done).sort((a,b)=>a.name.localeCompare(b.name));
+  const line = $('activity');
+  line.hidden = !people.length;
+  const names = people.slice(0,2).map(r => r.name);
+  if (people.length > 2) names.push((people.length - 2) + (people.length === 3 ? ' other' : ' others'));
+  line.textContent = new Intl.ListFormat('en').format(names) + ' played today';
+  if (play.mode === 'home') layout();
+}
+
+// Public result links stay anonymous. Only an explicit opt-in attaches the reusable invite.
+export function inviteOption(copy, share) {
+  const label = el('div','inviteOption'), toggle = el('label','withInvite'), check = el('input');
+  check.type = 'checkbox';
+  check.id = 'withInvite';
+  check.value = '';
+  toggle.append(check,'Include a friend invite');
+  const note = el('small','','Anyone with this link can see your display name and add you as a friend.');
+  const form = el('form','guestProfile'), field = input('Your display name');
+  const submit = el('button','primary','Create guest profile');
+  const error = el('small');
+  error.role = 'alert';
+  form.append(field,submit,error);
+  label.append(toggle,note,form);
+  function update() {
+    note.hidden = !check.checked;
+    form.hidden = !check.checked || !!session();
+    copy.disabled = share.disabled = check.checked && !check.value;
+    if (!form.hidden) field.focus();
+  }
+  check.onchange = update;
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = check.disabled = true;
+    try {
+      check.value = await registerGuest(field.value);
+      update();
+      refreshRecap();
+      copy.focus();
+    } catch (e) {
+      error.textContent = typeof e.data === 'string' ? e.data : 'Couldn’t create your profile. Try again.';
+    } finally { submit.disabled = check.disabled = false; }
+  };
+  return { label, suffix: () => check.checked ? '~' + check.value : '', reset() {
+    check.checked = false;
+    if (session()) check.value = boards.get(boardKey())?.invite ?? check.value;
+    toggle.hidden = !!session() && !check.value;
+    update();
+  } };
+}
+
+export function addChallenger(code) {
+  const box = el('div','challenger');
+  const link = { kind:'friend', token:code };
+  client.query(api.preview,{...link,session:session()}).then(name => {
+    if (!name || !box.isConnected) return;
+    const add = el('button','', '+ Add ' + name + ' as a friend');
+    const note = el('small','','Compare your scores every day.');
+    note.role = 'status';
+    box.append(add,note);
+    add.onclick = async () => {
+      if (!session()) {
+        // Keep the challenge URL intact while creating a guest profile.
+        const form = el('form','guestProfile'), field = input('Your display name');
+        const submit = el('button','primary','Add friend');
+        form.append(field,submit);
+        panel.replaceChildren(title('Add ' + name + '?'),text('Choose a guest name to compare daily scores.'),form);
+        $('socialError').textContent = '';
+        dialog.showModal();
+        field.focus();
+        form.onsubmit = e => {
+          e.preventDefault();
+          if (submit.disabled) return;
+          actionHandler(submit,async () => {
+            if (!session()) await registerGuest(field.value);
+            await client.mutation(api.join,{session:session(),...link});
+            box.replaceChildren(text('You and ' + name + ' are friends.'));
+            dialog.close();
+          })();
+        };
+        return;
+      }
+      add.disabled = true;
+      try {
+        await client.mutation(api.join,{session:session(),...link});
+        box.replaceChildren(text('You and ' + name + ' are friends.'));
+        refreshRecap();
+      } catch (e) {
+        add.disabled = false;
+        note.textContent = typeof e.data === 'string' ? e.data : 'Couldn’t connect. Try again.';
+      }
+    };
+  }).catch(()=>{});
+  return box;
+}
+
+async function registerGuest(name) {
+  const id = token(32);
+  const invite = token();
+  await client.mutation(api.register,{session:id,name,invite});
+  localStorage.flopcastGuest = id;
+  return invite;
+}
+
 export function socialRecap() {
   const box = el('div','socialRecap');
-  box.append(button('Friends & groups',open));
-  if (session()) board().then(data=>{ if (data.rows.length > 1) box.append(standings(data)); }).catch(()=>{});
+  box.hidden = true;
   return box;
+}
+export function groupChallenge(sheet) {
+  const create = el('button','createChallengeGroup');
+  create.setAttribute('aria-haspopup','dialog');
+  create.append(el('b','','Create a group'),el('small','','See who wins each day.'));
+  create.onclick = () => {
+    sheet.close();
+    creating = true;
+    open();
+  };
+  return create;
+}
+
+export function refreshRecap() {
+  if (!session()) return;
+  const box = document.querySelector('#recap .socialRecap');
+  board().then(data => {
+    if (!box?.isConnected) return;
+    const friends = data.rows.length > 1;
+    box.hidden = !friends && !data.groups.length;
+    if (box.hidden) return;
+    const tabs = el('div','socialTabs'), rows = el('div'), more = el('button','fullBoard','View all ›');
+    const choices = friends ? [{name:'Friends'}, ...data.groups] : data.groups;
+    let current;
+    async function select(group) {
+      current = group;
+      for (const [i,b] of [...tabs.children].entries()) b.ariaPressed = String(choices[i] === group);
+      more.onclick = () => open(group.id);
+      rows.textContent = 'Loading…';
+      try {
+        const result = group.id ? await fetchBoard(group.id) : data;
+        if (current !== group) return;
+        rows.replaceChildren(result.rows.length > 1 ? standings(result,true) : share('group',group.invite));
+      } catch {
+        if (current === group) rows.textContent = 'Couldn’t load scores. Try again.';
+      }
+    }
+    for (const group of choices) tabs.append(button(group.name,()=>select(group)));
+    const nav = el('div','groupNav');
+    nav.append(tabs,more);
+    box.replaceChildren(nav,rows);
+    select(choices[0]);
+  }).catch(()=>{});
 }

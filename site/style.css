@@ -1045,6 +1045,7 @@ dialog .go {
 
 /* your score */
 #recap {
+  container-type:inline-size;
   position: fixed;
   z-index: 3;
   overflow-y: auto;
@@ -1101,37 +1102,34 @@ dialog .go {
   font-weight: 800;
 }
 
-.dareBox {
-  display: grid;
-  grid-template-columns: 1fr minmax(100px, 22%);
-  gap: 12px;
-  margin-bottom: 16px;
+.roundActions {
+  align-items:start;
+  display:grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap:12px;
+  margin:22px 0 24px;
 }
-.dareBox .go { padding-inline: 10px; }
-#shareResult { background: var(--ink); box-shadow: 0 4px 0 #17061a; }
+.roundActions .go { width:100%; padding:8px 10px; white-space:normal; line-height:1.15 }
 #keepPlaying, #again {
-  width: 100%;
-  margin-bottom: 22px;
   background: #9ce6da;
   color: var(--ink);
   box-shadow: 0 4px 0 var(--actual);
 }
-#shareResult:active, #keepPlaying:active { box-shadow: none; }
-.challengeTitle, .shareStatus, .dareBox .note { grid-column: 1 / -1; }
-.challengeTitle {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 6px;
-  font-size: 15px;
-  color: #684d5f;
+#shareResult { background: var(--ink); box-shadow: 0 4px 0 #17061a; }
+#shareResult:active, #keepPlaying:active, #again:active { box-shadow:none }
+@container (max-width: 420px) {
+  .roundActions { grid-template-columns:1fr }
 }
-.challengeTitle::before, .challengeTitle::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: #32102a38;
-}
+.dareBox { margin:auto; width:min(410px,100vw - 24px); max-height:94dvh; text-align:left }
+.dareBox[open] { display:grid; grid-template-columns:1.35fr 1fr; gap:14px 10px; padding-bottom:28px }
+.dareBox > :not(.go) { grid-column:1/-1 }
+#closeChallenge { position:absolute; top:12px; right:12px; font-size:28px; width:44px; height:44px }
+#challengeTitle { padding-right:32px }
+.dareBox .shareIntro { margin:0; font-weight:500; font-size:16px }
+.dareBox .go:disabled { background:#decfd6; color:#69485e; box-shadow:none }
+.inviteOption small { display:block; margin:4px 0; color:#684d5f; font-size:14px }
+.inviteOption .guestProfile input { font:600 17px "Albert Sans",sans-serif; padding:10px }
+.inviteOption .primary { border-radius:24px; background:var(--ink); color:var(--cream) }
 .shareStatus { text-align: center; font-weight: 700; color: var(--actual); }
 .shareStatus:empty { display: none; }
 .note {
@@ -1580,7 +1578,7 @@ dialog .go {
 #filters .go:disabled, #again:disabled { background: #69485e; color: white; }
 #restart, #again + button { display: block; margin: 10px auto 0; }
 #again { margin-bottom: 0; }
-.freeActions { margin-bottom: 22px; }
+.freeActions { text-align:center }
 #filters :focus-visible { outline-color: var(--ink); }
 @media (max-width: 699px) {
   #modes { font-size: 14px; }

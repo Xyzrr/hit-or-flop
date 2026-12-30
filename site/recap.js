@@ -1,5 +1,5 @@
 import { celebrate } from './ceremony.js';
-import { socialRecap } from './social.js';
+import { socialRecap, refreshRecap, addChallenger, inviteOption, groupChallenge } from './social.js';
 import { openDetails } from './details.js';
 import { curve } from './distribution.js';
 import { outcomes, play, points, saved, setMode } from './state.js';
@@ -53,6 +53,7 @@ export function recap(finished = false) {
       d.append(c);
     }
     R0.append(d);
+    if (play.rival.invite) R0.append(addChallenger(play.rival.invite));
   } else {
     const t = el('h1', 'sum', num(sum));
     t.append(el('small', '', ' / 600'));
@@ -89,7 +90,7 @@ export function recap(finished = false) {
   const bins = estimate(play.games.map(game => game.facts.guesses));
   key.before(el('p', 'dailySummary', summary));
   if (bins) key.before(curve(sum, bins));
-  key.before(sharing(g, o, sum), keepPlaying());
+  key.before(sharing(g, o, sum));
   if (!play.free) {
     if (!play.archived) key.before(socialRecap());
     if (saved.exact.length) R0.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
@@ -97,6 +98,7 @@ export function recap(finished = false) {
     f.append(el('b', '', play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()), el('p', '', 'Not affiliated with Valve or Steam.'));
     R0.append(f);
   }
+  refreshRecap();
   layout();
   World.live(false);
   if (finished) celebrate(o, sum);
@@ -104,7 +106,20 @@ export function recap(finished = false) {
 }
 
 function sharing(g, o, sum) {
-  const box = el('div', 'dareBox');
+  const actions = el('div', 'roundActions');
+  const launch = el('button', 'go', 'Challenge a friend');
+  launch.id = 'challengeFriend';
+  launch.setAttribute('aria-haspopup', 'dialog');
+  const box = el('dialog', 'dareBox');
+  const close = el('button', '', '×');
+  close.ariaLabel = 'Close';
+  close.id = 'closeChallenge';
+  const heading = el('h2', '', launch.textContent);
+  heading.id = 'challengeTitle';
+  box.setAttribute('aria-labelledby', heading.id);
+  close.onclick = () => box.close();
+  actions.append(launch, keepPlaying());
+  box.onclose = () => box.remove();
   const copy = el('button', 'go', 'Copy result');
   copy.id = 'copyResult';
   const share = el('button', 'go', 'Share…');
@@ -115,16 +130,19 @@ function sharing(g, o, sum) {
     : `${PAGE}?day=${play.day.day}#${encode(play.day.number, g)}`;
   const title = play.free ? 'Free play' : '#' + play.day.number;
   const text = `Flopcast ${title} 🎟️\n${sum}/600 · ${roundTitle(sum)}\n${grid}\n${url}`;
-  const preview = el('p', 'note', text);
+  const preview = el('p', 'note');
+  const option = inviteOption(copy, share);
+  const message = () => text + option.suffix();
   preview.hidden = true;
   const status = el('span', 'shareStatus');
   status.role = 'status';
   copy.onclick = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(message());
       preview.hidden = true;
       status.textContent = 'Result and challenge link copied';
     } catch {
+      preview.textContent = message();
       preview.hidden = false;
       getSelection().selectAllChildren(preview);
       status.textContent = 'Copy the selected result';
@@ -133,7 +151,7 @@ function sharing(g, o, sum) {
   share.onclick = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({ text });
+        await navigator.share({ text: message() });
         return;
       } catch (e) {
         if (e.name === 'AbortError') return;
@@ -141,8 +159,17 @@ function sharing(g, o, sum) {
     }
     copy.click();
   };
-  box.append(el('b', 'challengeTitle', 'Challenge a friend'), copy, share, status, preview);
-  return box;
+  const resetMessage = () => { preview.hidden = true; status.textContent = ''; };
+  launch.onclick = () => {
+    resetMessage();
+    option.reset();
+    actions.append(box);
+    box.showModal();
+  };
+  box.append(close, heading, el('p', 'shareIntro', 'Send your score and a link to play the same six games.'),
+    option.label, copy, share, status, preview, groupChallenge(box));
+  option.label.onchange = resetMessage;
+  return actions;
 }
 
 function keepPlaying() {

@@ -59,8 +59,14 @@ async function club(ctx: QueryCtx, token: string) {
 }
 const friend = (ctx: QueryCtx, token: string) => ctx.db.query("profiles").withIndex("invite", q => q.eq("invite", code(token))).unique();
 export const preview = query({
-  args: inviteArgs,
-  handler: async (ctx, { kind, token }) => {
+  args: { ...inviteArgs, session: v.optional(v.string()) },
+  handler: async (ctx, { kind, token, session }) => {
+    // An optional friend invitation attached to a challenge. Match by identity, never by display name.
+    if (kind === "friend" && session) {
+      const me = await user(ctx, session);
+      const other = await friend(ctx, token);
+      return other && other._id !== me._id && !me.friends.includes(other._id) ? other.name : null;
+    }
     const target = kind === "friend" ? await friend(ctx, token) : await club(ctx, token);
     return target?.name ?? null;
   },

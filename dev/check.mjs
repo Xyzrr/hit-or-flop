@@ -294,8 +294,10 @@ const stories = [
         Object.defineProperty(navigator, 'share', { value: data => window.shared = data });
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
       });
+      await page.click('#challengeFriend');
       await page.click('#copyResult');
       await page.click('#shareResult');
+      await page.click('#closeChallenge');
       const copied = await page.evaluate(() => window.copied);
       assert.equal(await page.evaluate(() => window.shared.text), copied);
       assert.match(copied, /^Flopcast Free play 🎟️\n600\/600 · Oracle/);
@@ -494,11 +496,13 @@ const stories = [
       await page.keyboard.press('Escape');
       await details.waitFor({ state: 'detached' });
       assert.equal(await page.locator('#recap').evaluate(e => e.scrollTop), scroll);
+      await page.click('#challengeFriend');
       await page.click('#copyResult');
       const dare = await page.evaluate(() => window.copied);
       assert.ok(dare.startsWith(`Flopcast #1 🎟️\n${TOTAL}/600 · Trendspotter\n`));
       assert.match(dare, /day=2026-12-29#dare-1-[a-z0-9]+$/);
       await page.click('#shareResult');
+      await page.click('#closeChallenge');
       assert.equal(await page.evaluate(() => window.shared.text), dare);
       // Reading the link back gives the same guesses.
       const read = await page.evaluate(async hash => (await import('/rules.js')).decode(hash), dare.match(/#dare-\S+/)[0]);
@@ -573,7 +577,9 @@ const stories = [
         Object.defineProperty(navigator, 'share', { value: undefined });
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
       });
+      await page.click('#challengeFriend');
       await page.click('#shareResult');
+      await page.click('#closeChallenge');
       assert.match(await page.evaluate(() => window.copied), /#dare-1-/);
       // A legacy link without a date only works on its original day.
       await page.evaluate(() => {
