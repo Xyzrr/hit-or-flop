@@ -120,7 +120,7 @@ This only adds. A game we already have, even in part, is skipped and counted as 
 
 `covers` are for games whose Steam header hints at what happened after launch, such as an update banner. Each line is `{ app, replace }`, and the site shows that screenshot instead, with the game's name on the venue's screen.
 
-`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `history.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. Guests walk in from the left. A game without one still works, but its launch night plays as one beat with no label.
+`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `history.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If history is missing or the opening period is unclear, the reveal shows only “Now” and counts up to the full review total.
 
 `free` lists free games that Steam doesn't tag Free To Play, one `{ app }` per line. The site shows no price for a game at 0 without that genre.
 

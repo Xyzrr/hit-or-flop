@@ -11,11 +11,11 @@ export const historyOf = id => {
   return sum ? { ...H, n, sum } : null;
 };
 
-// Launch night plays in two beats: the first week, then everything since. Steam's history starts when the game could first be played:
+// Show the opening period when available, then the total. Steam's history starts when the game could first be played:
 // on release day or a day or two after, or earlier when it began in early access.
 export function beats(g, count) {
   const H = historyOf(g.id),
-    one = [{ label: '', from: 0, to: count }],
+    one = [{ label: 'Now', from: 0, to: count }],
     out = Date.parse(g.out + ' UTC');
   if (!H || isNaN(out)) return one;
   const d = Math.round((Date.parse(H.from) - out) / 864e5),

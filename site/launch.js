@@ -33,7 +33,7 @@ export async function commit() {
   document.activeElement?.blur();
   $('ink').firstChild.textContent = num(play.guess);
   $('commit').className = '';
-  $('sr').textContent = 'Launch night.';
+  $('sr').textContent = 'Revealing reviews.';
   if (calm) {
     land();
     return;
@@ -49,7 +49,8 @@ export async function commit() {
   void $('file').offsetWidth;
   bodyClass.add('away');
   scene.count = 0;
-  showWhen('');
+  const steps = beats(play.game, play.outcome.count);
+  showWhen(steps[0].label);
   showLiked(null);
   setMarquee(play.guess);
   showCount(0);
@@ -70,7 +71,7 @@ export async function commit() {
   requestAnimationFrame(illuminate);
   await wait(560);
   if (my !== play.token) return;
-  climb(my);
+  climb(my, steps);
 }
 
 export const showCount = v => {
@@ -91,7 +92,7 @@ export const showLiked = p => {
 // Keep the time and the capacity warning in one place above the count.
 function showWhen(label) {
   const e = $('when');
-  e.textContent = label || 'Launch night';
+  e.textContent = label;
   e.className = 'pop';
 }
 
@@ -102,9 +103,8 @@ function call(text) {
   e.textContent = text;
 }
 
-function climb(my) {
-  const steps = beats(play.game, play.outcome.count),
-    mark = height(play.guess);
+function climb(my, steps) {
+  const mark = height(play.guess);
   let i = -1,
     p = 0,
     s = 0,
