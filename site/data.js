@@ -137,5 +137,18 @@ export const Data = (() => {
     }
     return [];
   }
-  return { today, player, load, send, catalog, page, game };
+  // Keep slow account requests out of the page and guess upload queues.
+  const history = new convex.ConvexHttpClient(CONVEX_URL);
+  async function syncFree(session, { seen, dealt }) {
+    const changes = dealt ? { dealt } : { seen: seen.slice(-30000).join(',') };
+    try {
+      return await Promise.race([
+        history.mutation(api.social.syncFree, { session, ...changes }),
+        new Promise(resolve => setTimeout(() => resolve(null), 1500)),
+      ]);
+    } catch {
+      return null; // The next draw sends local history again.
+    }
+  }
+  return { today, player, load, send, catalog, page, game, syncFree };
 })();

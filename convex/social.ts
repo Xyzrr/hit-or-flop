@@ -174,6 +174,33 @@ export const manage = mutation({
 const result = v.object({ day: v.string(), apps: v.array(v.string()), guesses: v.array(v.number()) });
 const finish = (ctx: QueryCtx, profile: User, day: string) =>
   ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", profile).eq("day", day)).unique();
+// Import missing IDs without bumping old games when another device checks in.
+// Only a newly dealt six moves existing IDs to the back. Mutations serialize
+// competing deals, so the order doesn't depend on either device's clock.
+export const syncFree = mutation({
+  args: { ...auth, seen: v.optional(v.string()), dealt: v.optional(v.array(v.string())) },
+  handler: async (ctx, { session, seen, dealt }) => {
+    const me = await user(ctx, session);
+    check(me.google, "Sign in to sync Free play.");
+    const max = 30000;
+    check(!seen || seen.length <= max * 11, "History too large.");
+    const local = seen ? seen.split(",") : [];
+    check(local.length <= max && (!dealt || (dealt.length === 6 && new Set(dealt).size === 6)), "Invalid history.");
+    check([...local, ...dealt ?? []].every(id => /^[1-9]\d{0,9}$/.test(id)), "Invalid game.");
+    const row = await ctx.db.query("freeHistory").withIndex("by_profile", q => q.eq("profile", me._id)).unique();
+    const history = new Set(row?.seen.split(","));
+    for (const app of local) history.add(app);
+    for (const app of dealt ?? []) {
+      history.delete(app);
+      history.add(app);
+    }
+    const merged = [...history].slice(-max).join(",");
+    if (row && row.seen !== merged) await ctx.db.patch("freeHistory", row._id, { seen: merged });
+    if (!row && merged) await ctx.db.insert("freeHistory", { profile: me._id, seen: merged });
+    return dealt ? null : merged;
+  },
+});
+
 export const sync = mutation({
   args: { ...auth, rounds: v.array(result), importing: v.optional(v.boolean()) },
   handler: async (ctx, { session, rounds, importing }) => {

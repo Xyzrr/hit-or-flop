@@ -1,6 +1,7 @@
 import { TIERS } from './rules.js';
 import { $, el } from './dom.js';
 import { play, saved, store } from './state.js';
+import { remember } from './mix.js';
 import { readSave } from './save.js';
 import { active, completed, restore } from './account.js';
 import { layout } from './layout.js';
@@ -512,6 +513,9 @@ async function review(credential, field) {
       }
       const history = await verified.query(api.history,{session:next});
       const base = existing ? readSave(localStorage[key]) : saved;
+      const local = remember(base.free);
+      if (existing && choice !== 'separate') local.push(...remember(saved.free));
+      if (local.length) await Data.syncFree(next, { seen: local });
       localStorage[key] = JSON.stringify(restore(base,history,Data.today()));
       localStorage.flopcastAccount = JSON.stringify({id,session:next});
       if (skipped.length) alert('These Dailies could not be verified and remain in the guest save: ' + skipped.join(', '));
@@ -542,11 +546,12 @@ async function review(credential, field) {
   const count = (n, one, many = one + 's') => n && n + ' ' + (n === 1 ? one : many);
   const dailies = rounds.filter(r => !existing.days.includes(r.day)).length;
   const { friends, groups } = existing.guest ?? { friends:0, groups:0 };
-  if (!(dailies + friends + groups)) return choose('separate');
-  const found = [count(dailies,'Daily','Dailies'),count(friends,'friend'),count(groups,'group')].filter(Boolean);
+  const freeGames = remember(saved.free).length;
+  if (!(dailies + friends + groups + freeGames)) return choose('separate');
+  const found = [count(dailies,'Daily','Dailies'),count(friends,'friend'),count(groups,'group'),count(freeGames,'Free play game')].filter(Boolean);
   panel.replaceChildren(title('Welcome back, ' + existing.name),
     text('Add ' + new Intl.ListFormat('en').format(found) + ' from this device?'),
-    button(dailies + friends + groups === 1 ? 'Add it' : 'Add them',()=>choose(existing.guest ? 'merge' : 'import'),'primary'),
+    button(dailies + friends + groups + freeGames === 1 ? 'Add it' : 'Add them',()=>choose(existing.guest ? 'merge' : 'import'),'primary'),
     button('Not mine',()=>choose('separate')));
 }
 function retrySignIn() {

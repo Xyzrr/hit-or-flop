@@ -309,3 +309,23 @@ test('a burst of guests cannot block Google sign-in, and repeated sign-ins are l
   for(let i=1;i<20;i++) await connect(i,id);
   await expect(connect(20,id)).rejects.toThrow(/wait a minute/);
 });
+
+test('Free play shares deal order across account sessions without reviving stale repeats', async () => {
+  const t = await fixture(), g = t.withIdentity(identity);
+  const id = await g.mutation(social.connect, link);
+  const phone = 'd'.repeat(64), laptop = link.next;
+  await g.mutation(social.connect, { ...link, session: undefined, expected: id, choice: 'separate', next: phone });
+  const sync = (session: string, seen = '', dealt?: string[]) =>
+    t.mutation(social.syncFree, { session, seen, dealt });
+  expect(await sync(laptop, '7,8')).toBe('7,8');
+  await sync(laptop, '', apps);
+  expect(await sync(phone, '1,7,9')).toBe('7,8,1,2,3,4,5,6,9');
+  await sync(phone, '', ['7','8','10','11','12','13']);
+  expect(await sync(laptop, '7,8,1,2,3,4,5,6')).toBe('1,2,3,4,5,6,9,7,8,10,11,12,13');
+  expect(await t.query(social.history, { session: phone })).toEqual([]);
+  await expect(sync(bob.session)).rejects.toThrow(/Sign in/);
+  await expect(sync(phone, '1,wrong')).rejects.toThrow(/Invalid game/);
+  await expect(sync(phone, '', Array(6).fill('7'))).rejects.toThrow(/Invalid history/);
+  await t.mutation(social.logout, { session: phone });
+  await expect(sync(phone)).rejects.toThrow(/Session expired/);
+});

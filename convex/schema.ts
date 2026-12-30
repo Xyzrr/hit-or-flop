@@ -9,6 +9,8 @@ export default defineSchema({
     friends: v.array(v.id("profiles")), groups: v.array(v.id("clubs")),
   }).index("invite", ["invite"]).index("google", ["google"]),
   sessions: defineTable({ digest: v.string(), profile: v.id("profiles") }).index("digest", ["digest"]),
+  // Steam IDs in deal order. Keep this out of profiles read by leaderboards.
+  freeHistory: defineTable({ profile: v.id("profiles"), seen: v.string() }).index("by_profile", ["profile"]),
   clubs: defineTable({
     name: v.string(), invite: v.string(), owner: v.id("profiles"),
     members: v.array(v.id("profiles")),

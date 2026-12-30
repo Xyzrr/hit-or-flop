@@ -2,12 +2,14 @@ import { decodeFree, num } from './rules.js';
 import { $, el } from './dom.js';
 import { MIXES, band, pickSix, recency, remember, sample } from './mix.js';
 import { curated } from './curated.js';
+import { active } from './account.js';
 import { Data } from './data.js';
 import { beginRound, play, refreshProgress, saved, store } from './state.js';
 import { readPage } from './forecast.js';
 import { Sound } from './sound.js';
 
 const dialog = $('filters');
+const account = active();
 const defaults = { demos: true, platform: '', genre: '', players: '', released: '0' };
 const genres = ['Action', 'Adventure', 'Casual', 'Early Access', 'Free To Play', 'Indie', 'Massively Multiplayer', 'Racing', 'RPG', 'Simulation', 'Sports', 'Strategy'];
 for (const name of genres) $('genre').append(el('option', '', name));
@@ -136,8 +138,8 @@ function checkPage(g, p) {
 
 // Older catalogs only carry platform and player flags. Check the other
 // filters against the actual page before committing a round.
-async function draw(f, id) {
-  const rank = recency(saved.free);
+async function draw(f, id, history) {
+  const rank = recency({ seen: history });
   if (catalog.every(listed)) return drawListed(f, id, rank);
   // Most of the catalog is recent. Give older Steam listings a share of
   // each sample too, since they've had more time to accumulate reviews.
@@ -231,8 +233,17 @@ async function start(resume = false) {
   $('matches').textContent = resume ? 'Restoring your games…' : 'Picking six games…';
   if ($('again')) $('again').textContent = 'Picking games…';
   try {
-    if (!resume) await load();
-    const games = resume ? await loadLineup(saved.free.apps) : await draw(f, id);
+    let history;
+    if (!resume) {
+      refreshProgress();
+      history = remember(saved.free);
+      const remote = account && Data.syncFree(account.session, { seen: history });
+      await load();
+      const merged = await remote;
+      if (id !== request) return;
+      if (merged) history = merged.split(',');
+    }
+    const games = resume ? await loadLineup(saved.free.apps) : await draw(f, id, history);
     if (id !== request) return;
     if (games === 'more') {
       $('matches').textContent = 'Few matches so far. Broaden your filters or keep looking.';
@@ -252,9 +263,11 @@ async function start(resume = false) {
     if (!resume) {
       refreshProgress();
       const apps = games.map(g => g.id);
-      const seen = remember(saved.free, apps);
+      if (active()?.id !== account?.id) return location.reload();
+      const seen = remember({ seen: history }, apps);
       saved.free = { apps, g: [], filters: f, seen };
       if (!store()) return location.reload();
+      if (account) void Data.syncFree(account.session, { dealt: apps });
     }
     dialog.close();
     enterFree(games);
