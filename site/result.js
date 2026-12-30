@@ -75,15 +75,22 @@ function showLanguages({ langs, languageSample }) {
     const rest = rows.splice(3);
     rows.push({ name: 'Other', share: rest.reduce((sum, x) => sum + x.share, 0) });
   }
+  const bar = el('div', 'language-bar'), key = el('div', 'language-key');
+  bar.ariaHidden = 'true';
+  chart.append(bar, key);
+  const colors = ['#237c75', '#e49c30', '#934466', '#6378aa'];
   // Round the boundaries so the displayed percentages add up to 100.
   let total = 0;
-  for (const { name, share } of rows) {
+  for (const [i, { name, share }] of rows.entries()) {
     const percent = Math.round(total + share) - Math.round(total);
     total += share;
-    const row = el('div', 'language'), bar = el('i');
-    bar.style.setProperty('--share', share + '%');
-    row.append(el('span', '', name), bar, el('b', '', percent + '%'));
-    chart.append(row);
+    const segment = el('i'), swatch = el('i'), row = el('div', 'language');
+    segment.style.background = swatch.style.background = name === 'Other' ? '#948796' : colors[i];
+    segment.style.flexGrow = share;
+    segment.title = name + ' ' + percent + '%';
+    bar.append(segment);
+    row.append(swatch, el('span', '', name), el('b', '', percent + '%'));
+    key.append(row);
   }
 }
 

@@ -184,6 +184,8 @@ const stories = [
         await forecast(page, reviews(first[i]));
         await page.click('#go');
         await landed(page);
+        const segments = page.locator('#languages .language-bar i');
+        assert.deepEqual(await segments.evaluateAll(nodes => nodes.map(n => n.style.flexGrow)), ['75', '25']);
         assert.match(await text(page, 'languages'), /Korean\s*75%/);
         if (i === 0) {
           await page.click('#daily');
