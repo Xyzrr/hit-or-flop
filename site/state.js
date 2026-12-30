@@ -27,14 +27,30 @@ const KEY = 'flopcast';
 
 export const dayNumber = () => Date.parse(play.day.day) / 864e5;
 
-export const saved = { history: {}, free: null, player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
+export const saved = { lineups: {}, history: {}, free: null, player: '', day: '', g: [], streak: 0, last: 0, exact: [], unsent: [] };
 
 try {
   const o = JSON.parse(localStorage[KEY] || 'null');
   if (o && Array.isArray(o.g)) for (const k in saved) saved[k] = o[k] ?? saved[k];
 } catch {}
 
+// Before lineups were saved, the first two Dailies were corrected after opening.
+// Their first games stayed in place. Never score an old guess against a replacement.
+if (saved.player) {
+  saved.lineups['2026-12-29'] ??= ['5074300', '3471980', '4044900', '3485770', '4612650', '2320980'];
+  saved.lineups['2026-12-30'] ??= ['2111550', '3546440', '2521160', '5175310', '2378230', '2990040'];
+}
 saved.player ||= Data.player();
+
+export function reconcileLineup({ day, games }) {
+  const previous = saved.lineups[day], apps = games.map(g => g.id);
+  const changed = previous ? apps.findIndex((app, i) => previous[i] !== app) : -1;
+  if (changed >= 0) {
+    if (saved.day === day) saved.g = saved.g.slice(0, changed);
+    if (saved.history[day]) saved.history[day] = saved.history[day].slice(0, changed);
+  }
+  saved.lineups[day] = apps;
+}
 
 export const store = () => {
   try {

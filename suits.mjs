@@ -17,3 +17,8 @@ const HINT = new RegExp([
 export const hints = words => words.match(HINT)?.[0] ?? null;
 const TRAILER = /accolade|award|review|critic|anniversar|\bsale\b|million|update|\bdlc\b|season|expansion/i;
 export const hintingTrailer = name => TRAILER.test(name);
+
+// A Daily needs both an install target and at least one supported platform.
+export const hasDailyDemo = (game, page) =>
+  !!game.demo?.some(os => ['windows', 'mac', 'linux'].includes(os)) &&
+  typeof page.demo === 'string' && /^[1-9]\d*$/.test(page.demo) && page.demo !== (game.app ?? game.id);

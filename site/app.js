@@ -1,5 +1,5 @@
 import { $, clamp } from './dom.js';
-import { dailyGuesses, isDone, play, saved, sendGuesses, setMode, store } from './state.js';
+import { dailyGuesses, isDone, play, reconcileLineup, saved, sendGuesses, setMode, store } from './state.js';
 import { Sound } from './sound.js';
 import { aim, exact, readPage } from './forecast.js';
 import { commit, skip } from './launch.js';
@@ -99,8 +99,9 @@ async function boot() {
   if (!play.archived && saved.day !== play.day.day) {
     saved.g = [];
     saved.day = play.day.day;
-    store();
   }
+  reconcileLineup(play.day);
+  store();
   $('home').hidden = false;
   b.hidden = false;
   fromHash();

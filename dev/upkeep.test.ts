@@ -194,18 +194,38 @@ test('leaves out unsafe, skipped and hinting games, and follows the demo rule', 
   }
 });
 
-test('never leaves a day empty: loosens the demo rule, then brings back games from long ago', async () => {
+test('a shortage never fills Daily slots with games without demos', async () => {
+  vi.stubEnv('DAILY_DEMOS', 'any');
   const t = open();
-  await load(t, catalog(2, () => ({ game: { demo: null } })));
-  expect((await t.mutation(internal.plan.extend, { ahead: 2 })).loosened.length).toBeGreaterThan(0);
+  await load(t, catalog(2, i => i < 5 ? {} : i % 2 ? { game: { demo: [] } } : { page: { demo: null } }));
+  expect((await t.mutation(internal.plan.extend, { ahead: 2 })).added).toEqual([]);
+  expect(await planned(t)).toEqual([]);
+});
+
+test('the importer checks the platform and demo target even when changing a lineup', async () => {
+  const t = open();
+  await load(t, catalog(1, i => i === 6 ? { game: { demo: null } } : i === 7 ? { page: { demo: '0' } } : i === 8 ? { page: { demo: '9' } } : {}));
+  const day = { day: iso(NOW + 5 * DAY), number: 1, apps: ['1','2','3','4','5','6'] };
+  await t.mutation(internal.load.days, { rows: [day] });
+  for (const app of ['7','8','9']) {
+    const bad = { ...day, apps: [...day.apps.slice(0, 5), app] };
+    await expect(t.mutation(internal.load.days, { rows: [bad], change: true })).rejects.toThrow(/demo/);
+  }
+  expect((await planned(t))[0].apps).toEqual(day.apps);
+  vi.setSystemTime(NOW + 5 * DAY);
+  const result = await t.mutation(internal.load.days, { rows: [{ ...day, apps: [...day.apps].reverse() }], change: true });
+  expect(result.started).toBe(1);
+});
+
+test('old games can return after 180 days, still with demos', async () => {
+  const t = open();
+  await load(t, catalog(1));
+  await t.mutation(internal.plan.extend, { ahead: 2 });
   vi.setSystemTime(NOW + 400 * DAY);
   const later = await t.mutation(internal.plan.extend, { ahead: 1 });
   expect(later.added.length).toBeGreaterThan(0);
+  expect(later.loosened.length).toBeGreaterThan(0);
   for (const d of await planned(t)) expect(new Set(d.apps).size).toBe(6);
-  vi.stubEnv('DAILY_DEMOS', 'any');
-  const free = open();
-  await load(free, catalog(6, () => ({ game: { demo: null } })));
-  expect((await free.mutation(internal.plan.extend, { ahead: 1 })).loosened).toEqual([]);
 });
 
 test('health tells nothing about coming games', async () => {
