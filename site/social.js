@@ -219,8 +219,28 @@ async function show(group) {
     back.focus();
     const signIn = el('div','saveProfile');
     if (!data.linked) panel.append(signIn);
-    settings.append(el('h3','',club?.name || 'Friends'),text(club ? 'Anyone with this link can join and invite others.' : 'Anyone who accepts your link becomes your friend.'),
-      button(data.share ? 'Hide my guesses' : 'Show my guesses',()=>manage({share:!data.share})));
+    const sharing = el('label','guessSharing','Share my guesses');
+    const toggle = el('input');
+    toggle.type = 'checkbox';
+    toggle.setAttribute('role','switch');
+    toggle.checked = data.share;
+    const hint = el('p','socialNote','Friends and group members can see your guesses after finishing the same Daily. Scores stay visible either way.');
+    hint.id = 'guessSharingHint';
+    toggle.setAttribute('aria-describedby',hint.id);
+    toggle.onchange = async () => {
+      toggle.disabled = true;
+      $('socialError').textContent = '';
+      try {
+        await client.mutation(api.manage,{session:who,change:{share:toggle.checked}});
+        data.share = toggle.checked;
+      } catch (err) {
+        toggle.checked = data.share;
+        error(err);
+      } finally { toggle.disabled = false; }
+    };
+    sharing.append(toggle);
+    settings.append(sharing,hint,el('h3','',club?.name || 'Friends'),
+      text(club ? 'Anyone with this link can join and invite others.' : 'Anyone who accepts your link becomes your friend.'));
     if (!club || club.owner) settings.append(button('Reset invite link',()=>confirm('Invalidate the previous link?') && manage({rotate:token(),group})));
     if (club) settings.append(button('Leave group',()=>confirm('Leave this group?') && manage({leave:group},null)));
     else for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,()=>manage({remove:r.id})));

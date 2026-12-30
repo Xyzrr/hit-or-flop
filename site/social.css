@@ -58,3 +58,11 @@
 #social .googleButton + p { text-align:center }
 #socialBody .socialSettings button { display:block; background:none; padding:12px 0; text-align:left; margin:0; width:100%; border-radius:0; border-top:1px solid #32102a22; font-size:16px }
 #socialBody .socialSettings button:hover { text-decoration:underline }
+#social .guessSharing { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; cursor:pointer }
+#social .guessSharing input { appearance:none; flex:none; width:46px; height:26px; margin:0; padding:3px; border:0; border-radius:20px; background:#836f7b; cursor:pointer }
+.guessSharing input::before { content:""; display:block; width:20px; height:20px; border-radius:50%; background:white }
+#social .guessSharing input:checked { background:var(--actual) }
+.guessSharing input:checked::before { transform:translateX(20px) }
+.guessSharing input:disabled { opacity:.65 }
+#social #guessSharingHint { margin:0 0 20px }
+@media (forced-colors:active) { #social .guessSharing input { appearance:auto } }

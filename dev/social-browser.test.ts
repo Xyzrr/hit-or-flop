@@ -106,6 +106,15 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await b.locator('#friends').click();
     await b.getByRole('button',{name:'Settings'}).click();
     await b.getByText('Bobby · Guest').waitFor();
+    const sharing = b.getByRole('switch',{name:'Share my guesses'});
+    expect(await sharing.isChecked()).toBe(true);
+    await sharing.click();
+    await b.locator('.guessSharing input:enabled:not(:checked)').waitFor();
+    await b.getByRole('button',{name:'Back to Friends'}).click();
+    await b.getByRole('button',{name:'Settings'}).click();
+    expect(await sharing.isChecked()).toBe(false);
+    await sharing.press('Space');
+    await b.locator('.guessSharing input:enabled:checked').waitFor();
     await b.getByRole('button',{name:'Back to Friends'}).click();
     await b.getByText('Cinema club').click();
     await b.getByText('Bobby (you)').waitFor();
