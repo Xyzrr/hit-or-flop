@@ -153,7 +153,7 @@ const stories = [
 
 // The fullest and emptiest launches, through the preview's shortcuts.
 // Within a launch everyone must stay one size, in every frame from the first guest to the result. Only the camera may zoom, and it moves everything.
-const crowds = [[20, 2000], [300, 30000], [100000, 250000], [3000, 14]].map(([guess, count]) => [`crowd${guess}`, async ({ page, server, shot }) => {
+const crowds = [[20, 2000], [300, 30000], [100000, 250000], [3000, 14], [0, 40]].map(([guess, count]) => [`crowd${guess}`, async ({ page, server, shot }) => {
   await page.goto(`${server.url}?guess=${guess}&count=${count}&show=launch`);
   await page.waitForSelector('.launching');
   await page.waitForTimeout(1100); // the camera is still arriving

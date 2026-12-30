@@ -9,7 +9,7 @@ const venues = [['Room', 20], ['Bar', 100], ['Theater', 1000], ['Arena', 10000],
 const some = 'guesses=50,3000,10,100,20000,2000', them = 'friend=100,20,10,50,300,1000';
 const groups = {
   'Play': [['From the start', ''], ...[1, 2, 3, 4, 5, 6].map(i => ['Game ' + i, 'game=' + i])],
-  'Venues, forecast set': venues.map(([n, g]) => [n, 'guess=' + g]),
+  'Venues, forecast set': [['Nobody', 0], ...venues].map(([n, g]) => [n, 'guess=' + g]),
   'Launch night, twice the forecast': venues.map(([n, g]) => [n, `guess=${g}&count=${g * 2}&show=launch`]),
   'Launch night, huge overflow': venues.map(([n, g]) => [n, `guess=${g}&count=${Math.min(250000, g * 100)}&show=launch`]),
   'Launch night, a flop': venues.map(([n, g]) => [n, `guess=${g}&count=${Math.round(g / 10)}&show=launch`]),
@@ -17,7 +17,7 @@ const groups = {
   'Result, huge overflow': venues.map(([n, g]) => [n, `guess=${g}&count=${Math.min(250000, g * 100)}`]),
   'Result, too high': venues.map(([n, g]) => [n, `guess=${g}&count=${Math.round(g / 100)}`]),
   'Result by tier': [['Way off', 5000], ['Not close', 3000], ['In the area', 1200], ['Good call', 600], ['Great call', 420], ['Called it', 310], ['Exact', 300]].map(([n, c]) => [n, 'guess=300&count=' + c]),
-  'Launch night, special': [['Exact hit', 'guess=300&count=300&show=launch'], ['No reviews', 'guess=300&count=0&show=launch'], ['One review', 'guess=300&count=1&show=launch']],
+  'Launch night, special': [['Exact hit', 'guess=300&count=300&show=launch'], ['No reviews', 'guess=300&count=0&show=launch'], ['One review', 'guess=300&count=1&show=launch'], ['Forecast 0, and nobody came', 'guess=0&count=0'], ['Forecast 0, and 40 came', 'guess=0&count=40&show=launch']],
   'Recap and dares': [['Recap', some], ['A dare', them], ['Beat a friend', some + '&' + them], ['Lost to a friend', 'guesses=1,1,1,1,1,1&friend=50,3000,10,100,20000,2000'], ['Finished, back on the start screen', some + '&show=home']],
 };
 for (const [name, links] of Object.entries(groups)) {

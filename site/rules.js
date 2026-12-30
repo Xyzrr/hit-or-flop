@@ -3,7 +3,7 @@ const Rules=(()=>{
 const TOP=250000,CALLED=3; // a launch counts as "called" from tier 3 up: within 2.5x
 // [closest-within ratio, points, name, share symbol], farthest first. Index = tier 0..5.
 const TIERS=[[Infinity,0,'Way off','⬛'],[15,15,'Not close','🟦'],[5,30,'In the area','🟥'],[2.5,50,'Good call','🟧'],[1.5,75,'Great call','🟨'],[1.15,100,'Called it','🟩']];
-const STOPS=[5];for(let d=10;d<TOP;d*=10)for(const m of[1,1.2,1.5,2,2.5,3,4,5,6,8])if(d*m<=TOP)STOPS.push(Math.round(d*m));
+const STOPS=[0,1,2,3,5];for(let d=10;d<TOP;d*=10)for(const m of[1,1.2,1.5,2,2.5,3,4,5,6,8])if(d*m<=TOP)STOPS.push(Math.round(d*m));
 const num=n=>n.toLocaleString('en-US');
 // Place on the scale, 0 to 1. The first stretch is for under 10 reviews; above that every tenfold is the same distance.
 const START=.12,DEC=Math.log10(TOP/10)/.88;
