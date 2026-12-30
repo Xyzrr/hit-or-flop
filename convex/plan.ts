@@ -50,13 +50,14 @@ const plus = (day: string, n: number) => new Date(Date.parse(day) + n * 864e5).t
 export const extend = internalMutation({
   args: { ahead: v.optional(v.number()), dry: v.optional(v.boolean()) },
   handler: async (ctx, { ahead = AHEAD, dry }) => {
-    const rule = ruleNow(), days = await ctx.db.query("days").withIndex("by_day").take(5000), last = days.at(-1);
+    // Most hours there's nothing to do, so look at only the last day first.
+    const rule = ruleNow(), last = await ctx.db.query("days").withIndex("by_day").order("desc").first();
     // Today where it's latest: if the plan ever ran out, this fills in from the day that's still going.
     const today = new Date(Date.now() - 12 * 36e5).toISOString().slice(0, 10), until = plus(new Date().toISOString().slice(0, 10), ahead);
     const result = { added: [] as string[], loosened: [] as string[], plannedThrough: last?.day ?? null };
     if (last && last.day >= until) return result;
 
-    const used = new Set(days.flatMap(x => x.apps)), unsafe = new Set((await ctx.db.query("unsafe").take(2000)).map(x => x.app));
+    const days = await ctx.db.query("days").withIndex("by_day").take(5000), used = new Set(days.flatMap(x => x.apps)), unsafe = new Set((await ctx.db.query("unsafe").take(2000)).map(x => x.app));
     // The newest 10,000 games. New ones come in faster than the daily uses them, so there's always enough among them.
     const all = (await ctx.db.query("games").withIndex("by_order").order("desc").take(10000)).filter((g): g is Game => g.n !== undefined && g.n <= TOP);
     const allowed = async (app: string) => !unsafe.has(app) && !await ctx.db.query("skipped").withIndex("by_app", q => q.eq("app", app)).first();

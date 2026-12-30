@@ -141,14 +141,15 @@ export const step = internalAction({
       if (job.phase === "counts") {
         const { rows, next } = await ctx.runQuery(internal.upkeep.batch, { cursor: job.cursor });
         const got = rows.length ? await items(rows.map(x => x.app)) : new Map<string, Item>();
-        const fresh = rows.flatMap(x => { const c = countOf(got.get(x.app)); return c ? [{ app: x.app, ...c }] : []; });
+        const known = rows.flatMap(x => { const c = countOf(got.get(x.app)); return c ? [{ app: x.app, ...c, old: x.n }] : []; });
+        const fresh = known.filter(x => x.n !== x.old).map(({ old, ...x }) => x);
         const histories = [];
-        for (const app of await ctx.runQuery(internal.upkeep.outgrown, { rows: fresh.filter(x => { const old = rows.find(r => r.app === x.app)!; return x.n !== old.n || !old.listed; }) })) {
+        for (const app of fresh.length ? await ctx.runQuery(internal.upkeep.outgrown, { rows: fresh }) : []) {
           const past = await history(app);
           if (past) histories.push({ app, ...past });
           await pause(1500);
         }
-        await ctx.runMutation(internal.upkeep.saveCounts, { run, next, asked: rows.length, fresh, histories });
+        await ctx.runMutation(internal.upkeep.saveCounts, { run, next, asked: rows.length, answered: known.length, fresh, histories });
       } else if (job.phase === "pick") {
         const now = Date.now(), queue: string[] = [];
         // Older games come from three months at a time, somewhere in the last twelve years.

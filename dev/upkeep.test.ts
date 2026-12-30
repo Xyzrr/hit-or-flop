@@ -106,7 +106,7 @@ test('picks up a run that died, and ignores the old one', async () => {
   steam.counts[1] = 101;
   await t.run(ctx => ctx.db.insert('jobs', { name: 'steam', run: 4, until: NOW - 1, startedAt: NOW - DAY / 2, phase: 'counts', cursor: null, queue: [], asked: 0, answered: 0, changed: 0, added: 0, failures: 0 }));
   expect(await t.mutation(internal.upkeep.start, {})).toBe('resumed');
-  await t.mutation(internal.upkeep.saveCounts, { run: 4, next: null, asked: 1, fresh: [{ app: '1', n: 999, pct: 90 }], histories: [] });
+  await t.mutation(internal.upkeep.saveCounts, { run: 4, next: null, asked: 1, answered: 1, fresh: [{ app: '1', n: 999, pct: 90 }], histories: [] });
   expect(await count(t, '1')).toBe(100);
   await settle(t);
   expect(await count(t, '1')).toBe(101);

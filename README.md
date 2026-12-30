@@ -76,7 +76,7 @@ Three jobs in `convex/crons.ts` run every hour. They need nobody's computer, no 
 
 - **Days** (`daily:tick`) opens and closes the daily.
 - **Steam** (`upkeep:start`) does one run a day, in small steps that each save their work:
-  1. It refreshes the review count and share of positive reviews of every game, 50 at a time, and the review history of games that have outgrown theirs. Games in a day that's open keep their numbers until it's over everywhere, so everyone plays against the same ones.
+  1. It refreshes the review count and share of positive reviews of every game, 50 at a time, and the review history of games that have outgrown theirs. Games in a day that's open keep their numbers until it's over everywhere, so everyone plays against the same ones. It compares Steam's counts with `n` in `games` and only touches games that changed, so run `load.mjs catalog` before the first run on a database.
   2. It picks about 33 games to look at: two thirds came out 7 to 90 days ago, the rest are older. It wants the most hits, because the daily runs out of those first, and at least half with demos when there are enough.
   3. It adds the ones that suit the site. A game is passed over if it lacks a trailer, five pictures, a price or enough English text, if Steam or its own words mark it as sexual, or if its page hints at what happened after launch (`suits.mjs`). Those go in `skipped` and aren't looked at again.
 - **Plan** (`plan:extend`) adds days when fewer than 21 are planned, always after the last one, so days planned by hand come first. It follows the daily's mixes, never uses a game twice, and leaves out `unsafe` and `skipped` games.

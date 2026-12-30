@@ -56,11 +56,9 @@ export const batch = internalQuery({
   args: { cursor: v.union(v.null(), v.string()) },
   handler: async (ctx, { cursor }) => {
     const got = await ctx.db.query("games").withIndex("by_order").paginate({ cursor, numItems: 50 }), still = await frozen(ctx);
-    const rows = await Promise.all(got.page.filter(x => !still.has(x.app)).map(async x => {
-      const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", x.app)).unique();
-      return answer ? [{ app: x.app, n: answer.n, listed: x.n === answer.n }] : [];
-    }));
-    return { rows: rows.flat(), next: got.isDone ? null : got.continueCursor };
+    // n is a copy of the answer's, so there's no need to read all the answers too. Rows without it are saved as changed.
+    const rows = got.page.filter(x => !still.has(x.app)).map(x => ({ app: x.app, n: x.n ?? null }));
+    return { rows, next: got.isDone ? null : got.continueCursor };
   },
 });
 // Which changed games have a review history that no longer fits: missing, or over 10% behind. A few a step, and the rest another day.
@@ -77,12 +75,13 @@ export const outgrown = internalQuery({
   },
 });
 const historyRow = v.object({ app: v.string(), by: v.union(v.literal("week"), v.literal("month")), from: v.string(), end: v.string(), up: v.array(v.number()), down: v.array(v.number()) });
+// fresh holds only the games whose count changed, usually a few in a hundred. The rest cost no reads or writes here.
 export const saveCounts = internalMutation({
   args: {
-    run: v.number(), next: v.union(v.null(), v.string()), asked: v.number(),
+    run: v.number(), next: v.union(v.null(), v.string()), asked: v.number(), answered: v.number(),
     fresh: v.array(v.object({ app: v.string(), n: v.number(), pct: v.union(v.null(), v.number()) })), histories: v.array(historyRow),
   },
-  handler: async (ctx, { run, next, asked, fresh, histories }) => {
+  handler: async (ctx, { run, next, asked, answered, fresh, histories }) => {
     const x = await mine(ctx, run);
     if (!x) return;
     const still = await frozen(ctx);
@@ -101,7 +100,7 @@ export const saveCounts = internalMutation({
       const old = await ctx.db.query("histories").withIndex("by_app", q => q.eq("app", app)).unique();
       if (old) await ctx.db.replace("histories", old._id, past); else await ctx.db.insert("histories", past);
     }
-    const all = { asked: x.asked + asked, answered: x.answered + fresh.length, changed: x.changed + changed };
+    const all = { asked: x.asked + asked, answered: x.answered + answered, changed: x.changed + changed };
     if (next) return await proceed(ctx, x, { cursor: next, ...all });
     // A few games leave the store. If a tenth didn't answer, something else is wrong, and this doesn't count as a refresh.
     const good = all.answered >= all.asked * .9;
