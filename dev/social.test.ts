@@ -84,6 +84,35 @@ test('a group link befriends whoever copied it, and nobody else',async()=>{
   expect((await t.query(social.board,{session:dan.session,day,group})).rows).toHaveLength(4);
 });
 
+test('group members can see a record and add each other, and strangers can’t',async()=>{
+  const t=await fixture();
+  const cara={session:'c'.repeat(64),name:'Cara',invite:'4'.repeat(32)};
+  await t.mutation(social.register,cara);
+  const people=(await t.query(social.board,{session:bob.session,day})).rows, id=people.find(r=>r.name==='Alice')!.id;
+  const see=(p:typeof alice,on=day)=>t.query(social.career,{session:p.session,id,day:on});
+  const add=(p:typeof alice,who=id)=>t.mutation(social.manage,{session:p.session,change:{add:who}});
+  await expect(see(cara)).rejects.toThrow(/isn’t in/);
+  await expect(add(cara)).rejects.toThrow(/same group/);
+  expect(await see(bob)).toBeNull();
+  await t.run(async ctx=>{
+    for(const [d,score] of [['2026-12-25',600],['2026-12-28',100],['2026-12-29',201]] as const)
+      await ctx.db.insert('finishes',{profile:id,day:d,apps,guesses:round(1).guesses,score});
+  });
+  // Yesterday's finish keeps the streak alive. Missing a whole day ends it.
+  expect(await see(bob)).toEqual({streak:2,average:300,best:600});
+  expect(await see(bob,'2026-12-31')).toMatchObject({streak:0});
+  const group=await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});
+  await t.mutation(social.join,{session:cara.session,kind:'group',token:invite});
+  expect(await see(cara)).toMatchObject({best:600});
+  const flags=async()=>(await t.query(social.board,{session:cara.session,day,group})).rows.map(r=>[r.name,r.friend]);
+  expect(await flags()).toEqual([['Alice',false],['Cara',false]]);
+  await add(cara);
+  await add(cara);
+  expect(await flags()).toEqual([['Alice',true],['Cara',false]]);
+  expect((await t.query(social.board,{session:alice.session,day})).rows.map(r=>r.name).sort()).toEqual(['Alice','Bob','Cara']);
+  await expect(t.mutation(social.manage,{session:alice.session,change:{add:id}})).rejects.toThrow(/same group/);
+});
+
 test('membership, invite rotation, early scores and guess visibility',async()=>{
   const t = await fixture(), session = bob.session;
   const group = await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});

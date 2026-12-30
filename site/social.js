@@ -84,6 +84,33 @@ async function board(group) {
   return fetchBoard(group);
 }
 const PAY = [0,15,30,50,75,100];
+// A player's record, and a way to add them from a group. Shows the last known one while it refreshes.
+const careers = new Map();
+function career(row) {
+  const box = el('div','career'), line = el('span','',careers.get(row.id) ?? 'Loading…');
+  box.append(line);
+  if (!row.self && !row.friend) {
+    const add = button('+ Add friend',async () => {
+      await client.mutation(api.manage,{session:session(),change:{add:row.id}});
+      row.friend = true;
+      const done = el('span','','Friend added');
+      done.role = 'status';
+      add.replaceWith(done);
+      boards.delete(boardKey());
+      fetchBoard().catch(()=>{});
+    });
+    box.append(add);
+  }
+  async function load() {
+    try {
+      const c = await client.query(api.career,{session:session(),id:row.id,day:Data.today()});
+      careers.set(row.id,!c ? 'No Dailies finished yet' :
+        [c.streak && c.streak + '-day streak','Average ' + c.average,'Best ' + c.best].filter(Boolean).join(' · '));
+    } catch {}
+    line.textContent = careers.get(row.id) ?? 'Couldn’t load their record';
+  }
+  return { box, load };
+}
 // One line per player. Opening it shows points for each game, plus the guesses once you've both finished the same six.
 function standings(data, compact = false) {
   const list = el('div','standings');
@@ -94,7 +121,8 @@ function standings(data, compact = false) {
   for (const [index, row] of data.rows.entries()) {
     if (row.score !== null && row.score !== data.rows[index - 1]?.score) rank = index + 1;
     if (compact && (index < start || index >= start + 3)) continue;
-    const line = el(row.points ? 'summary' : 'div','player' + (row.self ? ' self' : ''));
+    const opens = row.points || !compact;
+    const line = el(opens ? 'summary' : 'div','player' + (row.self ? ' self' : ''));
     const squares = el('span','squares');
     squares.ariaHidden = 'true';
     for (const points of row.points ?? []) {
@@ -107,7 +135,7 @@ function standings(data, compact = false) {
     if (row.organizer) player.append(el('small','organizer','Organizer'));
     line.append(el('span','rank',row.score === null ? '' : rank),player,squares,
       el('strong',row.score === null ? 'waiting' : '',row.score ?? (row.done ? 'Finished' : 'Yet to play')));
-    if (!row.points) { list.append(line); continue; }
+    if (!opens) { list.append(line); continue; }
     const detail = el('details'), table = el('table'), compare = games && row.guesses && mine?.guesses;
     const add = (cells, points) => {
       const tr = el('tr');
@@ -122,10 +150,16 @@ function standings(data, compact = false) {
       table.append(tr);
     };
     if (compare) add(row.self ? ['Game','You','Actual'] : ['Game',row.name,'You','Actual']);
-    row.points.forEach((points,i) => add([games && mine?.done ? games[i].name : 'Game ' + (i + 1),
+    row.points?.forEach((points,i) => add([games && mine?.done ? games[i].name : 'Game ' + (i + 1),
       ...compare ? [row.guesses[i],...row.self ? [] : [mine.guesses[i]],games[i].count] : []],points));
     detail.dataset.id = row.id;
-    detail.append(line,table);
+    detail.append(line);
+    if (!compact) {
+      const { box, load } = career(row);
+      detail.append(box);
+      detail.ontoggle = () => { if (detail.open) load(); };
+    }
+    if (row.points) detail.append(table);
     list.append(detail);
   }
   return list;

@@ -77,6 +77,12 @@ async function limit(ctx: MutationCtx, me: Awaited<ReturnType<typeof user>>) {
   check(burst.count < 20, "Please wait a minute before trying again.");
   await ctx.db.patch(me._id, { burst: { start: burst.start, count: burst.count + 1 } });
 }
+type Profile = Awaited<ReturnType<typeof user>>;
+const full = (me: Profile, other: Profile) => me.friends.length >= 150 || other.friends.length >= 150;
+async function befriend(ctx: MutationCtx, me: Profile, other: Profile) {
+  await ctx.db.patch(me._id, { friends: [...me.friends, other._id] });
+  await ctx.db.patch(other._id, { friends: [...other.friends, me._id] });
+}
 // A group link also carries the invite code of whoever copied it.
 export const join = mutation({
   args: { ...auth, ...inviteArgs, from: v.optional(v.string()) },
@@ -88,9 +94,8 @@ export const join = mutation({
       check(other, "This invitation has expired.");
       check(other._id !== me._id, "This is your own invitation.");
       if (!me.friends.includes(other._id)) {
-        check(me.friends.length < 150 && other.friends.length < 150, "Friend list full.");
-        await ctx.db.patch(me._id, { friends: [...me.friends, other._id] });
-        await ctx.db.patch(other._id, { friends: [...other.friends, me._id] });
+        check(!full(me, other), "Friend list full.");
+        await befriend(ctx, me, other);
       }
       return null;
     }
@@ -103,10 +108,7 @@ export const join = mutation({
     }
     // An expired code or a full list never stops someone joining the group.
     const other = from && await friend(ctx, from);
-    if (other && other._id !== me._id && !me.friends.includes(other._id) && me.friends.length < 150 && other.friends.length < 150) {
-      await ctx.db.patch(me._id, { friends: [...me.friends, other._id] });
-      await ctx.db.patch(other._id, { friends: [...other.friends, me._id] });
-    }
+    if (other && other._id !== me._id && !me.friends.includes(other._id) && !full(me, other)) await befriend(ctx, me, other);
     return group._id;
   },
 });
@@ -126,7 +128,7 @@ export const makeGroup = mutation({
 export const manage = mutation({
   args: { ...auth, change: v.union(
     v.object({ displayName: v.string() }),
-    v.object({ share: v.boolean() }), v.object({ remove: v.id("profiles") }),
+    v.object({ share: v.boolean() }), v.object({ remove: v.id("profiles") }), v.object({ add: v.id("profiles") }),
     v.object({ leave: v.id("clubs") }), v.object({ rotate: v.string(), group: v.optional(v.id("clubs")) }),
     v.object({ group: v.id("clubs"), name: v.string() }),
   ) },
@@ -140,6 +142,14 @@ export const manage = mutation({
       check(other && me.friends.includes(other._id), "Already removed.");
       await ctx.db.patch(me._id, { friends: me.friends.filter(id => id !== other._id) });
       return ctx.db.patch(other._id, { friends: other.friends.filter(id => id !== me._id) });
+    }
+    // Only from a group you're both in. Its members already see everything a friend would.
+    if ("add" in change) {
+      const other = await ctx.db.get(change.add);
+      check(other && other._id !== me._id && other.groups.some(id => me.groups.includes(id)), "You’re no longer in the same group.");
+      if (me.friends.includes(other._id)) return;
+      check(!full(me, other), "Friend list full.");
+      return befriend(ctx, me, other);
     }
     if ("leave" in change) {
       const g = await ctx.db.get(change.leave);
@@ -221,11 +231,28 @@ export const board = query({
           if (breakdown.reduce((s,n) => s + n, 0) === f.score) points = breakdown;
         }
       }
-      return { id, name: p.name, points, organizer: selected?.owner === id, self: id === me._id, done: !!f, score: f?.score ?? null,
+      return { id, name: p.name, points, organizer: selected?.owner === id, self: id === me._id, friend: me.friends.includes(id), done: !!f, score: f?.score ?? null,
         guesses: unlocked && (p.share || id === me._id) ? f.guesses : null };
     }));
     return { groups, rows: rows.sort((a,b) => (b.score ?? -1) - (a.score ?? -1)), name: me.name,
       share: me.share, linked: !!me.google, invite: me.invite, unlocked: !!mine };
+  },
+});
+
+// A player's record, for the people who can already see their scores.
+export const career = query({
+  args: { ...auth, id: v.id("profiles"), day: v.string() },
+  handler: async (ctx, { session, id, day }) => {
+    const me = await user(ctx, session);
+    const them = await ctx.db.get(id);
+    check(them && (id === me._id || me.friends.includes(id) || them.groups.some(g => me.groups.includes(g))), "This player isn’t in your friends or groups.");
+    const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", id)).order("desc").take(1000);
+    if (!rows.length) return null;
+    const days = rows.map(r => Date.parse(r.day) / 86400000);
+    // Today's Daily doesn't break a streak until the day is over.
+    let streak = 0;
+    if (days[0] >= Date.parse(day) / 86400000 - 1) while (days[streak] === days[0] - streak) streak++;
+    return { streak, average: Math.round(rows.reduce((s, r) => s + r.score, 0) / rows.length), best: Math.max(...rows.map(r => r.score)) };
   },
 });
 

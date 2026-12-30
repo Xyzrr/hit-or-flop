@@ -131,12 +131,14 @@ test('guest group invite across browsers, promotion and returning to a separate 
       await ctx.db.insert('finishes',{profile:alice!._id,day,apps,guesses:[1e4,1000,400,200,140,100],score:270});
     });
     await b.getByRole('button',{name:'Refresh'}).click();
-    const row=b.locator('.standings summary');
+    const row=b.locator('.standings summary:not(.self)');
     expect((await row.innerText()).split(/\s+/)).toEqual(['1','Alice','Organizer','270']);
     expect(await b.locator('.squares i').evaluateAll(all=>all.map(e=>(e as HTMLElement).dataset.tier))).toEqual(['0','1','2','3','4','5']);
     expect(await b.locator('.standings table').isVisible()).toBe(false);
     await row.click();
     // Points show before you play. Games, guesses and answers don't.
+    await b.getByText('1-day streak · Average 270 · Best 270').waitFor();
+    expect(await b.getByRole('button',{name:'+ Add friend'}).count()).toBe(1);
     expect(await b.locator('.standings tr').allInnerTexts()).toEqual(['0','15','30','50','75','100'].map((n,i)=>`Game ${i+1}\t+${n}`));
     await a.getByRole('button',{name:'Settings'}).click();
     await a.getByText('Mock Google').click();
@@ -297,6 +299,16 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await d.getByText('Robin played today').waitFor();
     await d.getByText('Robin played today').click();
     await d.locator('#social .standings').waitFor();
+    // Add someone from a shared group, including before they've played.
+    const e=await visit('Gabe',new URL(url).hash);
+    await e.locator('#social .player').getByText('Ella').click();
+    const ella=e.locator('.standings details[open]');
+    await ella.getByText('No Dailies finished yet').waitFor();
+    await ella.getByRole('button',{name:'+ Add friend'}).click();
+    await ella.getByText('Friend added').waitFor();
+    await e.locator('.socialTabs').getByText('Friends',{exact:true}).click();
+    await e.locator('#social .player').getByText('Ella').waitFor();
+    await e.close();
 
     const narrow=await visit('LongDisplayNameForMobile');
     expect(await narrow.locator('#friends .navName').evaluate(e=>e.scrollWidth>e.clientWidth)).toBe(true);
