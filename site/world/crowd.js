@@ -1,5 +1,6 @@
-// The big crowds, drawn by the graphics card so tens of thousands of people can move at once.
-// Nobody is stored. Each person's place, clothes and step come from their number, so a frame costs one draw call.
+import { COATS } from './people.js';
+
+// The same guest positions as the canvas renderer, batched for tiny sprites.
 export const Crowd = (() => {
   const cv = document.getElementById('crowd'),
     MAXN = 250000;
@@ -13,31 +14,25 @@ export const Crowd = (() => {
     slow = 0,
     seen = 0,
     prev = 0;
+  const points = new Float32Array(MAXN * 4), palette = new Map();
+  let used = 0;
   const vs = `#version 300 es
 precision highp float;precision highp int;
-uniform vec2 res;uniform float n,w,g,band,door,span,step,travel,t,hop,mode,xl,xr,mid,dpr,seed,near,cols,pitch,age,gate;out vec3 coat,skin,hair;flat out float hat;out float px;
-float h(uint x){x^=x>>16u;x*=0x7feb352du;x^=x>>15u;x*=0x846ca68bu;x^=x>>16u;return float(x>>8u)/16777216.;}
-void main(){uint i=uint(gl_VertexID),s=uint(seed)*7919u;float a=h(i*3u+1u+s),b=h(i*3u+2u+s),c=h(i*3u+3u+s),r=(float(i)+.5)/n,x,y;bool on=true;
- if(mode<.5){float D=span*((i==uint(n)-1u?1.:a)-step);x=door-D;float f=smoothstep(-.02,1.,D/min(door*.4,170.));y=g+w*.25+r*band*mix(.12,1.,f);on=on&&D>0.&&x>-w;}
- else {
-   float row=floor(float(i)/cols), col=mod(float(i),cols);
-   x=xl+(col+mod(row,2.)*.5+(a-.5)*.4)*pitch;
-   float e=abs(x-mid), dist=abs(e-gate);
-   float width=(min(dist,mid-gate-xl)+min(dist,xr-mid-gate)+2.*min(dist,gate))/(xr-xl);
-   float order=width*.3+row/ceil(n/cols)*.7+(c-.5)*.06;
-   float phase=clamp((age-.42*order)/.54,0.,1.);
-   on=order<=near && phase>0.;
-   float remaining=pow(1.-phase,3.);
-   x+=sign(x-mid)*(gate-e)*remaining;
-   y=g+w*(.25+row*.5*(1.-remaining)+b*.14)-sin(3.141593*phase)*min(36.,w*1.6);
- }
- float z=w*(.96+.08*r);y-=abs(sin(t*(9.+3.*c)+a*40.))*z*hop;
- vec2 p=vec2(x,y-z*.75)*dpr/res*2.-1.;gl_Position=on?vec4(p.x,-p.y,0,1):vec4(9,9,9,1);gl_PointSize=max(1.5,z*1.5*dpr);px=z*dpr;
- vec3 C[8]=vec3[8](vec3(.851,.169,.227),vec3(.114,.392,.439),vec3(1,.812,.247),vec3(.941,.553,.627),vec3(.40,.12,.36),vec3(1,.945,.902),vec3(.561,.878,.918),vec3(.725,.471,.435));vec3 S[4]=vec3[4](vec3(.953,.78,.643),vec3(.725,.471,.435),vec3(.486,.29,.22),vec3(.89,.647,.494));vec3 K[4]=vec3[4](vec3(.165,.039,.125),vec3(.478,.231,.133),vec3(.886,.627,.227),vec3(.29,.067,.251));
- coat=C[int(c*7.99)]*mix(.72,1.,r);skin=S[int(fract(c*37.)*3.99)]*mix(.8,1.,r);hair=K[int(fract(c*91.)*3.99)];hat=step_(fract(c*53.));}`.replace(
-    'step_(fract(c*53.))',
-    'fract(c*53.)<.2?1.:0.',
-  );
+layout(location=0) in vec4 guest;
+uniform vec2 res, offset;
+uniform float w, scale;
+out vec3 coat,skin,hair;flat out float hat;out float px;
+void main(){
+ int i=int(guest.z);
+ uint rgb=uint(guest.w);
+ coat=vec3(rgb>>16u,(rgb>>8u)&255u,rgb&255u)/255.;
+ vec3 S[4]=vec3[4](vec3(.953,.78,.643),vec3(.725,.471,.435),vec3(.486,.29,.22),vec3(.89,.647,.494));
+ vec3 K[4]=vec3[4](vec3(.165,.039,.125),vec3(.478,.231,.133),vec3(.886,.627,.227),vec3(.29,.067,.251));
+ skin=S[(i*7+(i>>3))%4];hair=K[(i*5+(i>>2))%4];hat=i%5==0?1.:0.;
+ vec2 p=((guest.xy-vec2(0,w*.75))*scale+offset)/res*2.-1.;
+ gl_Position=vec4(p.x,-p.y,0,1);
+ px=w*scale;gl_PointSize=px*1.5;
+}`;
   const fs = `#version 300 es
 precision highp float;in vec3 coat,skin,hair;flat in float hat;in float px;out vec4 o;
 float cap(vec2 p,float w,float a,float b,float r){vec2 q=abs(vec2(p.x,p.y-(a+b)*.5))-vec2(w-r,(b-a)*.5-r);return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
@@ -64,32 +59,11 @@ void main(){vec2 p=vec2((gl_PointCoord.x-.5)*30.,gl_PointCoord.y*30.);float e=cl
       gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
       gl.useProgram(p);
-      for (const u of [
-        'res',
-        'n',
-        'w',
-        'g',
-        'band',
-        'door',
-        'span',
-        'step',
-        'travel',
-        't',
-        'hop',
-        'mode',
-        'xl',
-        'xr',
-        'mid',
-        'dpr',
-        'seed',
-        'near',
-        'cols',
-        'pitch',
-        'age',
-        'gate',
-      ])
-        U[u] = gl.getUniformLocation(p, u);
+      for (const u of ['res', 'offset', 'w', 'scale']) U[u] = gl.getUniformLocation(p, u);
       gl.bindVertexArray(gl.createVertexArray());
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     } catch (e) {
@@ -114,7 +88,7 @@ void main(){vec2 p=vec2((gl_PointCoord.x-.5)*30.,gl_PointCoord.y*30.);float e=cl
     cv.height = Math.round(H * d);
     if (gl) gl.viewport(0, 0, cv.width, cv.height);
   }
-  // Call begin() each frame, then draw() for each group. A device that can't keep up loses sharpness, never people. A full floor is about 30,000.
+  // Call begin() each frame, then add() per guest and flush() once. A device that can't keep up loses sharpness, never people. A full floor is about 30,000.
   function begin(t, busy) {
     if (!gl) return;
     if (dirty) {
@@ -132,14 +106,25 @@ void main(){vec2 p=vec2((gl_PointCoord.x-.5)*30.,gl_PointCoord.y*30.);float e=cl
     if (busy && !seen) seen = 1;
     prev = t;
   }
-  function draw(o) {
-    if (!gl || !(o.n > 0)) return;
-    const n = Math.min(MAXN, Math.round(o.n));
+  function add(x, y, look, color = COATS[look % 8]) {
+    if (used >= points.length) return;
+    if (!palette.has(color)) palette.set(color, parseInt(color.slice(1), 16));
+    points[used++] = x;
+    points[used++] = y;
+    points[used++] = look;
+    points[used++] = palette.get(color);
+  }
+  function flush(w, transform) {
+    if (!used) return;
+    const ratio = d / Math.min(devicePixelRatio || 1, 2);
     dirty = true;
     gl.uniform2f(U.res, cv.width, cv.height);
-    const v = { n, span: 0, step: 0, travel: 1, hop: 0, xl: 0, xr: 1, mid: 0, seed: 0, ...o, n, dpr: d };
-    for (const k in v) if (U[k] && k !== 'res') gl.uniform1f(U[k], v[k]);
-    gl.drawArrays(gl.POINTS, 0, n);
+    gl.uniform2f(U.offset, transform.e * ratio, transform.f * ratio);
+    gl.uniform1f(U.scale, transform.a * ratio);
+    gl.uniform1f(U.w, w);
+    gl.bufferData(gl.ARRAY_BUFFER, points.subarray(0, used), gl.STREAM_DRAW);
+    gl.drawArrays(gl.POINTS, 0, used / 4);
+    used = 0;
   }
   return {
     get on() {
@@ -147,6 +132,6 @@ void main(){vec2 p=vec2((gl_PointCoord.x-.5)*30.,gl_PointCoord.y*30.);float e=cl
     },
     size,
     begin,
-    draw,
+    add, flush,
   };
 })();

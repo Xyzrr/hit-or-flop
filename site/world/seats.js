@@ -1,6 +1,6 @@
 import { camera, ctx, noise, scene } from './canvas.js';
 import { view } from '../dom.js';
-import { COATS, HAIR, SKIN, drawSeated } from './people.js';
+import { COATS, HAIR, SKIN, drawSeated, groupOf, look } from './people.js';
 
 let plan = null;
 let planKey = '';
@@ -85,18 +85,22 @@ export function drawStill(P, K, fill, drop, t) {
     g0.fillStyle = K.seat;
     for (let i = 0; i < P.N; i++) g0.fillRect(P.X[i] - a * 0.3, P.Y[i] - a * 0.42, a * 0.62, a * 0.34);
   }
-  if (fill < S0.done || (S0.pct !== scene.pct && scene.pct != null)) {
-    if (fill < S0.done || S0.pct != null || S0.done === 0) {
-      for (const m of S0.who) {
-        const g = m.getContext('2d');
-        g.save();
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.clearRect(0, 0, m.width, m.height);
-        g.restore();
-      }
-      S0.done = 0;
+  // Let arrivals cross the room before stamping them onto the cached stands.
+  const arrived = fill, duration = 400;
+  if (scene.arrivals && scene.last !== 2) {
+    while (fill > 0 && t - scene.arrivals[Math.floor((fill - 1) * P.n / P.N)] < duration) fill--;
+  }
+  if (fill < S0.done || S0.groups !== scene.groups || S0.pct !== scene.pct) {
+    for (const m of S0.who) {
+      const g = m.getContext('2d');
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, m.width, m.height);
+      g.restore();
     }
+    S0.done = 0;
     S0.pct = scene.pct;
+    S0.groups = scene.groups;
   }
   if (fill > S0.done) {
     const G = S0.who.map(m => m.getContext('2d')),
@@ -104,18 +108,25 @@ export function drawStill(P, K, fill, drop, t) {
     if (a < 4.5) {
       for (const i of list) {
         const g = G[i & 1],
-          v = Math.floor(noise(i * 1.7 + 3) * 24),
+          id = Math.floor(P.rank[i] * P.n / P.N),
+          v = look(id),
           sad = noise(i * 2.3 + 11) > (scene.pct ?? 1);
         g.globalAlpha = sad ? 0.42 : 1;
-        g.fillStyle = COATS[v % 8];
+        g.fillStyle = groupOf(id)?.color || COATS[v % 8];
         g.fillRect(P.X[i] - a * 0.45, P.Y[i] - a * 0.62, a * 0.9, a * 0.6);
         g.fillStyle = v % 3 ? HAIR[(v * 5 + (v >> 2)) % 4] : SKIN[v % 4];
         g.fillRect(P.X[i] - a * 0.3, P.Y[i] - a * 1.05, a * 0.6, a * 0.5);
       }
-    } else for (const i of list.slice().sort((p, q) => q - p)) drawSeated(G[i & 1], P.X[i], P.Y[i], a * 1.05, i, 0);
+    } else for (const i of list.slice().sort((p, q) => q - p)) drawSeated(G[i & 1], P.X[i], P.Y[i], a, Math.floor(P.rank[i] * P.n / P.N), 0);
     S0.done = fill;
   }
   put(S0.seats);
+  for (let rank = fill; rank < arrived; rank++) {
+    const i = P.order[rank], id = Math.floor(rank * P.n / P.N);
+    const remaining = (1 - Math.max(0, t - scene.arrivals[id]) / duration) ** 2;
+    const x = P.X[i] - (P.X[i] + P.w / 2) * remaining, y = (P.Y[i] - drop) * (1 - remaining);
+    drawSeated(ctx, x, y, a, id, a * 0.15 * Math.abs(Math.sin(t / 92 + id * 1.9)));
+  }
   const b = scene.party || scene.moving ? Math.max(1, a * 0.28) : 0;
   S0.who.forEach((m, q) => {
     const hop = b * Math.abs(Math.sin(t / (scene.party ? 150 : 110) + q * 1.57));

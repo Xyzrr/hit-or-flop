@@ -1,3 +1,4 @@
+import { languageGroups } from './languages.js';
 import { TOP, height, num, outcome } from './rules.js';
 import { $, calm, clamp, el, view, wait } from './dom.js';
 import { outcomes, play, points, resultMood, setMode, total } from './state.js';
@@ -71,22 +72,17 @@ function showLanguages({ langs, languageSample, languageTotal }) {
   else if (languageSample) title.append(el('span', '', languageSample === 1 ? 'Latest review' : `Latest ${languageSample} reviews`));
   chart.append(title);
 
-  const rows = [...langs].sort((a, b) => (a.name === 'Other') - (b.name === 'Other') || b.share - a.share);
-  if (rows.length > 4) {
-    const rest = rows.splice(3);
-    rows.push({ name: 'Other', share: rest.reduce((sum, x) => sum + x.share, 0) });
-  }
+  const rows = languageGroups(langs);
   const bar = el('div', 'language-bar'), key = el('div', 'language-key');
   bar.ariaHidden = 'true';
   chart.append(bar, key);
-  const colors = ['#237c75', '#e49c30', '#934466', '#6378aa'];
   // Round the boundaries so the displayed percentages add up to 100.
   let total = 0;
-  for (const [i, { name, share }] of rows.entries()) {
+  for (const { name, share, color } of rows) {
     const percent = Math.round(total + share) - Math.round(total);
     total += share;
     const segment = el('i'), swatch = el('i'), row = el('div', 'language');
-    segment.style.background = swatch.style.background = name === 'Other' ? '#948796' : colors[i];
+    segment.style.background = swatch.style.background = color;
     segment.style.flexGrow = share;
     segment.title = name + ' ' + percent + '%';
     bar.append(segment);

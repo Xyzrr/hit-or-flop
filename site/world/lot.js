@@ -1,7 +1,6 @@
 import { camera, ctx, disc, line, noise, rect, scene } from './canvas.js';
-import { peopleSprites } from './people.js';
+import { groupOf, peopleSprites } from './people.js';
 import { walkers } from './street.js';
-import { view } from '../dom.js';
 
 // Marker strokes on a scrap of cardboard. Slightly crooked even before the crowd arrives.
 const letters = {
@@ -57,7 +56,7 @@ function chair() {
   rect(-8, -24, 19, 2, '#8fe0ea', 1);
   rect(-10, -13, 22, 3, '#5fb0bf', 1);
   if (!scene.count) return;
-  const person = peopleSprites(scene.size)[Math.floor(noise(0.5) * 24)];
+  const person = peopleSprites(scene.size, false, groupOf(0)?.color)[Math.floor(noise(0.5) * 24)];
   ctx.drawImage(person, 0, 0, person.width, person.height * 0.83, -10, -35, 20, 25);
   for (const x of [-4, 3]) line([[x, -11], [x - 1, -4], [x - 3, -4]], '#32102a', 3);
 }
@@ -75,19 +74,6 @@ export function drawLot(t) {
   chair();
   ctx.restore();
 
-  if (scene.walk) walkers(t, camera.vx - size * 0.1);
-  // Fan out from the chair, leaving its occupant a little pocket of space.
-  if (scene.count > 1) {
-    const sprites = peopleSprites(size);
-    const pitch = size * 0.67, perSide = Math.ceil(Math.max(camera.vx, view.width - camera.vx) / pitch);
-    const rows = Math.ceil((view.height - camera.g) / (size * 0.5)) + 2;
-    for (let i = 0; i < Math.min(scene.count - 1, rows * perSide * 2); i++) {
-      const row = Math.floor(i / (perSide * 2)), column = Math.floor(i / 2) % perSide;
-      const x = camera.vx + (i % 2 ? 1 : -1) * (column + (row < 3 ? 1.65 : 0.5) + noise(i) * 0.24) * pitch;
-      const hop = scene.moving || scene.party ? Math.abs(Math.sin(t / 100 + i * 3.7)) * 0.17 : 0;
-      const y = camera.g + (row * 0.5 - 1.25 - hop) * size;
-      ctx.drawImage(sprites[Math.floor(noise(i + 1.5) * 24)], x - size / 2, y, size, size * 1.5);
-    }
-  }
+  if (scene.walk || scene.count > 1) walkers(t, camera.vx, Math.max(0, scene.count - 1));
   return { x: camera.vx - 42 * unit, w: 84 * unit, h: 80 * unit, top: camera.g - 80 * unit };
 }

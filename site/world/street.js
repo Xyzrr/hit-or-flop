@@ -2,114 +2,128 @@ import { clamp, view } from '../dom.js';
 import { camera, ctx, noise, scene } from './canvas.js';
 import { venueBox } from './venue.js';
 import { Crowd } from './crowd.js';
-import { peopleSprites } from './people.js';
+import { groupOf, look, peopleSprites } from './people.js';
 import { height } from '../rules.js';
 
-// Outside: everyone walks in from the left. Up to 40 are drawn one by one and reach the door as the count ticks up. S.walk is {from,n,dur,travel}; S.step runs from below 0 to 1, when the last one is in.
-// Everyone in a launch is one size: a seat in the venue you booked. A big crowd covers more of the floor, and once the floor is full nobody is added.
-const floorH = () => Math.max(20, Math.min(view.height - camera.g, camera.gb || 1e4));
-
-const PACK = 0.3;
-
-export function walkers(t, door = venueBox.x) {
-  const k = scene.walk,
-    w = scene.size,
-    P = Math.max(60, door),
-    span = (P / k.travel) * k.dur,
-    seen = Math.min(1, k.travel / k.dur),
-    G = floorH(),
-    n = Math.min(k.n, Math.ceil((P * G) / (PACK * w * w) / seen)),
-    band = clamp((PACK * w * w * n * seen) / P, w * 0.9, Math.max(w * 0.9, G - w * 0.25));
-  if (n > 300 && Crowd.on) {
-    Crowd.draw({ mode: 0, n, w, g: camera.g, band, door, span, step: scene.step, t: t / 1000, hop: 0.17, seed: 1 + (k.from % 50) });
-    return;
+// The street grid stays attached to the door as the camera pans to the score.
+// Fill outwards from the entrance. A slot belongs to one guest for the whole launch.
+function floor(door, w) {
+  const key = [view.width, view.height, w].join('/');
+  if (scene.street?.key === key) return scene.street.slots;
+  const pitch = w * 0.64, depth = w * 0.5;
+  const slots = [];
+  const rows = Math.max(1, Math.ceil((view.height - camera.g) / depth));
+  for (let r = 0; r < rows; r++) {
+    const y = r * depth;
+    for (let c = -Math.ceil(door / pitch); c <= Math.ceil((view.width - door) / pitch); c++) {
+      const x = (c + (r % 2) * 0.5) * pitch;
+      if (scene.seats === 0 && r < 3 && Math.abs(x) < w) continue;
+      const jitter = noise(slots.length + 3);
+      slots.push({ x: x + (jitter - 0.5) * pitch * 0.3, y: y + jitter * w * 0.08,
+        order: Math.hypot(x, y * 2.6) + jitter * w * 0.8 });
+    }
   }
-  const q = peopleSprites(w),
-    m = Math.min(n, 900),
-    one = m === k.n && m <= 40,
-    rows = one ? (m <= 8 ? 1 : m <= 40 && 2) : 0,
-    h0 = height(k.from),
-    h1 = height(k.from + k.n),
-    put = (i, u, y) => {
-      const d = span * (u - scene.step);
-      if (d <= 0 || d > P + w) return;
-      const f = Math.min(1, 0.15 + d / (P * 0.35));
-      ctx.drawImage(
-        q[Math.floor(noise(i + k.from + 0.5) * 24)],
-        door - d - w * 0.4,
-        camera.g + w * 0.25 + y * f - w * 1.5 - Math.abs(Math.sin(t / 85 + i * 1.9)) * w * 0.17,
-        w,
-        w * 1.5,
-      );
-    };
-  if (one) for (let r = 0; r < rows; r++) for (let i = r; i < m; i += rows) put(i, (height(k.from + i + 1) - h0) / (h1 - h0), r * w * 0.45);
-  else for (let i = 0; i < m; i++) put(i, i === m - 1 ? 1 : noise(i * 7 + 1), (i / m) * band);
+  slots.sort((a, b) => a.order - b.order);
+  // Paint back to front without changing anyone's arrival order.
+  slots.forEach((slot, rank) => slot.rank = rank);
+  slots.sort((a, b) => a.y - b.y);
+  scene.street = { key, slots };
+  return slots;
 }
 
-// The first guests wait at the door. As the walls give way, that queue
-// dissolves into two streams pushing out from the sides of the venue.
-function queue(t, over, opacity) {
-  const w = scene.size, q = peopleSprites(w);
-  const rows = clamp(Math.floor(floorH() / (0.48 * w)), 1, 8);
-  const cols = Math.max(1, Math.floor(venueBox.x / (0.67 * w)));
+const shortNames = {
+  'Simplified Chinese': '简中', 'Traditional Chinese': '繁中', Japanese: '日本語', Korean: '한국어',
+  'Brazilian Portuguese': 'PT-BR', 'Latin American Spanish': 'ES-LAT', English: 'EN', German: 'DE',
+  Russian: 'RU', French: 'FR', Spanish: 'ES', Italian: 'IT', Portuguese: 'PT', Other: 'Other',
+};
+
+// Pin each pennant to the leader's hand, with a small flutter at its free edge.
+function flag(t, x, y, w, group, lane) {
+  const label = shortNames[group.name] || group.name;
+  const lift = Math.max(36, w * 1.8) + lane * 25, flutter = 2 * Math.sin(t / 100);
   ctx.save();
-  ctx.globalAlpha = opacity;
-  for (let i = 0; i < Math.min(over, rows * cols, 900); i++) {
-    const col = i % cols, row = Math.floor(i / cols);
-    const hop = scene.party || scene.moving ? w * 0.14 * Math.abs(Math.sin(t / 125 + i)) : 0;
-    ctx.drawImage(
-      q[Math.floor(noise(i + 0.5) * 24)],
-      venueBox.x - w * (1 + col * 0.67 + (row % 2) * 0.22),
-      camera.g + w * (row * 0.48 - 1.25 + noise(i + 7) * 0.09) - hop,
-      w,
-      w * 1.5,
-    );
-  }
+  ctx.translate(x + w * 0.23, y - w * 0.74);
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  const length = Math.ceil(ctx.measureText(label).width) + 17;
+  ctx.fillStyle = '#fff2df';
+  ctx.fillRect(-1, -lift - 2, 2, lift + 3);
+  ctx.translate(0, -lift);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-length, flutter);
+  ctx.lineTo(5 - length, 10 + flutter);
+  ctx.lineTo(-length, 20 + flutter);
+  ctx.lineTo(0, 20);
+  ctx.closePath();
+  ctx.fillStyle = group.color;
+  ctx.fill();
+  ctx.strokeStyle = '#fff2df';
+  ctx.stroke();
+  ctx.fillStyle = ['#e49c30', '#948796'].includes(group.color) ? '#32102a' : '#fff';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, 1 - length / 2, 14 + flutter / 2);
   ctx.restore();
 }
 
-function overflow(t, over, age) {
-  const w = scene.size,
-    xl = -w * 0.5,
-    xr = view.width + w * 0.5,
-    pitch = w * 0.62,
-    cols = Math.max(1, Math.ceil((xr - xl) / pitch)),
-    rows = Math.ceil(floorH() / (w * 0.5)) + 1,
-    n = cols * rows,
-    q = Math.min(1, over / n),
-    // the floor fills back row first (.7), a little deeper in the middle (.3); this is its share of the crowd turned back into a cut-off
-    near = q >= 1 ? 2 : q < 0.2143 ? Math.sqrt(0.42 * q) : q < 0.7857 ? 0.7 * q + 0.15 : 1 - Math.sqrt(0.42 * (1 - q)),
-    mid = camera.vx,
-    gate = venueBox.w / 2,
-    hop = scene.moving || scene.party ? 0.16 : 0;
-  if (Crowd.on && n > 300)
-    return Crowd.draw({ mode: 1, n, w, g: camera.g, xl, xr, mid, near, cols, pitch, age, gate, t: t / 1000, hop, seed: 60 });
-  const Q = peopleSprites(w);
-  for (let i = 0; i < n; i++) {
-    const row = Math.floor(i / cols),
-      x = xl + ((i % cols) + (row & 1 ? 0.5 : 0) + (noise(i * 3 + 1) - 0.5) * 0.4) * pitch,
-      e = Math.abs(x - mid),
-      // Fraction of street closer to either exit, counting the middle only once.
-      distance = Math.abs(e - gate),
-      a = (Math.min(distance, mid - gate - xl) + Math.min(distance, xr - mid - gate)
-        + 2 * Math.min(distance, gate)) / (xr - xl);
-    const rank = a * 0.3 + (row / rows) * 0.7 + (noise(i * 5 + 2) - 0.5) * 0.06;
-    if (rank > near) continue;
-    // Match the WebGL crowd. Stagger departure by depth, then land in a short arc.
-    const phase = clamp((age - 0.42 * rank) / 0.54, 0, 1);
-    if (!phase) continue;
-    const remaining = (1 - phase) ** 3;
-    const spread = (x < mid ? -1 : 1) * (gate - e) * remaining;
-    const leap = Math.sin(Math.PI * phase) * Math.min(36, w * 1.6);
-    const bob = Math.abs(Math.sin(t / 90 + i * 1.3)) * w * hop;
-    ctx.drawImage(
-      Q[Math.floor(noise(i + 0.5) * 24)],
-      x + spread - w / 2,
-      camera.g + w * (-1.25 + row * 0.5 * (1 - remaining) + noise(i + 9) * 0.14) - leap - bob,
-      w,
-      w * 1.5,
-    );
+export function walkers(t, door = venueBox.x, over = 0) {
+  const w = scene.size * camera.venueScale, k = scene.walk;
+  const gpu = w < 10 && Crowd.on;
+  const flags = [], sheets = new Map();
+  const person = (id, x, y, bounce, carrying = false) => {
+    const group = groupOf(id), color = group?.color;
+    y += camera.g + w * 0.25 - bounce * w * Math.abs(Math.sin(t / 92 + id * 1.9));
+    if (gpu) Crowd.add(x, y, look(id), color);
+    else {
+      if (!sheets.has(color)) sheets.set(color, peopleSprites(w, false, color));
+      ctx.drawImage(sheets.get(color)[look(id)], x - w / 2, y - 1.5 * w, w, w * 1.5);
+    }
+    if (carrying && group?.start === id) flags.push({ x, y, group });
+  };
+
+  if (k && scene.step < 1) {
+    const path = Math.max(1, door) + w, span = path * k.dur / k.travel;
+    const h0 = height(k.from), rise = height(k.from + k.n) - h0;
+    const band = clamp(w * w * k.n * 0.28 / path, w * 0.48, Math.max(w, Math.min(path * 0.6, view.height - camera.g - w * 0.5)));
+    // Limit overlapping walkers, but keep group leaders and their original timing.
+    const stride = Math.max(1, Math.ceil(k.n / Math.max(120, path * band / (w * w * 0.18))));
+    if (k.stride !== stride) {
+      k.stride = stride;
+      k.line = [];
+      const add = i => {
+        const id = k.from + i, leader = groupOf(id)?.start === id;
+        const u = scene.ambient ? (i + 1) / k.n : k.n > 40 ? Math.sqrt((i + 1) / k.n) : (height(id + 1) - h0) / rise;
+        k.line.push({ id, u, leader, lane: leader ? 0 : noise(id + 47) });
+      };
+      for (let i = 0; i < k.n; i += stride) add(i);
+      for (const group of scene.groups ?? []) {
+        const i = group.start - k.from;
+        if (i >= 0 && i < k.n && i % stride && group.end > group.start) add(i);
+      }
+      k.line.sort((a, b) => a.lane - b.lane);
+    }
+    for (const { id, u, leader, lane } of k.line) {
+      const d = (u - scene.step) * span;
+      if (d <= 0 || d > path) continue;
+      const taper = Math.min(1, d / (path * 0.55));
+      person(id, door - d, lane * band * taper * (2 - taper), 0.15, leader);
+    }
   }
+
+  if (over) {
+    const slots = floor(door, w), first = scene.count - over;
+    const ratio = Math.max(1, ((scene.arrivals?.length ?? scene.count) - first) / slots.length);
+    const hop = scene.moving || scene.party ? 0.13 : 0;
+    for (const slot of slots) {
+      const id = first + Math.floor(slot.rank * ratio);
+      if (id >= scene.count) continue;
+      const elapsed = t - (scene.arrivals?.[id] ?? 0);
+      const u = scene.last === 2 ? 1 : clamp(elapsed / (240 + Math.min(510, slot.order * 0.75)), 0, 1);
+      const progress = u * (2 - u);
+      person(id, door + slot.x * progress, slot.y * progress, u < 1 ? 0.15 : hop);
+    }
+  }
+  if (gpu) Crowd.flush(w, ctx.getTransform());
+  for (const f of flags) flag(t, f.x, f.y, w, f.group, scene.groups.indexOf(f.group));
 }
 
 export function drawStreet(t, over) {
@@ -118,9 +132,5 @@ export function drawStreet(t, over) {
     const k = scene.walk;
     scene.step = (((t / 1000) % (k.dur + k.travel * 1.05)) - k.travel) / k.dur;
   }
-  if (scene.walk) walkers(t);
-  if (!over) return;
-  const age = scene.burstAt == null ? 2 : Math.max(0, (t - scene.burstAt) / 1000);
-  if (!scene.burst || age < 0.3) queue(t, over, scene.burst ? 1 - age / 0.3 : 1);
-  if (scene.burst) overflow(t, over, age);
+  if (scene.walk || over) walkers(t, venueBox.x, over);
 }

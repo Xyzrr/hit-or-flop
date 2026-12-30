@@ -8,10 +8,13 @@ export const HAIR = ['#2a0a20', '#7a3b22', '#e2a03a', '#4a1140'];
 
 export let sheets = new Map();
 
-export function peopleSprites(size, back) {
+export const groupOf = id => scene.groups?.find(group => id < group.end);
+export const look = id => Math.floor(noise(id + 0.5) * 24);
+
+export function peopleSprites(size, back, color) {
   const d = Math.min(devicePixelRatio || 1, 2),
     z = Math.max(3, Math.round(size * d * scene.res)),
-    key = back ? -z : z;
+    key = (back ? -z : z) + (color || '');
   let q = sheets.get(key);
   if (q) return q;
   if (sheets.size > 60) sheets.clear();
@@ -25,10 +28,15 @@ export function peopleSprites(size, back) {
     g.fillStyle = '#32102a';
     g.fillRect(6.5, 23, 2.8, 7);
     g.fillRect(10.7, 23, 2.8, 7);
-    g.fillStyle = COATS[i % 8];
+    g.fillStyle = color || COATS[i % 8];
     g.beginPath();
     g.roundRect(4, 11, 12, 14, 5);
     g.fill();
+    if (color) {
+      g.fillStyle = i % 2 ? '#fff5' : '#32102a44';
+      g.fillRect(4, 15 + i % 4, 12, 2);
+      if (i % 3 === 0) g.fillRect(9, 12, 2, 12);
+    }
     g.fillStyle = SKIN[(i * 7 + (i >> 3)) % 4];
     g.beginPath();
     g.arc(10, 7, 4.6, 0, 7);
@@ -58,8 +66,7 @@ export function drawSeated(g, x, y, a, k, hop) {
     hop = 0;
     g.globalAlpha = 0.42;
   }
-  const q = peopleSprites(a, true),
-    m = q[Math.floor(noise(k * 1.7 + 3) * 24)];
+  const q = peopleSprites(a, true, groupOf(k)?.color), m = q[look(k)];
   g.drawImage(m, 0, 0, m.width, m.height * 0.78, x - a / 2, y - a * 1.13 - hop, a, a * 1.17);
   g.globalAlpha = 1;
 }

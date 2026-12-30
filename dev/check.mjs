@@ -122,7 +122,8 @@ async function forecast(page, guess) {
   await page.click('#exact .go');
   await page.waitForFunction(n => document.getElementById('signNum').textContent === n, guess.toLocaleString('en-US'));
 }
-const landed = page => page.waitForSelector('.landed #next');
+// A full two-beat jackpot also plays the takeoff and return under parallel browser load.
+const landed = page => page.waitForSelector('.landed #next', { timeout: 45000 });
 
 // Free play works from the packed catalog, and from whole rows when the database has no packed catalog yet.
 const stories = [
@@ -417,6 +418,7 @@ const stories = [
 // Within a launch everyone must stay one size, in every frame from the first guest to the result. Only the camera may zoom, and it moves everything.
 const crowds = [
   [20, 2000],
+  [100, 2000],
   [300, 30000],
   [100000, 250000],
   [3000, 14],
@@ -485,7 +487,7 @@ const crowds = [
     if (guess === 100000) {
       await page.waitForSelector('#lamps.beyond');
       await shot('overshoot');
-    } else if (count > guess && (guess === 300 || guess === 20)) {
+    } else if (count > guess && (guess === 300 || guess === 100 || guess === 20)) {
       await page.waitForFunction(() => window.testScene.burstAt != null);
       await page.waitForTimeout(220);
       await shot('spill');

@@ -92,7 +92,12 @@ export function drawVenue(t) {
       if (k < fill) {
         const fresh = scene.moving && k > fill - 1 - Math.max(3, P.N * 0.03);
         const hop = fresh ? a * 0.22 * Math.abs(Math.sin(t / 60 + i)) : bob * Math.abs(Math.sin(t / 150 + i * 2.1));
-        drawSeated(ctx, X, y, a, i, hop + wave(t, X / P.w + 0.5, a));
+        const id = Math.floor(k * n / P.N);
+        const age = t - (scene.arrivals?.[id] ?? -Infinity);
+        const progress = scene.last === 2 ? 1 : clamp(age / (200 + (X + w / 2) * 0.55), 0, 1);
+        const remaining = (1 - progress) ** 2;
+        drawSeated(ctx, X - (X + w / 2) * remaining, y * (1 - remaining) - a * 0.12 * remaining,
+          a, id, hop + wave(t, X / P.w + 0.5, a));
       }
       if (ty === 0 || a > 9) {
         rect(X - a * 0.36, y - a * 0.5, a * 0.72, a * 0.42, K.seat, a * 0.14);

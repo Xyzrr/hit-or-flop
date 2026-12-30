@@ -1,3 +1,4 @@
+import { languageGroups } from './languages.js';
 import { setMarquee, lightMarquee } from './marquee.js';
 import { dayNumber, isDone, play, resultMood, saved, sendGuesses, setMode, store } from './state.js';
 import { $, bodyClass, calm, view, wait } from './dom.js';
@@ -16,6 +17,8 @@ export async function commit() {
   const my = ++play.token;
   play.page.stop();
   play.outcome = outcome(play.guess, play.game.count);
+  scene.groups = languageGroups(play.game.facts?.langs, play.outcome.count);
+  scene.arrivals = new Float64Array(play.outcome.count);
   play.startedAt = performance.now();
   play.run.g.push(play.guess);
   if (play.free) saved.free.g = [...play.run.g];
@@ -75,6 +78,7 @@ export async function commit() {
 }
 
 export const showCount = v => {
+  if (scene.arrivals && v > scene.count) scene.arrivals.fill(performance.now(), scene.count, v);
   scene.count = v;
   if (play.mode === 'launch') lightMarquee(v, false);
   const t = num(v);
@@ -129,6 +133,8 @@ function climb(my, steps) {
     h1 = height(x.to);
     dur = any ? 0.6 + (h1 - h0) * 3.5 : 0.3;
     wait = travel + 0.25;
+    // Space the rush out so late groups have time to cross the screen.
+    if (x.to - x.from > 40) dur = Math.max(dur, 1.65);
     scene.walk = any ? { from: x.from, n: x.to - x.from, dur, travel } : null;
     scene.step = -wait / dur;
     showWhen(x.label);
@@ -170,7 +176,8 @@ function climb(my, steps) {
       const pace = play.guess >= 10 && rise > 0.08 ? 0.42 + 0.58 * Math.min(1, distance / 0.045) : 1;
       p = Math.min(1, p + speed * pace * dt / dur);
       scene.step = p;
-      const s1 = h0 + rise * p;
+      const x = steps[i];
+      const s1 = x.to - x.from > 40 ? height(x.from + (x.to - x.from) * p * p) : h0 + rise * p;
       v = (s1 - s) / dt;
       s = s1;
       scene.moving = rise > 0;
@@ -185,7 +192,7 @@ function climb(my, steps) {
             if (play.outcome.tier === 0) {
               scene.lit = 0;
               if (!play.outcome.low) Sound.cricket();
-            } else ended = 0.45;
+            } else if (!play.outcome.low) ended = 0.45;
           }
           if (!play.guess && !play.outcome.count) ended = 2.1;
           if (play.outcome.exact && scene.count < play.guess) {
