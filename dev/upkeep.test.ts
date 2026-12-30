@@ -1,4 +1,4 @@
-import { breakdown } from '../convex/languages';
+import { breakdown, lifetime } from '../convex/languages';
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { api, internal } from '../convex/_generated/api';
@@ -249,12 +249,27 @@ test('language backfill covers older answers, preserves scoring and skips recent
     await ctx.db.insert('answers', { app: '123', ...row('123', 10).answer });
   });
   expect(await t.query(internal.languages.pending, {})).toEqual(['123']);
-  const languages = ['english', 'schinese', 'english'];
-  const data = breakdown(languages);
-  expect(data.sample).toBe(3);
+  const data = breakdown(new Map([['english', 2], ['schinese', 1]]));
+  expect(data.total).toBe(3);
   expect(data.langs.map(x => x.name)).toEqual(['English', 'Simplified Chinese']);
   expect(data.langs[0].share).toBeCloseTo(66.67);
-  await t.mutation(internal.languages.save, { rows: [{ app: '123', languages }] });
+  await t.mutation(internal.languages.save, { rows: [{ app: '123', result: data }] });
   expect(await t.query(internal.languages.pending, {})).toEqual([]);
-  expect(await t.run(ctx => ctx.db.query('answers').first())).toMatchObject({ n: 10, languageSample: 3, langs: data.langs });
+  expect(await t.run(ctx => ctx.db.query('answers').first())).toMatchObject({ n: 10, languageTotal: 3, langs: data.langs });
+});
+
+test('lifetime languages require complete pages and count overlapping reviews once', async () => {
+  const review = (recommendationid: string, language = 'english') => ({ recommendationid, language });
+  const first = { query_summary: { total_reviews: 3 }, reviews: [review('1'), review('2')], cursor: 'more' };
+  expect(await lifetime(async () => first)).toBeNull();
+  const result = await lifetime(async (_, cursor) => cursor ? { reviews: [review('2'), review('3', 'german')] } : first);
+  expect(result?.total).toBe(3);
+  expect(result?.langs[1].share).toBeCloseTo(33.33);
+});
+
+test('large games use lifetime counts with the unqueried tail in Other', async () => {
+  const totals = new Map([['all', 5000], ['english', 3000], ['schinese', 1100], ['russian', 600]]);
+  const result = await lifetime(async code => ({ query_summary: { total_reviews: totals.get(code) } }));
+  expect(result?.langs.map(x => x.share)).toEqual([60, 22, 12, 6]);
+  expect(result?.langs[3].name).toBe('Other');
 });

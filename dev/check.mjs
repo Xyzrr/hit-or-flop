@@ -129,6 +129,7 @@ const stories = [
   ...['free', 'free-old'].map(name => [
     name,
     async ({ page, server, shot }) => {
+      const useLifetime = name === 'free';
       const genres = i => [i === 3 ? 'Action' : 'Strategy'], out = i => i === 4 ? 'Jan 1, 2020' : 'Dec 20, 2026';
       const reviews = app => [20, 500, 5000][Number(app) % 3];
       // A small paginated catalog, including games with Windows-only demos.
@@ -153,7 +154,7 @@ const stories = [
           const i = Number(args.app) - 800000, { name, art, price } = games[i];
           return success({ app: args.app, game: { name, art, price, demo: games[i].demo }, os: ['windows', 'mac', 'linux'], demo: i ? String(900000 + i) : null, genres: genres(i),
             out: out(i), dev: 'Studio', pub: 'Studio', shots: [], features: [],
-            pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80, languageSample: 4, langs: [{ name: 'Korean', share: 75 }, { name: 'English', share: 25 }] } });
+            pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80, ...(useLifetime ? { languageTotal: 400 } : { languageSample: 4 }), langs: [{ name: 'Korean', share: 75 }, { name: 'English', share: 25 }] } });
         }
         await route.continue();
       });
@@ -184,6 +185,7 @@ const stories = [
         await forecast(page, reviews(first[i]));
         await page.click('#go');
         await landed(page);
+        assert.match(await text(page, 'languages'), name === 'free' ? /Lifetime/ : /Latest 4 reviews/);
         const segments = page.locator('#languages .language-bar i');
         assert.deepEqual(await segments.evaluateAll(nodes => nodes.map(n => n.style.flexGrow)), ['75', '25']);
         assert.match(await text(page, 'languages'), /Korean\s*75%/);

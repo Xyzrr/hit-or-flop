@@ -88,7 +88,7 @@ export const Data = (() => {
       shots: p.shots.filter(sizes => !sizes.some(Skip.has)),
       video: [p.video, p.poster].some(Skip.has) ? null : p.video,
       poster: p.poster,
-      facts: { pct, play, week, now, langs: p.answer.langs, languageSample: p.answer.languageSample, guesses, history: p.history },
+      facts: { pct, play, week, now, langs: p.answer.langs, languageSample: p.answer.languageSample, languageTotal: p.answer.languageTotal, guesses, history: p.history },
     };
   }
   // { day, number, games }, or an error if today can't be played.

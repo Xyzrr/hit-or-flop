@@ -61,16 +61,17 @@ function drawChart(o, rv) {
   e.ariaLabel = `You said ${num(o.guess)}. ${o.how} ${comparison.innerText}`;
 }
 
-function showLanguages({ langs, languageSample }) {
+function showLanguages({ langs, languageSample, languageTotal }) {
   const chart = $('languages');
   chart.replaceChildren();
   if (!langs?.length) return;
   const title = el('div', 'ends');
   title.append(el('b', '', 'Review languages'));
-  if (languageSample) title.append(el('span', '', languageSample === 1 ? 'Latest review' : `Latest ${languageSample} reviews`));
+  if (languageTotal) title.append(el('span', '', 'Lifetime'));
+  else if (languageSample) title.append(el('span', '', languageSample === 1 ? 'Latest review' : `Latest ${languageSample} reviews`));
   chart.append(title);
 
-  const rows = [...langs].sort((a, b) => b.share - a.share);
+  const rows = [...langs].sort((a, b) => (a.name === 'Other') - (b.name === 'Other') || b.share - a.share);
   if (rows.length > 4) {
     const rest = rows.splice(3);
     rows.push({ name: 'Other', share: rest.reduce((sum, x) => sum + x.share, 0) });
