@@ -7,7 +7,7 @@
     "seed": "node seed.mjs",
     "dev": "convex dev",
     "build": "node build.mjs",
-    "preview": "node dev/server.mjs",
+    "preview": "node --watch dev/server.mjs",
     "check": "node dev/check.mjs"
   },
   "dependencies": {
