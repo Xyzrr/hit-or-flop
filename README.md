@@ -8,12 +8,27 @@ Guess how many Steam reviews a game got. Six games a day, the same for everyone.
 | File in `site/` | What it does |
 |---|---|
 | `index.html`, `style.css` | The page and its styles |
-| `data.js` | Loads today's games and sends guesses |
-| `app.js` | Start screen, forecast, launch night, results, recap, dares, saved progress |
+| `app.js` | Starts everything: today's games, the keyboard, dares, a new day |
+| `state.js` | What's on screen now, and what's remembered between visits |
+| `layout.js` | Where everything goes on each screen, and the camera |
+| `home.js`, `forecast.js`, `launch.js`, `result.js`, `recap.js` | One file per screen, in the order you see them |
+| `history.js` | Splits a game's review history into launch night's two beats |
 | `rules.js` | The scale, the six tiers and their points, dare codes |
+| `data.js` | Loads today's games and sends guesses |
 | `steam.js`, `about.js` | The Steam page, its trailer and its full description |
-| `world.js`, `sound.js` | The drawings and the sounds, all made in code |
-| `crowd.js` | The big crowds, in WebGL. Everyone in a launch is one size, and overflow fills the floor and stops: the counter carries the rest |
+| `skip.js` | Pictures and clips not to show, because they give the answer away |
+| `sound.js` | The sounds, all made in code |
+| `dom.js` | Small helpers |
+
+| File in `site/world/` | What it draws |
+|---|---|
+| `world.js` | The whole scene, and the camera's moves |
+| `canvas.js` | The canvas, what's happening in the scene, and ways to draw |
+| `venue.js`, `seats.js`, `people.js` | The five venues, who sits where, and the people |
+| `street.js`, `crowd.js` | People walking in and overflow. Big crowds are drawn in WebGL |
+| `effects.js` | Confetti, fireworks and smoke |
+
+Within a launch everyone is one size. Only the camera may change how big people look, and it moves the whole scene.
 
 Progress is saved in the browser under `flopcast`. Progress from before Flopcast stays under `hit-or-flop-site`, and only its player id is reused.
 
@@ -51,18 +66,29 @@ The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because
 
 `covers` are for games whose Steam header hints at what happened after launch, such as an update banner. Each line is `{ app, replace }`, and the site shows that screenshot instead, with the game's name on the venue's screen.
 
-`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `app.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. Guests walk in from the left. A game without one still works, but its launch night plays as one beat with no label.
+`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `history.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If the first period can't be called the first week, it plays as one beat with no label. Guests walk in from the left. A game without one still works, but its launch night plays as one beat with no label.
 
 `ai` guesses are marked `source: "ai"` and drop out of a game's chart once it has 30 human ones. `npx convex run guesses:removeAi` takes them out.
 
-## Run it
+## Make a change
 
     npm install
-    npx convex dev     # connect a Convex deployment; leave running
-    npm run build      # point site/ at that deployment
-    python3 -m http.server 5190 --bind 127.0.0.1 --directory site
+    npm run preview    # http://127.0.0.1:5190, reloads when you save
+    npm run check      # plays the whole game, muted, in about 45 seconds
 
-If you have the data files, put them next to `package.json` and run `npm run seed` before opening the site.
+The preview uses real games, copied from days that have started on the live site and kept in `.preview/`, which stays out of Git. It only reads from the live site, and nothing played in it is saved there. `/dev` has a link to every screen and a reset. `dev/states.js` lists what you can put in the address, such as `/?guess=300&count=30000&show=launch`.
+
+The check needs its test browsers once: `npx playwright install chromium webkit`. Its screenshots go in `.preview/shots/`.
+
+Match the checking to the change:
+
+- **How something looks or sounds:** look at the screens it touches in the preview, run `npm run check`, and push.
+- **Rules, scoring, dare links or saved progress:** also try saves and links made before the change. People have both.
+- **The database:** try it on a separate Convex deployment first, back up the live one, and load a few rows before the rest.
+
+A push to `main` puts `site/` live in under a minute. Changes in `convex/` need `npx convex deploy` as well.
+
+To run the site against a Convex deployment of your own, use `npx convex dev`, then `npm run build`, and serve `site/`.
 
 ## Third-party software
 

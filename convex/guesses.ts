@@ -33,7 +33,7 @@ export const save = mutation({
 const ENOUGH_HUMANS = 30;
 // The newest rows read per game: each kind of human row (marked, and unmarked from before there was a mark), and AI rows.
 const MOST_READ = 1000;
-// Where each bar starts: every third stop of the site's slider, so the bars are evenly spaced on it. Keep in step with BARS in site/app.js.
+// Where each bar starts: every third stop of the site's slider, so the bars are evenly spaced on it. Keep in step with BARS in site/result.js.
 const BARS = [0, 15, 30, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000, 120000];
 
 // How many guesses fall in each bar. The player asking is left out, because the site adds their guess itself.

@@ -1,0 +1,268 @@
+import { dayNumber, isDone, play, saved, sendGuesses, setMode, store } from './state.js';
+import { $, bodyClass, calm, view, wait } from './dom.js';
+import { Sound } from './sound.js';
+import { height, num, outcome, valueAt } from './rules.js';
+import { land } from './result.js';
+import { camera, scene } from './world/canvas.js';
+import { boxes, cameraNow, showTotal } from './layout.js';
+import { World } from './world/world.js';
+import { beats } from './history.js';
+import { Effects } from './world/effects.js';
+
+export async function commit() {
+  if (play.mode !== 'read' || play.guess == null || bodyClass.contains('stamped')) return;
+  Sound.wake();
+  const my = ++play.token;
+  play.outcome = outcome(play.guess, play.game.count);
+  play.startedAt = performance.now();
+  play.page.stop();
+  play.run.g.push(play.guess);
+  saved.g = [...play.run.g];
+  saved.unsent.push({ app: play.game.id, reviews: play.guess });
+  if (isDone()) {
+    const t = dayNumber();
+    saved.streak = saved.last === t - 1 ? saved.streak + 1 : 1;
+    saved.last = t;
+  }
+  if (play.outcome.jackpot) saved.exact.push({ n: play.outcome.count, day: dayNumber() });
+  store();
+  sendGuesses();
+  document.activeElement?.blur();
+  $('ink').firstChild.textContent = num(play.guess);
+  $('commit').className = '';
+  $('sr').textContent = 'Launch night.';
+  if (calm) {
+    land();
+    return;
+  }
+  bodyClass.add('stamped');
+  Sound.stamp();
+  $('file').classList.add('jolt');
+  await wait(680);
+  $('file').classList.remove('jolt');
+  if (my !== play.token) return;
+  setMode('launch');
+  bodyClass.add('stamped');
+  void $('file').offsetWidth;
+  bodyClass.add('away');
+  scene.count = 0;
+  showWhen('');
+  showLiked(null);
+  showCount(0);
+  showTotal();
+  boxes();
+  World.live(true);
+  World.go(cameraNow(), 1000);
+  await wait(1150);
+  if (my !== play.token) return;
+  Sound.doors();
+  await wait(560);
+  if (my !== play.token) return;
+  climb(my);
+}
+
+export const showCount = v => {
+  scene.count = v;
+  const t = num(v);
+  $('count').textContent = t;
+  $('big').style.setProperty('--len', Math.max(3, t.length));
+  $('unit').textContent = v === 1 ? 'review' : 'reviews';
+};
+
+export const showLiked = p => {
+  scene.pct = p == null ? 1 : p / 100;
+  const e = $('mood');
+  e.hidden = p == null;
+  if (p != null) e.lastChild.textContent = p + '%';
+};
+
+const showWhen = t => {
+  const e = $('when');
+  e.textContent = t;
+  e.className = '';
+  void e.offsetWidth;
+  e.className = 'pop' + (t.length > 12 ? ' long' : '');
+};
+
+function climb(my) {
+  const steps = beats(play.game, play.outcome.count),
+    mark = height(play.guess);
+  let i = -1,
+    p = 0,
+    s = 0,
+    h0 = 0,
+    h1 = 0,
+    dur = 0,
+    wait = 0,
+    last = performance.now(),
+    beat = 0,
+    step = 0,
+    over = false,
+    ended = 0,
+    lull = 0;
+  Sound.motorOn();
+  // The path is empty before each beat, for as long either way, so the pause gives nothing away. How thick the crowd is when it comes into view does.
+  const travel = view.phone ? 0.8 : 1.05;
+  const begin = () => {
+    const x = steps[++i],
+      any = x.to > x.from;
+    scene.last = i === steps.length - 1 ? 1 : 0;
+    p = 0;
+    h0 = height(x.from);
+    h1 = height(x.to);
+    dur = any ? 0.6 + (h1 - h0) * 2.5 : 0.3;
+    wait = travel + 0.25;
+    scene.walk = any ? { from: x.from, n: x.to - x.from, dur, travel } : null;
+    scene.step = -wait / dur;
+    showWhen(x.label);
+    if (i) Sound.bell();
+    else showLiked(null);
+    if (any) Sound.walk(x.to - x.from);
+  };
+  begin();
+  setTimeout(() => {
+    if (my === play.token) scene.lit = 1;
+  }, 420);
+  const frame = t => {
+    if (my !== play.token) {
+      Sound.motorOff();
+      return;
+    }
+    const dt = Math.min(0.034, (t - last) / 1000);
+    last = t;
+    let v = 0;
+    if (ended) {
+      scene.moving = false;
+      if ((ended -= dt) <= 0) {
+        Sound.motorOff();
+        return play.outcome.jackpot ? jackpot(my) : land();
+      }
+    } else if (wait > 0) {
+      scene.moving = false;
+      if ((wait -= dt) <= 0 && steps[i].to > steps[i].from) Sound.surge();
+      scene.step = -Math.max(0, wait) / dur;
+    } else if (lull > 0) {
+      scene.moving = false;
+      if ((lull -= dt) <= 0) begin();
+    } else {
+      let q = dt / Math.max(0.02, dur);
+      const d = mark - s,
+        rise = h1 - h0;
+      if (rise > 0 && d > -0.004 && d < 0.022) q = Math.min(q, (0.07 * dt) / rise);
+      if (rise > 0 && p > 0.85 && rise > 0.05) q *= 0.45;
+      p = Math.min(1, p + q);
+      scene.step = p;
+      const s1 = h0 + rise * p;
+      v = (s1 - s) / dt;
+      s = s1;
+      scene.moving = rise > 0;
+      if (p >= 0.5 || h1 === h0) showLiked(steps[i].pct);
+      if (p >= 1) {
+        if (i === steps.length - 1) {
+          ended = 0.9;
+          Sound.hush();
+        } else {
+          lull = 1.15;
+          Sound.hush();
+          Sound.cricket();
+        }
+      }
+    }
+    const x = steps[i],
+      val = ended
+        ? play.outcome.count
+        : s >= h1 - 1e-9 && p >= 1
+          ? x.to
+          : Math.max(scene.count, Math.min(x.to, Math.floor(valueAt(s) + 1e-6)));
+    if (val !== scene.count) showCount(val);
+    if (s * 26 > step + 1) {
+      step = Math.floor(s * 26);
+      Sound.count(s);
+    }
+    Sound.motor(Math.min(1, v / 0.36));
+    const d = mark - s,
+      ov = val - play.guess;
+    if (!scene.burst && ov > 6 && outcome(play.guess, val).tier < 4) burst();
+    else if (!over && ov > 0) {
+      over = true;
+      Sound.whoosh();
+    }
+    if (Math.abs(d) < 0.1 && !scene.burst && t - beat > (Math.abs(d) < 0.04 ? 430 : 620)) {
+      beat = t;
+      Sound.heart(0.55);
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function burst() {
+  scene.burst = true;
+  scene.shake = 16;
+  Sound.burst();
+  const b = World.venue();
+  Effects.smoke(b.x + b.w, camera.g - b.h * 0.35, 26);
+  Effects.smoke(b.x, camera.g - b.h * 0.35, 14);
+}
+
+// The exact review count, on a game with 100 or more. The whole party takes off.
+async function jackpot(my) {
+  scene.party = true;
+  await wait(500);
+  if (my !== play.token) return;
+  Sound.heart(0.9);
+  await wait(700);
+  if (my !== play.token) return;
+  showCount(play.outcome.count);
+  scene.flame = true;
+  Sound.land[5]();
+  Sound.whoosh();
+  const C = camera,
+    gx = C.vx,
+    b0 = C.vx;
+  for (let i = 0; i < 9; i++) setTimeout(() => my === play.token && Effects.smoke(gx, C.g, 16), i * 130);
+  const anim = (ms, f) =>
+    new Promise(res => {
+      const t0 = performance.now(),
+        go = () => {
+          if (my !== play.token) return res();
+          const k = Math.min(1, (performance.now() - t0) / ms);
+          f(k);
+          k < 1 ? requestAnimationFrame(go) : res();
+        };
+      go();
+    });
+  await anim(1250, k => {
+    C.vx = b0 + (Math.random() - 0.5) * 7;
+    C.up = 2;
+  });
+  if (my !== play.token) return;
+  C.vx = b0;
+  await anim(1500, k => (C.up = 2 + view.height * 1.5 * k ** 3));
+  if (my !== play.token) return;
+  $('panel').style.visibility = 'hidden';
+  $('jack').firstChild.textContent = num(play.outcome.count);
+  $('jack').className = 'on';
+  Effects.fireworks(view.width / 2, view.height * 0.16);
+  await wait(3000);
+  $('panel').style.visibility = '';
+  if (my !== play.token) return;
+  $('jack').className = '';
+  await anim(1000, k => (C.up = view.height * 1.5 * (1 - k) ** 2));
+  if (my !== play.token) return;
+  C.up = 0;
+  Sound.stamp();
+  Effects.smoke(gx, C.g, 30);
+  land();
+}
+
+export const skip = () => {
+  if (play.mode === 'launch' && performance.now() - play.startedAt > 900) {
+    $('panel').style.visibility = '';
+    land();
+  }
+};
+
+addEventListener('pointerdown', e => {
+  if (!e.target.closest?.('#mute')) skip();
+});

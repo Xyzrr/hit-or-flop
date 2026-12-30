@@ -1,0 +1,201 @@
+import { TOP, height, num, outcome } from './rules.js';
+import { $, calm, clamp, el, view, wait } from './dom.js';
+import { play, setMode, total } from './state.js';
+import { MONTHS, historyOf } from './history.js';
+import { Sound } from './sound.js';
+import { camera, scene } from './world/canvas.js';
+import { showCount, showLiked } from './launch.js';
+import { boxes, cameraNow, closeUp, showTotal } from './layout.js';
+import { SteamPage } from './steam.js';
+import { World } from './world/world.js';
+import { Effects } from './world/effects.js';
+import { readPage } from './forecast.js';
+import { recap } from './recap.js';
+
+// The result, on the same scale as the slider: where everyone's guesses fell, the real count, your handle where you left it, and the gap between.
+// The bars are the ones guesses:histogram counts. It goes on past the top, so whatever is there joins the last bar.
+const BARS = [0, 15, 30, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000, TOP];
+
+function drawChart(o, rv) {
+  const e = $('how'),
+    pc = v => Math.min(1, height(v)) * 100,
+    a = pc(o.guess),
+    b = pc(o.count),
+    G = play.facts[play.game.id]?.guesses,
+    bars = BARS.slice(0, -1).map((_, i, a) => (G?.bars ?? []).slice(i, i < a.length - 1 ? i + 1 : undefined).reduce((x, y) => x + y, 0)),
+    top = Math.max(4, ...bars),
+    all = bars.reduce((x, y) => x + y, 0),
+    add = (tag, c, css, t) => {
+      const x = el(tag, c, t);
+      Object.assign(x.style, css);
+      e.append(x);
+      return x;
+    };
+  e.innerHTML = '';
+  bars.forEach((n, i) => {
+    if (n) add('s', '', { left: pc(BARS[i]) + '%', width: `calc(${pc(BARS[i + 1]) - pc(BARS[i])}% - 2px)`, height: (n / top) * 40 + 'px' });
+  });
+  if (all) add('small', '', {}, `${num(all)} guess${all === 1 ? '' : 'es'}`);
+  add('u', '', { left: Math.min(a, b) + '%', width: Math.abs(a - b) + '%' });
+  add('i', 'real', { left: b + '%' });
+  const mark = (c, p, t) => {
+    const m = add('i', c, { left: p + '%' }),
+      l = el('span', '', t);
+    l.style.translate = `-${clamp(p, 0, 100)}% 0`;
+    m.append(l);
+  };
+  if (rv) mark('pal', pc(rv.guess), `${(play.rival.name || 'Friend').slice(0, 10)} ${num(rv.guess)}`);
+  mark('mine', a, `You ${num(o.guess)}`);
+  e.ariaLabel = `You said ${num(o.guess)}. ${o.how}`;
+}
+
+// The numbers behind the launch. Sales use the site's rule of thumb: 30 to 50 copies for each review, sold at 60% of full price on average, before Steam's cut.
+function showFacts(g, n) {
+  const F = play.facts[g.id] || {},
+    H = historyOf(g.id),
+    e = $('stats'),
+    price = parseFloat(String(g.price).replace(/[^0-9.]/g, '')) || 0,
+    short = v => (v >= 1e6 ? +(v / 1e6).toPrecision(2) + 'M' : v >= 1e3 ? +(v / 1e3).toPrecision(2) + 'k' : num(+v.toPrecision(2))),
+    range = (a, b, u = '') => `~${u}${short(a)}–${u}${short(b)}`,
+    L = n ? [[range(n * 30, n * 50), 'copies sold']] : [];
+  if (price && n) L.push([range(n * 18 * price, n * 30 * price, '$'), 'revenue']);
+  const wk =
+    F.week ??
+    (H?.by === 'week' && g.out && H.from === new Date(Date.parse(g.out + ' UTC') || 0).toISOString().slice(0, 10)
+      ? Math.round((H.n[0] / H.sum) * 100)
+      : null);
+  if (wk != null) L.push([wk + '%', 'in week one']);
+  if (F.play != null) L.push([F.play < 1 ? Math.round(F.play * 60) + ' min' : F.play + ' hrs', 'typical playtime']);
+  if (F.now != null) L.push([num(F.now), 'playing now']);
+  e.innerHTML = '';
+  for (const [v, l] of L) {
+    const d = el('div');
+    d.append(el('b', '', v), el('span', '', l));
+    e.append(d);
+  }
+  const c = $('past');
+  c.innerHTML = '';
+  if (!H) return;
+  const m = Math.max(...H.n),
+    day = k => {
+      const d = new Date(H.from),
+        w = H.by === 'week';
+      w ? d.setUTCDate(d.getUTCDate() + k * 7) : d.setUTCMonth(d.getUTCMonth() + k);
+      return `${MONTHS[d.getUTCMonth()]} ${w ? d.getUTCDate() + ', ' : ''}${d.getUTCFullYear()}`;
+    };
+  const bars = el('div', 'bars');
+  H.n.forEach((x, i) => {
+    const b = el('i');
+    b.style.height = x ? Math.max(2, (x / m) * 38) + 'px' : '0';
+    b.style.setProperty('--up', x ? (H.up[i] / x) * 100 + '%' : '0%');
+    bars.append(b);
+  });
+  const k = el('div', 'ends');
+  k.append(el('span', '', day(0)), el('span', '', `reviews per ${H.by}`), el('span', '', day(H.n.length - 1)));
+  c.append(bars, k);
+  bars.ariaHidden = 'true';
+}
+
+export function land() {
+  const my = ++play.token,
+    o = play.outcome,
+    first = play.mode !== 'result',
+    i = play.run.i;
+  Sound.motorOff();
+  setMode('result');
+  $('jack').className = '';
+  scene.flame = false;
+  scene.moving = false;
+  camera.up = 0;
+  play.page.reveal();
+  showCount(o.count);
+  scene.seats = o.guess;
+  scene.last = 2;
+  scene.res = closeUp(o);
+  if (o.low && o.tier < 4) scene.burst = true;
+  $('signNum').textContent = num(o.guess);
+  scene.balloon = !o.low && o.tier < 3;
+  scene.walk = null;
+  $('tier').textContent = o.jackpot ? 'Called it exactly' : o.name;
+  $('pay').textContent = `+${o.pts}`;
+  const rv = play.rival ? outcome(play.rival.guesses[i], o.count) : null;
+  drawChart(o, rv);
+  showLiked(play.facts[play.game.id]?.pct ?? null);
+  showFacts(play.game, o.count);
+  $('next').textContent = play.run.g.length >= 6 ? 'See your score' : 'Next game';
+  $('steam').href = SteamPage.url(play.game);
+  scene.party = o.tier >= 4;
+  scene.lit = 1;
+  showTotal();
+  boxes();
+  World.go(cameraNow(), calm || !first ? 0 : scene.res > 1 ? 1000 : view.phone ? 450 : 0);
+  World.live(!calm);
+  $('sr').textContent = `${num(o.count)} reviews. You forecast ${num(o.guess)}. ${o.how} ${o.name}, ${o.pts} points.`;
+  $('next').focus({ preventScroll: true });
+  if (!first) return;
+  tally(o.pts, my);
+  if (calm) return;
+  if (!o.jackpot) Sound.land[o.tier]();
+  if (o.tier < 2 && !o.low) {
+    const go = t0 => {
+      const t = performance.now() - t0;
+      if (my !== play.token || t > 5200) {
+        scene.tumbleweed = null;
+        return;
+      }
+      scene.tumbleweed = view.width + 30 - ((view.width + 80) * t) / 5200;
+      requestAnimationFrame(() => go(t0));
+    };
+    go(performance.now() + 700);
+  }
+  setTimeout(
+    () => {
+      if (my !== play.token) return;
+      const b = World.venue(),
+        n = [1, 3, 8, 18, 44, 130][o.tier];
+      if (o.tier === 5) {
+        Effects.fireworks(view.width / 2, 80);
+        Effects.confetti(n, view.width / 2, -20, view.width);
+      } else if (o.tier > 2) Effects.confetti(n, b.x + b.w / 2, Math.max(20, b.top - 60), b.w * 0.7);
+    },
+    o.jackpot ? 100 : 350,
+  );
+}
+
+const onward = () => {
+  play.run.i++;
+  readPage();
+};
+
+$('next').onclick = () => {
+  if (play.mode !== 'result') return;
+  Sound.wake();
+  play.run.g.length >= 6 ? recap() : onward();
+};
+
+async function tally(d, my) {
+  const a = total(1);
+  if (calm || !d) return showTotal(a + d);
+  await wait(500);
+  if (my !== play.token) return;
+  const t0 = performance.now(),
+    ms = 300 + d * 6;
+  let last = a;
+  $('total').className = 'pop';
+  const go = () => {
+    if (my !== play.token) return;
+    const k = Math.min(1, (performance.now() - t0) / ms),
+      v = Math.round(a + d * (1 - (1 - k) ** 2.2));
+    if (v - last >= 5 || (k === 1 && v !== last)) {
+      last = v;
+      Sound.count(v / 600);
+      showTotal(v);
+    }
+    if (k < 1) requestAnimationFrame(go);
+    else {
+      $('total').className = '';
+      Sound.ding();
+    }
+  };
+  go();
+}

@@ -35,7 +35,7 @@
       const body = await res.json(), value = body.value;
       if (call.path === 'daily:get' && value) {
         app = value.games[index].app;
-        if (friend) history.replaceState(null, '', '#' + Rules.encode(value.number, friend, 'Ana'));
+        if (friend) history.replaceState(null, '', '#' + (await import('/rules.js')).encode(value.number, friend, 'Ana'));
       }
       if (call.path === 'games:page' && value?.app === app) {
         if (count != null) value.answer.n = count;

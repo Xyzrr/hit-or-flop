@@ -1,0 +1,118 @@
+import { camera, ctx, noise, scene } from './canvas.js';
+import { moveFrom } from './world.js';
+import { view } from '../dom.js';
+import { COATS, HAIR, SKIN, drawSeated } from './people.js';
+
+let plan = null;
+let planKey = '';
+
+export function planSeats(n, w, h, cap = 0.36) {
+  const k = [n, Math.round(w), Math.round(h), scene.res].join('|');
+  if (k === planKey || (plan?.n === n && plan.res === scene.res && moveFrom && plan.N > 600)) return plan;
+  planKey = k;
+  const cell = view.width < 700 ? 3.4 : Math.max(4.2, view.width / 300),
+    max = Math.max(100, (w * h) / cell ** 2 / 1.1),
+    N = Math.min(n, Math.floor(max));
+  let a = Math.min(Math.sqrt((w * h) / Math.max(1, N)), h * cap, w * 0.3, camera.ps * 1.3);
+  while (Math.floor(w / a) * Math.floor(h / a) < N) a *= 0.985;
+  let cols = Math.floor(w / a),
+    rows = Math.ceil(N / cols);
+  if (rows > 1 && N / cols < 3) {
+    cols = Math.ceil(N / rows);
+  }
+  const px = Math.min(w / cols, a * 1.35),
+    py = Math.min(h / rows, a * 1.25),
+    X = new Float32Array(N),
+    Y = new Float32Array(N),
+    o = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const row = Math.floor(i / cols),
+      inRow = row === rows - 1 ? N - row * cols : cols;
+    X[i] = ((i % cols) - (inRow - 1) / 2) * px;
+    Y[i] = -row * py;
+    o[i] = row / rows + Math.abs(X[i] / w) * 1.4 + noise(i + (n % 97));
+  } // the first guests sit at the front, in the middle
+  const order = Uint32Array.from(X.keys()).sort((p, q) => o[p] - o[q]),
+    rank = new Uint32Array(N);
+  order.forEach((i, j) => (rank[i] = j));
+  return (plan = {
+    n,
+    N,
+    res: scene.res,
+    a: Math.min(a, px, py * 1.15),
+    py,
+    px,
+    rows,
+    cols,
+    X,
+    Y,
+    order,
+    rank,
+    w,
+    h,
+    still: N > 600 ? newStills(w, h) : null,
+  });
+}
+
+// Past 600 seats, whoever has sat down is stamped on a still picture, so only new arrivals cost anything. Two pictures, so half can bounce while the other half lands.
+function newStills(w, h) {
+  const d = Math.min(devicePixelRatio || 1, 2) * scene.res,
+    pad = 14,
+    mk = () => {
+      const m = document.createElement('canvas');
+      m.width = Math.ceil((w + pad * 2) * d);
+      m.height = Math.ceil((h + pad * 2) * d);
+      const g = m.getContext('2d');
+      g.setTransform(d, 0, 0, d, (w / 2 + pad) * d, (h + pad) * d);
+      return m;
+    };
+  return { pad, seats: mk(), who: [mk(), mk()], done: 0, painted: false, pct: null };
+}
+
+export function drawStill(P, K, fill, w, h, drop, t) {
+  const S0 = P.still,
+    a = P.a,
+    g0 = S0.seats.getContext('2d'),
+    kx = w / P.w,
+    ky = h / P.h,
+    put = (m, dy = 0) =>
+      ctx.drawImage(m, (-P.w / 2 - S0.pad) * kx, (-P.h - S0.pad) * ky - drop - dy, (P.w + S0.pad * 2) * kx, (P.h + S0.pad * 2) * ky);
+  if (!S0.painted) {
+    S0.painted = true;
+    g0.fillStyle = K.seat;
+    for (let i = 0; i < P.N; i++) g0.fillRect(P.X[i] - a * 0.3, P.Y[i] - a * 0.42, a * 0.62, a * 0.34);
+  }
+  if (fill < S0.done || (S0.pct !== scene.pct && scene.pct != null)) {
+    if (fill < S0.done || S0.pct != null || S0.done === 0) {
+      for (const m of S0.who) {
+        const g = m.getContext('2d');
+        g.save();
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, m.width, m.height);
+        g.restore();
+      }
+      S0.done = 0;
+    }
+    S0.pct = scene.pct;
+  }
+  if (fill > S0.done) {
+    const G = S0.who.map(m => m.getContext('2d')),
+      list = P.order.subarray(S0.done, fill);
+    if (a < 4.5) {
+      for (const i of list) {
+        const g = G[i & 1],
+          v = Math.floor(noise(i * 1.7 + 3) * 24),
+          sad = noise(i * 2.3 + 11) > (scene.pct ?? 1);
+        g.globalAlpha = sad ? 0.42 : 1;
+        g.fillStyle = COATS[v % 8];
+        g.fillRect(P.X[i] - a * 0.45, P.Y[i] - a * 0.62, a * 0.9, a * 0.6);
+        g.fillStyle = v % 3 ? HAIR[(v * 5 + (v >> 2)) % 4] : SKIN[v % 4];
+        g.fillRect(P.X[i] - a * 0.3, P.Y[i] - a * 1.05, a * 0.6, a * 0.5);
+      }
+    } else for (const i of list.slice().sort((p, q) => q - p)) drawSeated(G[i & 1], P.X[i], P.Y[i], a * 1.05, i, 0);
+    S0.done = fill;
+  }
+  put(S0.seats);
+  const b = scene.party || scene.moving ? Math.max(1, a * 0.28) : 0;
+  S0.who.forEach((m, q) => put(m, b * Math.abs(Math.sin(t / (scene.party ? 150 : 110) + q * 1.57))));
+}
