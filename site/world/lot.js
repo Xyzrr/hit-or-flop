@@ -1,5 +1,5 @@
 import { camera, ctx, disc, line, noise, rect, scene } from './canvas.js';
-import { groupOf, peopleSprites } from './people.js';
+import { groupOf, look, peopleSprites } from './people.js';
 import { walkers } from './street.js';
 
 // Marker strokes on a scrap of cardboard. Slightly crooked even before the crowd arrives.
@@ -56,7 +56,7 @@ function chair() {
   rect(-8, -24, 19, 2, '#8fe0ea', 1);
   rect(-10, -13, 22, 3, '#5fb0bf', 1);
   if (!scene.count) return;
-  const person = peopleSprites(scene.size, false, groupOf(0)?.color)[Math.floor(noise(0.5) * 24)];
+  const person = peopleSprites(scene.size, false, groupOf(0)?.color)[look(0)];
   ctx.drawImage(person, 0, 0, person.width, person.height * 0.83, -10, -35, 20, 25);
   for (const x of [-4, 3]) line([[x, -11], [x - 1, -4], [x - 3, -4]], '#32102a', 3);
 }

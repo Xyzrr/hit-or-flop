@@ -114,7 +114,7 @@ export function drawStill(P, K, fill, drop, t) {
         g.globalAlpha = sad ? 0.42 : 1;
         g.fillStyle = groupOf(id)?.color || COATS[v % 8];
         g.fillRect(P.X[i] - a * 0.45, P.Y[i] - a * 0.62, a * 0.9, a * 0.6);
-        g.fillStyle = v % 3 ? HAIR[(v * 5 + (v >> 2)) % 4] : SKIN[v % 4];
+        g.fillStyle = i % 3 ? HAIR[(v >> 2) & 3] : SKIN[v & 3];
         g.fillRect(P.X[i] - a * 0.3, P.Y[i] - a * 1.05, a * 0.6, a * 0.5);
       }
     } else for (const i of list.slice().sort((p, q) => q - p)) drawSeated(G[i & 1], P.X[i], P.Y[i], a, Math.floor(P.rank[i] * P.n / P.N), 0);

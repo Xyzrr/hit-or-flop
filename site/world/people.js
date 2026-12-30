@@ -1,3 +1,4 @@
+import { guestLook } from './palette.js';
 import { noise, scene } from './canvas.js';
 
 export const COATS = ['#d92b3a', '#1d6470', '#ffcf3f', '#f08da0', '#4a1140', '#fff1e6', '#8fe0ea', '#b9786f'];
@@ -9,7 +10,7 @@ export const HAIR = ['#2a0a20', '#7a3b22', '#e2a03a', '#4a1140'];
 export let sheets = new Map();
 
 export const groupOf = id => scene.groups?.find(group => id < group.end);
-export const look = id => Math.floor(noise(id + 0.5) * 24);
+export const look = (id, group = groupOf(id)) => guestLook(id, group?.name);
 
 export function peopleSprites(size, back, color) {
   const d = Math.min(devicePixelRatio || 1, 2),
@@ -19,7 +20,7 @@ export function peopleSprites(size, back, color) {
   if (q) return q;
   if (sheets.size > 60) sheets.clear();
   q = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 32; i++) {
     const m = document.createElement('canvas');
     m.width = z;
     m.height = Math.ceil(z * 1.5);
@@ -37,20 +38,20 @@ export function peopleSprites(size, back, color) {
       g.fillRect(4, 15 + i % 4, 12, 2);
       if (i % 3 === 0) g.fillRect(9, 12, 2, 12);
     }
-    g.fillStyle = SKIN[(i * 7 + (i >> 3)) % 4];
+    g.fillStyle = SKIN[i & 3];
     g.beginPath();
     g.arc(10, 7, 4.6, 0, 7);
     g.fill();
-    g.fillStyle = HAIR[(i * 5 + (i >> 2)) % 4];
+    g.fillStyle = HAIR[(i >> 2) & 3];
     g.beginPath();
     back ? g.arc(10, 6.4, 4.9, 0, 7) : g.arc(10, 6.2, 4.8, Math.PI, 0);
     g.fill();
     if (back) {
-      g.fillStyle = SKIN[(i * 7 + (i >> 3)) % 4];
+      g.fillStyle = SKIN[i & 3];
       g.fillRect(8.2, 10, 3.6, 2);
-      g.fillStyle = HAIR[(i * 5 + (i >> 2)) % 4];
+      g.fillStyle = HAIR[(i >> 2) & 3];
     }
-    if (i % 5 === 0) {
+    if (i & 16) {
       g.fillRect(4, 5, 14, 2);
     }
     q.push(m);
@@ -66,7 +67,7 @@ export function drawSeated(g, x, y, a, k, hop) {
     hop = 0;
     g.globalAlpha = 0.42;
   }
-  const q = peopleSprites(a, true, groupOf(k)?.color), m = q[look(k)];
+  const group = groupOf(k), q = peopleSprites(a, true, group?.color), m = q[look(k, group)];
   g.drawImage(m, 0, 0, m.width, m.height * 0.78, x - a / 2, y - a * 1.13 - hop, a, a * 1.17);
   g.globalAlpha = 1;
 }

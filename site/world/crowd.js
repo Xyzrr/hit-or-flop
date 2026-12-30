@@ -28,7 +28,7 @@ void main(){
  coat=vec3(rgb>>16u,(rgb>>8u)&255u,rgb&255u)/255.;
  vec3 S[4]=vec3[4](vec3(.953,.78,.643),vec3(.725,.471,.435),vec3(.486,.29,.22),vec3(.89,.647,.494));
  vec3 K[4]=vec3[4](vec3(.165,.039,.125),vec3(.478,.231,.133),vec3(.886,.627,.227),vec3(.29,.067,.251));
- skin=S[(i*7+(i>>3))%4];hair=K[(i*5+(i>>2))%4];hat=i%5==0?1.:0.;
+ skin=S[i&3];hair=K[(i>>2)&3];hat=(i&16)!=0?1.:0.;
  vec2 p=((guest.xy-vec2(0,w*.75))*scale+offset)/res*2.-1.;
  gl_Position=vec4(p.x,-p.y,0,1);
  px=w*scale;gl_PointSize=px*1.5;

@@ -72,10 +72,10 @@ export function walkers(t, door = venueBox.x, over = 0) {
   const person = (id, x, y, bounce, carrying = false) => {
     const group = groupOf(id), color = group?.color;
     y += camera.g + w * 0.25 - bounce * w * Math.abs(Math.sin(t / 92 + id * 1.9));
-    if (gpu) Crowd.add(x, y, look(id), color);
+    if (gpu) Crowd.add(x, y, look(id, group), color);
     else {
       if (!sheets.has(color)) sheets.set(color, peopleSprites(w, false, color));
-      ctx.drawImage(sheets.get(color)[look(id)], x - w / 2, y - 1.5 * w, w, w * 1.5);
+      ctx.drawImage(sheets.get(color)[look(id, group)], x - w / 2, y - 1.5 * w, w, w * 1.5);
     }
     if (carrying && group?.start === id) flags.push({ x, y, group });
   };
