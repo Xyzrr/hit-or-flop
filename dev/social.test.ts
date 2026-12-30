@@ -56,6 +56,34 @@ test('the group organizer follows ownership, independent of scores and friendshi
   expect(await members()).toMatchObject([{name:'Bob',organizer:true}]);
 });
 
+test('a group link befriends whoever copied it, and nobody else',async()=>{
+  const t=await fixture();
+  const cara={session:'c'.repeat(64),name:'Cara',invite:'4'.repeat(32)}, dan={session:'d'.repeat(64),name:'Dan',invite:'5'.repeat(32)};
+  for(const p of [cara,dan]) await t.mutation(social.register,p);
+  const group=await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});
+  const join=(session:string,from?:string)=>t.mutation(social.join,{session,kind:'group',token:invite,from});
+  const friends=async(p:typeof alice)=>(await t.query(social.board,{session:p.session,day})).rows.filter(r=>!r.self).map(r=>r.name);
+  await join(bob.session);
+  await join(cara.session,bob.invite);
+  await join(cara.session,bob.invite);
+  expect(await friends(cara)).toEqual(['Bob']);
+  expect((await friends(bob)).sort()).toEqual(['Alice','Cara']);
+  expect(await friends(alice)).toEqual(['Bob']);
+  // Your own link, a reset code and a full list still leave you in the group.
+  await join(cara.session,cara.invite);
+  expect(await friends(cara)).toEqual(['Bob']);
+  await t.mutation(social.manage,{session:bob.session,change:{rotate:'6'.repeat(32)}});
+  expect(await join(dan.session,bob.invite)).toBe(group);
+  expect(await friends(dan)).toEqual([]);
+  await t.run(async ctx=>{
+    const a=(await ctx.db.query('profiles').withIndex('invite',q=>q.eq('invite',alice.invite)).unique())!;
+    await ctx.db.patch(a._id,{friends:Array(150).fill(a.friends[0])});
+  });
+  expect(await join(dan.session,alice.invite)).toBe(group);
+  expect(await friends(dan)).toEqual([]);
+  expect((await t.query(social.board,{session:dan.session,day,group})).rows).toHaveLength(4);
+});
+
 test('membership, invite rotation, early scores and guess visibility',async()=>{
   const t = await fixture(), session = bob.session;
   const group = await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});

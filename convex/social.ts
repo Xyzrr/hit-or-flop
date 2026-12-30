@@ -77,9 +77,10 @@ async function limit(ctx: MutationCtx, me: Awaited<ReturnType<typeof user>>) {
   check(burst.count < 20, "Please wait a minute before trying again.");
   await ctx.db.patch(me._id, { burst: { start: burst.start, count: burst.count + 1 } });
 }
+// A group link also carries the invite code of whoever copied it.
 export const join = mutation({
-  args: { ...auth, ...inviteArgs },
-  handler: async (ctx, { session, token, kind }) => {
+  args: { ...auth, ...inviteArgs, from: v.optional(v.string()) },
+  handler: async (ctx, { session, token, kind, from }) => {
     const me = await user(ctx, session);
     await limit(ctx, me);
     if (kind === "friend") {
@@ -99,6 +100,12 @@ export const join = mutation({
       check(me.groups.length < 30 && group.members.length < 100, "Group limit reached.");
       await ctx.db.patch(group._id, { members: [...group.members, me._id] });
       await ctx.db.patch(me._id, { groups: [...me.groups, group._id] });
+    }
+    // An expired code or a full list never stops someone joining the group.
+    const other = from && await friend(ctx, from);
+    if (other && other._id !== me._id && !me.friends.includes(other._id) && me.friends.length < 150 && other.friends.length < 150) {
+      await ctx.db.patch(me._id, { friends: [...me.friends, other._id] });
+      await ctx.db.patch(other._id, { friends: [...other.friends, me._id] });
     }
     return group._id;
   },

@@ -14,8 +14,9 @@ const panel = $('socialBody'), dialog = $('social');
 const text = s => el('p', '', s);
 const title = s => el('h2', '', s);
 const invite = () => {
-  const m = /^#(friend|group)-([a-f0-9]{32})$/.exec(location.hash);
-  return m && { kind: m[1], token: m[2] };
+  // Group links end with the code of whoever copied them. Older ones don't.
+  const m = /^#(friend|group)-([a-f0-9]{32})(?:~([a-f0-9]{32}))?$/.exec(location.hash);
+  return m && { kind: m[1], token: m[2], ...m[1] === 'group' && m[3] && { from: m[3] } };
 };
 function error(e) {
   if (String(e.data).includes('Session expired')) {
@@ -129,8 +130,8 @@ function standings(data, compact = false) {
   }
   return list;
 }
-function share(kind, code) {
-  const url = location.origin + '/#' + kind + '-' + code;
+function share(kind, code, from) {
+  const url = location.origin + '/#' + kind + '-' + code + (from ? '~' + from : '');
   return button(kind === 'group' ? 'Copy group link' : 'Invite friends', async b => {
     try { await navigator.clipboard.writeText(url); b.textContent = 'Invite link copied!'; }
     catch { prompt('Copy your invite link',url); }
@@ -176,15 +177,25 @@ async function show(group) {
   const link = invite();
   const who = session();
   if (link || !who) {
-    const name = link && await client.query(api.preview,link);
+    const [name,sender,mine] = !link ? [] : await Promise.all([
+      client.query(api.preview,{ kind:link.kind, token:link.token }),
+      // Empty for your own link, or if you're already friends.
+      link.from && client.query(api.preview,{ kind:'friend', token:link.from, session:who }),
+      who && link.kind === 'group' && fetchBoard(),
+    ]);
     if (turn !== view) return;
+    const joined = mine && mine.groups.find(g => g.invite === link.token);
+    if (joined && !sender) {
+      history.replaceState(null,'',location.pathname + location.search);
+      return show(joined.id);
+    }
     if (link && !name) return panel.replaceChildren(title('Invitation expired'),text('Ask for a new link.'));
     const field = input('Your display name');
-    const action = !link ? 'Continue as guest' : link.kind === 'group' ? 'Join group' : 'Add friend';
+    const action = !link ? 'Continue as guest' : link.kind === 'group' && !joined ? 'Join group' : 'Add friend';
     const signIn = el('div','saveProfile');
     const guest = el('form','guestProfile');
-    const note = el('p','socialNote','Friends can see your scores.');
-    panel.replaceChildren(title(!link ? (creating ? 'Create a group' : 'Friends') : link.kind === 'friend' ? 'Add ' + name + '?' : 'Join ' + name + '?'));
+    const note = el('p','socialNote',(sender && !joined ? 'You’ll also be friends with ' + sender + '. ' : '') + 'Friends can see your scores.');
+    panel.replaceChildren(title(!link ? (creating ? 'Create a group' : 'Friends') : link.kind === 'friend' || joined ? 'Add ' + (joined ? sender : name) + '?' : 'Join ' + name + '?'));
     if (!who) panel.append(signIn);
     panel.append(guest);
     const proceed = el('button','primary',action);
@@ -260,7 +271,8 @@ function render(data, group) {
   const empty = !club && data.rows.length === 1 && !data.rows[0].done;
   panel.append(heading,empty ? el('p','emptyFriends','Invite friends to compare scores.') : standings(data));
   const actions = el('div','inviteActions');
-  actions.append(share(club ? 'group' : 'friend',club?.invite ?? data.invite));
+  actions.append(share(club ? 'group' : 'friend',club?.invite ?? data.invite,club && data.invite));
+  if (club) actions.append(el('p','socialNote','People who join with your link become your friends too.'));
   if (!data.groups.length) actions.append(create);
   panel.append(actions);
   if (creating && dialog.open) {
@@ -631,7 +643,7 @@ export function refreshRecap() {
           rows.replaceChildren(standings(result,true));
         } else {
           const empty = el('div','emptyBoard');
-          const invite = share(group.id ? 'group' : 'friend',group.invite ?? data.invite);
+          const invite = share(group.id ? 'group' : 'friend',group.invite ?? data.invite,group.id && data.invite);
           if (group.id) invite.textContent = 'Copy invite link';
           empty.append(el('span','',group.id ? 'Only you so far' : 'Compare Daily scores'),invite);
           rows.replaceChildren(empty);

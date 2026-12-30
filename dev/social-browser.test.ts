@@ -50,6 +50,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
       if(!hash) await page.locator('#friends').click();
       await page.getByText('Save your progress').waitFor();
       expect(await page.evaluate(()=>document.activeElement?.id)).toBe('socialBody');
+      if (hash.includes('~')) await page.getByText('You’ll also be friends with Lucia. Friends can see your scores.').waitFor();
       await page.getByText('Continue as guest').click();
       expect(await page.getByText('Friends can see your scores.').count()).toBe(0);
       const displayName = page.getByPlaceholder('Your display name');
@@ -101,8 +102,9 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await a.getByText('Alice (you)').waitFor();
     await a.getByText('Copy group link',{exact:true}).click();
     const url=await a.evaluate(()=>navigator.clipboard.readText());
-    expect(url).toMatch(/\/#group-[a-f0-9]{32}$/);
-    const b=await visit('Bobby',new URL(url).hash);
+    expect(url).toMatch(/\/#group-[a-f0-9]{32}~[a-f0-9]{32}$/);
+    // Links copied before they carried a sender still join the group, without a friendship.
+    const b=await visit('Bobby',new URL(url).hash.split('~')[0]);
     await b.getByText('Alice',{exact:true}).waitFor();
     await a.getByRole('button',{name:'Settings'}).click();
     expect(await a.locator('.settingsSection h3').allTextContents()).toEqual(['Account','Privacy','Group']);
@@ -252,9 +254,17 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await c.getByText('Only you so far').waitFor();
     expect(await c.locator('.fullBoard').isVisible()).toBe(false);
     await c.getByRole('button',{name:'Copy invite link'}).click();
-    expect(await c.evaluate(()=>navigator.clipboard.readText())).toMatch(/#group-[0-9a-f]{32}$/);
+    expect(await c.evaluate(()=>navigator.clipboard.readText())).toMatch(/#group-[0-9a-f]{32}~[0-9a-f]{32}$/);
     for (const name of ['Ella','Finn']) {
       const member=await visit(name,new URL(url).hash);
+      await member.locator('.socialTabs').getByText('Friends',{exact:true}).click();
+      await member.locator('#social .player').getByText('Lucia').waitFor();
+      expect(await member.locator('#social .player').count()).toBe(2);
+      // Opening the link again goes straight to the group.
+      await member.goto(server.url+new URL(url).hash);
+      await member.reload();
+      await member.locator('.socialTabs .selected').filter({hasText:'Cinema club'}).waitFor();
+      expect(new URL(member.url()).hash).toBe('');
       await member.close();
     }
     await b.reload();
@@ -269,6 +279,11 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await b.locator('#social .player b').allTextContents()).toEqual(['Robin (you)','Lucia','Ella','Finn']);
     expect(await b.locator('#social .waiting').allTextContents()).toEqual(['Yet to play','Yet to play']);
     await b.locator('#social .selected').filter({hasText:'Cinema club'}).waitFor();
+    // A member who isn't friends with the sender yet is offered just that.
+    await b.goto(server.url+new URL(url).hash);
+    await b.reload();
+    await b.getByText('Add Lucia?').waitFor();
+    expect(await b.getByRole('button',{name:'Add friend',exact:true}).count()).toBe(1);
     const d=await visit('', '', false);
     await d.locator('#start').waitFor();
     await finish(d);
