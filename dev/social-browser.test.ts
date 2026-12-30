@@ -47,12 +47,17 @@ test('guest group invite across browsers, promotion and returning to a separate 
       });
       await page.goto(server.url+hash);
       if(!hash) await page.locator('#friends').click();
+      await page.getByText('Save your progress').waitFor();
+      await page.getByText('Continue as guest').click();
       await page.getByPlaceholder('Your display name').fill(name);
       await page.getByText(hash?'Join group':'Create guest profile',{exact:true}).click();
-      await page.getByPlaceholder('Group name').waitFor();
+      await page.getByText('Today’s Daily').waitFor();
       return page;
     }
     const a=await visit('Alice');
+    await a.getByText('Invite friends to compare scores.').waitFor();
+    expect(await a.locator('.socialTabs,.standing,.groupForm,.googleButton').count()).toBe(0);
+    await a.getByText('+ Create group').click();
     await a.getByPlaceholder('Group name').fill('Cinema club');
     await a.getByText('Create group',{exact:true}).click();
     await a.getByText('Copy group link',{exact:true}).click();
@@ -60,29 +65,36 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(url).toMatch(/\/#group-[a-f0-9]{32}$/);
     const b=await visit('Bobby',new URL(url).hash);
     await b.getByText('Alice',{exact:true}).waitFor();
-    const day = (await b.locator('#social h3').innerText()).split(' · ')[1];
+    const day = await b.evaluate(()=>JSON.parse(localStorage.flopcast).day);
     await t.run(async ctx=>{
       const alice=await ctx.db.query('profiles').filter(q=>q.eq(q.field('name'),'Alice')).unique();
       const apps=['1','2','3','4','5','6'];
       for(const app of apps) await ctx.db.insert('answers',{app,n:100,pct:null,after:'',langs:[],play:null,week:null,now:null});
       await ctx.db.insert('finishes',{profile:alice!._id,day,apps,guesses:[1e4,1000,400,200,140,100],score:270});
     });
-    await b.getByText('Refresh',{exact:true}).click();
+    await b.getByRole('button',{name:'Refresh'}).click();
     await b.getByText('#1 · Alice',{exact:true}).waitFor();
     expect(await b.locator('.roundPoints span').allTextContents()).toEqual(['0','15','30','50','75','100']);
     expect(await b.locator('.standings details, .standings table').count()).toBe(0);
+    await a.getByRole('button',{name:'Settings'}).click();
     await a.getByText('Mock Google').click();
     await Promise.all([a.waitForEvent('load'),a.getByText('Link my guest profile').click()]);
     expect(await a.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);
+    await b.getByRole('button',{name:'Settings'}).click();
     await b.getByText('Mock Google').click();
     await b.getByText('Sign in as Alice?').waitFor();
     await Promise.all([b.waitForEvent('load'),b.getByText('Keep separate',{exact:true}).click()]);
     expect(await b.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);
     await b.locator('#friends').click();
+    await b.getByRole('button',{name:'Settings'}).click();
     await Promise.all([b.waitForEvent('load'),b.getByText('Sign out',{exact:true}).click()]);
     expect(await b.evaluate(()=>!localStorage.flopcastAccount)).toBe(true);
     await b.locator('#friends').click();
+    await b.getByRole('button',{name:'Settings'}).click();
+    await b.getByText('Bobby · Guest').waitFor();
+    await b.getByRole('button',{name:'Back to Friends'}).click();
+    await b.getByText('Cinema club').click();
     await b.getByText('Bobby (you)').waitFor();
-    await b.getByText('Cinema club').waitFor();
+    expect(await b.locator('#social').evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
   } finally { server.close(); await browser.close(); }
 },25000);

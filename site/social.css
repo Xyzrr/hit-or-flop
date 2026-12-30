@@ -31,3 +31,27 @@
 .roundPoints [data-points="50"] { background:#c02539 }
 .roundPoints [data-points="75"] { background:#773fa0 }
 .roundPoints [data-points="100"] { background:var(--sun); color:var(--ink) }
+#social .socialHeading,.dailyHeading { display:flex; align-items:center; gap:8px }
+#social .socialHeading { min-height:36px; margin-bottom:18px }
+#social .socialHeading h2,#social .dailyHeading h3 { margin:0 }
+#socialBody button.socialIcon { display:grid; place-items:center; background:none; width:36px; height:36px; margin:0; padding:0; color:inherit }
+#socialBody button.socialIcon:last-child { margin-left:auto }
+#socialBody button.socialIcon:hover,#closeSocial:hover { background:#32102a0d; border-radius:50% }
+#social .dailyHeading h3 { font-size:17px }
+#social .emptyFriends { margin:3px 0 22px; color:#705366; font-size:16px }
+#socialBody button.quiet { background:none; font-size:15px; padding:10px 6px; margin:0; color:#67495c }
+#socialBody button.quiet:hover { text-decoration:underline }
+.socialTabs { display:flex; gap:6px; overflow-x:auto; position:relative; padding-bottom:12px }
+#socialBody .socialTabs button { flex:none; font-size:14px; margin:0; padding:8px 14px }
+.inviteActions,.guestProfile { text-align:center }
+#socialBody :is(.inviteActions,.guestProfile) > .primary { display:block; width:100%; margin:4px 0; padding:13px; border-radius:28px }
+#socialBody .inviteActions > .quiet { margin-bottom:-8px }
+.groupForm { margin-top:14px }
+#social .socialNote { font-size:13px; color:#705366; margin-bottom:0 }
+.saveProfile:not(:empty) { border-bottom:1px solid #32102a24; padding-bottom:16px; margin-bottom:8px }
+#social .saveProfile h3 { font-size:18px; margin-bottom:0 }
+#social .saveProfile p { margin-top:4px }
+.googleButton { display:flex; justify-content:center; margin:16px 0 10px }
+#social .googleButton + p { text-align:center }
+#socialBody .socialSettings button { display:block; background:none; padding:12px 0; text-align:left; margin:0; width:100%; border-radius:0; border-top:1px solid #32102a22; font-size:16px }
+#socialBody .socialSettings button:hover { text-decoration:underline }

@@ -53,7 +53,7 @@ async function board(group) {
 }
 function standings(data) {
   const list = el('div','standings');
-  if (!data.unlocked && data.rows.some(r => r.done)) list.append(text('Finish today’s six to compare guesses.'));
+
   let rank = 0;
   for (const [index, row] of data.rows.entries()) {
     if (row.score !== null && row.score !== data.rows[index - 1]?.score) rank = index + 1;
@@ -90,11 +90,20 @@ function standings(data) {
 }
 function share(kind, code) {
   const url = location.origin + '/#' + kind + '-' + code;
-  return button(kind === 'group' ? 'Copy group link' : 'Copy friend link', async b => {
-    try { await navigator.clipboard.writeText(url); b.textContent = 'Copied!'; }
+  return button(kind === 'group' ? 'Copy group link' : 'Invite friends', async b => {
+    try { await navigator.clipboard.writeText(url); b.textContent = 'Invite link copied!'; }
     catch { prompt('Copy your invite link',url); }
   },'primary');
 }
+function icon(label, path, action) {
+  const b = button('',action,'socialIcon');
+  b.title = b.ariaLabel = label;
+  b.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + path + '"/></svg>';
+  return b;
+}
+const gear = 'M10 2h4l.6 2.6 2 .9 2.4-1.1 2.6 3.4-1.8 2v3.9l1.8 2-2.6 3.6-2.4-1.1-2 .9L14 22h-4l-.6-2.9-2-.9L5 19.3l-2.6-3.6 1.8-2V9.8l-1.8-2L5 4.4l2.4 1.1 2-.9z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0';
+const refresh = 'M20 10a8 8 0 1 0-1 6M20 4v6h-6';
+
 async function show(group) {
   const link = invite();
   const who = session();
@@ -102,11 +111,13 @@ async function show(group) {
     const name = link && await client.query(api.preview,link);
     if (link && !name) return panel.replaceChildren(title('Invitation expired'),text('Ask for a new link.'));
     const field = input('Your display name');
-    const action = !link ? 'Create guest profile' : link.kind === 'group' ? 'Join group' : 'Add friend';
-    panel.replaceChildren(title(!link ? 'Friends' : link.kind === 'friend' ? 'Add ' + name + '?' : 'Join ' + name + '?'),
-      text('Friends and group members see your name, total and per-game scores, even before they play. They can compare guesses after finishing the same Daily. You can hide guesses in Friends.'));
-    if (!who) panel.append(text('This guest profile lives in this browser. Clearing site data can lose access.'),field);
-    panel.append(button(action, async () => {
+    const action = !link ? 'Continue as guest' : link.kind === 'group' ? 'Join group' : 'Add friend';
+    const signIn = el('div','saveProfile');
+    const guest = el('div','guestProfile');
+    panel.replaceChildren(title(!link ? 'Friends' : link.kind === 'friend' ? 'Add ' + name + '?' : 'Join ' + name + '?'));
+    if (!who) panel.append(signIn);
+    panel.append(guest);
+    const proceed = button(action, async () => {
       if (!session()) {
         if (!field.reportValidity()) return;
         const id = token(32);
@@ -118,8 +129,22 @@ async function show(group) {
         history.replaceState(null,'',location.pathname + location.search);
       }
       await show(group);
-    },'primary'));
-    if (!who) await google(field);
+    },'primary');
+    if (who) guest.append(proceed);
+    else {
+      const fallback = button('Continue as guest',()=>{
+        signIn.remove();
+        fallback.replaceWith(field,proceed);
+        proceed.textContent = link ? action : 'Create guest profile';
+        guest.append(el('p','socialNote','Your guest profile stays in this browser. Clearing site data can remove access.'));
+        field.focus();
+      },'quiet');
+      guest.replaceChildren(fallback);
+      google(signIn,field).then(available=>{
+        if (!available && fallback.isConnected) fallback.click();
+      }).catch(()=>{ if (fallback.isConnected) fallback.click(); });
+    }
+    panel.append(el('p','socialNote','Friends and group members see your scores. They can compare guesses after playing unless you hide them in settings.'));
     return;
   }
   const data = await board(group);
@@ -128,30 +153,69 @@ async function show(group) {
     await client.mutation(api.manage,{session:who,change});
     await show(next || undefined);
   };
-  const tabs = el('div','socialTabs');
-  for (const g of [{name:'Friends'},...data.groups]) tabs.append(button(g.name,()=>show(g.id),group === g.id ? 'selected' : ''));
-  panel.replaceChildren(title(data.name),tabs,el('h3','', 'Daily · ' + Data.today()),standings(data),
-    share(club ? 'group' : 'friend',club?.invite ?? data.invite),button('Refresh',()=>show(group)),
-    text(club ? 'Anyone with this link can join and invite others.' : 'Anyone who accepts this link becomes your friend.'));
-  const field = input('Group name',40);
-  panel.append(field,button('Create group',async () => {
-    if (field.reportValidity()) await show(await client.mutation(api.makeGroup,{session:who,invite:token(),name:field.value}));
-  }));
-  const settings = el('details');
-  settings.append(el('summary','','Manage sharing'),button(data.share ? 'Hide my guesses' : 'Show my guesses',()=>manage({share:!data.share})));
-  if (!club || club.owner) settings.append(button('Reset invite link',()=>confirm('Invalidate the previous link?') && manage({rotate:token(),group})));
-  if (club) settings.append(button('Leave group',()=>confirm('Leave this group?') && manage({leave:group},null)));
-  else for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,()=>manage({remove:r.id})));
-  panel.append(settings);
-  if (data.linked) panel.append(button('Sign out',async () => {
-    await client.mutation(api.logout,{session:who});
-    localStorage.removeItem('flopcastAccount');
-    location.reload();
-  }));
-  else await google();
+  const header = el('div','socialHeading');
+  header.append(title('Friends'),icon('Settings',gear,settingsView));
+  panel.replaceChildren(header);
+  if (data.groups.length) {
+    const tabs = el('div','socialTabs');
+    for (const g of [{name:'Friends'},...data.groups]) {
+      const tab = button(g.name,()=>show(g.id),group === g.id ? 'selected' : '');
+      tab.ariaPressed = String(group === g.id);
+      tabs.append(tab);
+    }
+    panel.append(tabs);
+    const selected = tabs.querySelector('.selected');
+    if (selected) tabs.scrollLeft = selected.offsetLeft;
+  }
+  const heading = el('div','dailyHeading');
+  heading.append(el('h3','','Today’s Daily'),icon('Refresh',refresh,()=>show(group)));
+  const empty = data.rows.length === 1 && !data.rows[0].done;
+  panel.append(heading,empty ? el('p','emptyFriends','Invite friends to compare scores.') : standings(data));
+  const actions = el('div','inviteActions');
+  actions.append(share(club ? 'group' : 'friend',club?.invite ?? data.invite));
+  const create = button('+ Create group',()=>{
+    const form = el('form','groupForm'), field = input('Group name',40);
+    const cancel = button('Cancel',()=>{ form.replaceWith(create); create.focus(); },'quiet');
+    cancel.type = 'button';
+    const submit = el('button','primary','Create group');
+    form.onsubmit = async e => {
+      e.preventDefault();
+      submit.disabled = true;
+      try { await show(await client.mutation(api.makeGroup,{session:who,invite:token(),name:field.value})); }
+      catch (err) { error(err); submit.disabled = false; }
+    };
+    form.append(field,submit,cancel);
+    create.replaceWith(form);
+    field.focus();
+  },'quiet');
+  actions.append(create);
+  panel.append(actions);
+
+  async function settingsView() {
+    const settings = el('div','socialSettings');
+    const back = icon('Back to Friends','M20 12H4m7-7-7 7 7 7',()=>show(group));
+    const heading = el('div','socialHeading');
+    heading.append(back,title('Settings'));
+    panel.replaceChildren(heading,el('p','',data.name + (data.linked ? ' · Google account' : ' · Guest')));
+    back.focus();
+    const signIn = el('div','saveProfile');
+    if (!data.linked) panel.append(signIn);
+    settings.append(el('h3','',club?.name || 'Friends'),text(club ? 'Anyone with this link can join and invite others.' : 'Anyone who accepts your link becomes your friend.'),
+      button(data.share ? 'Hide my guesses' : 'Show my guesses',()=>manage({share:!data.share})));
+    if (!club || club.owner) settings.append(button('Reset invite link',()=>confirm('Invalidate the previous link?') && manage({rotate:token(),group})));
+    if (club) settings.append(button('Leave group',()=>confirm('Leave this group?') && manage({leave:group},null)));
+    else for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,()=>manage({remove:r.id})));
+    panel.append(settings);
+    if (data.linked) panel.append(button('Sign out',async () => {
+      await client.mutation(api.logout,{session:who});
+      localStorage.removeItem('flopcastAccount');
+      location.reload();
+    }));
+    else await google(signIn);
+  }
 }
 
-async function google(field) {
+async function google(container,field) {
   const id = await client.query(api.googleClient,{});
   if (!id || !dialog.open) return;
   if (!window.google?.accounts) await new Promise((resolve,reject) => {
@@ -162,10 +226,13 @@ async function google(field) {
     document.head.append(script);
   });
   const host = el('div','googleButton');
-  panel.append(host);
+  if (!container.isConnected || !dialog.open) return false;
+  container.append(el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.'),host,
+    el('p','socialNote','Google sign-in is currently limited to testers.'));
   window.google.accounts.id.initialize({ client_id:id, ux_mode:'popup', auto_select:false,
     callback: ({credential}) => review(credential,field).catch(error) });
-  window.google.accounts.id.renderButton(host,{theme:'outline',size:'large'});
+  window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',width:Math.min(380,host.clientWidth)});
+  return true;
 }
 
 async function review(credential, field) {
