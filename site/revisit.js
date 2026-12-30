@@ -9,7 +9,7 @@ let scroll = 0;
 function closeRevisit() {
   play.page.stop();
   bodyClass.remove('revisiting');
-  toggle.textContent = 'Revisit game page';
+  toggle.textContent = 'Revisit game info';
   toggle.setAttribute('aria-expanded', 'false');
   $('tab').textContent = `${play.run.i + 1} of 6`;
   $('panel').scrollTop = scroll;

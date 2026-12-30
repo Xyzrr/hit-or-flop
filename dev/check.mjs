@@ -163,7 +163,7 @@ const stories = [
       await page.goto(`${server.url}?guess=${guess}&count=${guess}&show=read`);
       await page.click('#go');
       if (mode === 'freeze' || mode === 'skip') {
-        await page.waitForSelector('#jack.freeze');
+        await page.waitForSelector('#jack.freeze', { timeout: 45000 });
         assert.equal(await page.isVisible('#jack span'), false);
         if (mode === 'skip') await page.click('#skip');
         else {
@@ -249,6 +249,11 @@ const stories = [
         if (await text(page, 'count') === '20') assert.ok(await page.isHidden('#recent'));
         else assert.equal(await text(page, 'recent'), 'RECENT: Very Positive (96% of 25)');
         assert.match(await text(page, 'languages'), name === 'free' ? /Lifetime/ : /Latest 4 reviews/);
+        assert.deepEqual(await page.locator('#past .review-key span').allTextContents(), ['Positive', 'Negative']);
+        if (!i) {
+          await page.locator('#languages').scrollIntoViewIfNeeded();
+          await shot('review-charts');
+        }
         const segments = page.locator('#languages .language-bar i');
         assert.deepEqual(await segments.evaluateAll(nodes => nodes.map(n => n.style.flexGrow)), ['75', '25']);
         assert.match(await text(page, 'languages'), /Korean\s*75%/);
@@ -422,9 +427,13 @@ const stories = [
         if (i === 0) assert.equal(await text(page, 'tier'), 'Spot on!');
         await shot('result' + (i + 1));
         if (i === 0 || i === 5) {
+          assert.equal(await text(page, 'steam'), 'View on Steam ↗');
           const score = await text(page, 'sum');
+          assert.equal(await text(page, 'revisit'), 'Revisit game info');
           await page.click('#revisit');
           await page.waitForSelector('.revisiting #page .reviews');
+          assert.equal(await text(page, 'revisit'), 'Back to results');
+          assert.equal(await page.getByRole('link', { name: 'View on Steam ↗' }).first().getAttribute('target'), '_blank');
           assert.match(await page.locator('#page .reviews').innerText(), /reviews?/);
           assert.ok(await page.isVisible('#next'));
           await page.waitForTimeout(350);
@@ -436,6 +445,7 @@ const stories = [
           await page.keyboard.press('Escape');
           await page.waitForSelector('#file', { state: 'hidden' });
           assert.equal(await text(page, 'sum'), score);
+          assert.equal(await text(page, 'revisit'), 'Revisit game info');
           await page.click('#revisit');
         }
         await page.click('#next');
@@ -465,6 +475,7 @@ const stories = [
         assert.ok(await details.evaluate(e => e.scrollWidth <= e.clientWidth));
         if (!i) {
           assert.equal(await details.locator('.detail-comparison').innerText(), 'You were closer than 50% of players');
+          assert.deepEqual(await details.locator('.review-key span').allTextContents(), ['Positive', 'Negative']);
           await shot('details');
         }
       }

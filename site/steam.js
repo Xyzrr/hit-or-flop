@@ -240,7 +240,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
         const pct = g.count && g.facts?.pct != null ? ' · ' + g.facts.pct + '% positive' : '';
         dl.prepend(el('dt', '', 'All reviews:'), el('dd', 'reviews',
           g.count.toLocaleString('en-US') + (g.count === 1 ? ' review' : ' reviews') + pct));
-        const a = el('a', '', 'View on Steam');
+        const a = el('a', '', 'View on Steam ↗');
         a.href = url(g);
         a.target = '_blank';
         a.rel = 'noreferrer';

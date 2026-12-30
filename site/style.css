@@ -1330,8 +1330,21 @@ dialog .go {
 .language i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .language b { font-variant-numeric: tabular-nums; }
 :is(#past, .detail-past) {
+  --review-up: #46998f;
+  --review-down: #713758;
   margin-top: 14px;
 }
+.review-heading { flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; }
+.review-key { display: flex; gap: 12px; }
+.review-key span { display: inline-flex; align-items: center; gap: 5px; }
+.review-key span::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--review-up);
+}
+.review-key .down::before { background: var(--review-down); }
 .bars {
   display: flex;
   align-items: flex-end;
@@ -1341,7 +1354,7 @@ dialog .go {
 }
 .bars i {
   flex: 1;
-  background: linear-gradient(0deg, #46998f var(--up), #713758 0);
+  background: linear-gradient(0deg, var(--review-up) var(--up), var(--review-down) 0);
 }
 .ends {
   display: flex;

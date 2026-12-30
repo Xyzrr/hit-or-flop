@@ -121,6 +121,10 @@ export function showFacts(g, n, target = $) {
       w ? d.setUTCDate(d.getUTCDate() + k * 7) : d.setUTCMonth(d.getUTCMonth() + k);
       return `${MONTHS[d.getUTCMonth()]} ${w ? d.getUTCDate() + ', ' : ''}${d.getUTCFullYear()}`;
     };
+  const heading = el('div', 'ends review-heading');
+  const legend = el('div', 'review-key');
+  legend.append(el('span', 'up', 'Positive'), el('span', 'down', 'Negative'));
+  heading.append(el('b', '', `Reviews per ${H.by}`), legend);
   const bars = el('div', 'bars');
   H.n.forEach((x, i) => {
     const b = el('i');
@@ -129,8 +133,8 @@ export function showFacts(g, n, target = $) {
     bars.append(b);
   });
   const k = el('div', 'ends');
-  k.append(el('span', '', day(0)), el('span', '', `reviews per ${H.by}`), el('span', '', day(H.n.length - 1)));
-  c.append(bars, k);
+  k.append(el('span', '', day(0)), el('span', '', day(H.n.length - 1)));
+  c.append(heading, bars, k);
   bars.ariaHidden = 'true';
 }
 
