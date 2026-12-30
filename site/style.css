@@ -1044,12 +1044,19 @@ dialog .go {
 }
 
 /* your score */
-#recap {
-  container-type:inline-size;
+/* Everything under the bar scrolls, so the card slides wherever the pointer is. */
+#results {
   position: fixed;
   z-index: 3;
+  inset: calc(58px + env(safe-area-inset-top)) 0 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+body:not(.recapping) #results { display: none; }
+#recap {
+  container-type:inline-size;
+  width: min(720px, 100% - 44px);
+  margin: 6px auto 20px;
   background: var(--cream);
   border-radius: 16px;
   padding: clamp(20px, 3vw, 34px);
@@ -1249,6 +1256,9 @@ dialog .go {
     padding: 20px 20px calc(8px + env(safe-area-inset-bottom));
   }
   #recap {
+    width: auto;
+    min-height: 100%;
+    margin: 0;
     border-radius: 0;
   }
   .row {

@@ -513,10 +513,21 @@ const stories = [
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
       });
       await shot('recap');
+      // The card slides from anywhere, including the scenery beside it. Mobile WebKit has no wheel.
+      if (page.viewportSize().width > 700) {
+        await page.locator('.ceremony').waitFor({ state: 'detached' });
+        await page.locator('#recap').evaluate(e => Promise.all(e.getAnimations().map(a => a.finished)).then(() => {}));
+        const cardTop = () => page.locator('#recap').evaluate(e => Math.round(e.getBoundingClientRect().top));
+        const top = await cardTop();
+        await page.mouse.move(8, 400);
+        await page.mouse.wheel(0, 60);
+        await page.waitForFunction(() => document.getElementById('results').scrollTop === 60);
+        assert.equal(await cardTop(), top - 60);
+      }
       const rows = page.locator('#recap .row');
       await rows.first().click();
       const details = page.locator('#details');
-      const scroll = await page.locator('#recap').evaluate(e => e.scrollTop);
+      const scroll = await page.locator('#results').evaluate(e => e.scrollTop);
       for (let i = 0; i < 6; i++) {
         if (i) await details.getByText('Next →').click();
         assert.equal(await details.locator('h2').innerText(), await rows.nth(i).locator('b').first().innerText());
@@ -532,7 +543,7 @@ const stories = [
       assert.equal(await details.locator('h2').innerText(), await rows.nth(4).locator('b').first().innerText());
       await page.keyboard.press('Escape');
       await details.waitFor({ state: 'detached' });
-      assert.equal(await page.locator('#recap').evaluate(e => e.scrollTop), scroll);
+      assert.equal(await page.locator('#results').evaluate(e => e.scrollTop), scroll);
       await page.click('#challengeFriend');
       await page.click('#copyResult');
       const dare = await page.evaluate(() => window.copied);

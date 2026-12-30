@@ -131,7 +131,6 @@ export function boxes() {
   const p = $('panel').style,
     ho = $('home').style,
     f = $('file').style,
-    r = $('recap').style,
     c = $('commit').style,
     l = $('lane').style,
     g = cameraFor();
@@ -145,9 +144,6 @@ export function boxes() {
     f.width = '';
     f.top = '62px';
     if (play.mode === 'read') f.bottom = view.height - g.g + 158 + 'px';
-    r.left = r.right = r.bottom = '0';
-    r.width = '';
-    r.top = '56px';
   } else {
     const hx = Math.max(28, view.width * 0.075);
     ho.left = hx + 'px';
@@ -160,12 +156,6 @@ export function boxes() {
     f.width = view.width - 384 + 'px';
     f.top = '66px';
     f.bottom = '16px';
-    const rx = Math.max(20, (view.width - 720) / 2);
-    r.left = rx + 'px';
-    r.right = 'auto';
-    r.width = Math.min(720, view.width - rx - 24) + 'px';
-    r.top = '64px';
-    r.bottom = '20px';
   }
   if (play.mode === 'read') {
     const compact = shortLandscape();

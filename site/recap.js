@@ -32,7 +32,7 @@ export function recap(finished = false) {
     nm = play.rival?.name || 'Your friend';
   R0.innerHTML = '';
   R0.hidden = false;
-  R0.scrollTop = 0;
+  $('results').scrollTop = 0;
   if (them) {
     const t = points(them),
       win = sum > t,
