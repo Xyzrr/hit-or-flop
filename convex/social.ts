@@ -193,7 +193,8 @@ export const board = query({
       const g = (await ctx.db.get(id))!;
       return { id, name: g.name, owner: g.owner === me._id, invite: g.invite };
     }));
-    const ids = group ? (await ctx.db.get(group))!.members : [me._id, ...me.friends];
+    const selected = group ? (await ctx.db.get("clubs", group))! : null;
+    const ids = selected ? selected.members : [me._id, ...me.friends];
     const mine = await finish(ctx, me._id, day);
     // Older finishes only stored a total. Reconstruct them once per lineup
     // and omit the breakdown if updated review counts would change the score.
@@ -213,7 +214,7 @@ export const board = query({
           if (breakdown.reduce((s,n) => s + n, 0) === f.score) points = breakdown;
         }
       }
-      return { id, name: p.name, points, self: id === me._id, done: !!f, score: f?.score ?? null,
+      return { id, name: p.name, points, organizer: selected?.owner === id, self: id === me._id, done: !!f, score: f?.score ?? null,
         guesses: unlocked && (p.share || id === me._id) ? f.guesses : null };
     }));
     return { groups, rows: rows.sort((a,b) => (b.score ?? -1) - (a.score ?? -1)), name: me.name,

@@ -101,7 +101,10 @@ function standings(data, compact = false) {
       square.dataset.tier = PAY.indexOf(points);
       squares.append(square);
     }
-    line.append(el('span','rank',row.score === null ? '' : rank),el('b','',row.name + (row.self ? ' (you)' : '')),squares,
+    const player = el('span','playerName');
+    player.append(el('b','',row.name + (row.self ? ' (you)' : '')));
+    if (row.organizer) player.append(el('small','organizer','Organizer'));
+    line.append(el('span','rank',row.score === null ? '' : rank),player,squares,
       el('strong',row.score === null ? 'waiting' : '',row.score ?? (row.done ? 'Finished' : 'Yet to play')));
     if (!row.points) { list.append(line); continue; }
     const detail = el('details'), table = el('table'), compare = games && row.guesses && mine?.guesses;

@@ -130,7 +130,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     });
     await b.getByRole('button',{name:'Refresh'}).click();
     const row=b.locator('.standings summary');
-    expect((await row.innerText()).split(/\s+/)).toEqual(['1','Alice','270']);
+    expect((await row.innerText()).split(/\s+/)).toEqual(['1','Alice','Organizer','270']);
     expect(await b.locator('.squares i').evaluateAll(all=>all.map(e=>(e as HTMLElement).dataset.tier))).toEqual(['0','1','2','3','4','5']);
     expect(await b.locator('.standings table').isVisible()).toBe(false);
     await row.click();
@@ -259,8 +259,10 @@ test('guest group invite across browsers, promotion and returning to a separate 
     }
     await b.reload();
     await b.locator('.socialRecap .player.self').waitFor();
+    expect(await recapBoard.locator('.organizer').count()).toBe(0);
     await b.locator('.socialRecap').getByText('Cinema club').click();
     await b.locator('.socialRecap .player').getByText('Lucia').waitFor();
+    expect(await recapBoard.locator('.playerName:has(.organizer) b').allTextContents()).toEqual(['Lucia']);
     expect(await recapBoard.locator('.player').count()).toBe(3);
     await recapBoard.getByRole('button',{name:'4 members ›'}).click();
     await b.locator('#social').getByText('4 members',{exact:true}).waitFor();

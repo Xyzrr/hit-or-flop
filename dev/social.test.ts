@@ -44,6 +44,18 @@ test('editing a display name changes only the caller’s name',async()=>{
   expect(friends.rows.map(r=>r.name)).toEqual(['Ana María','Bob']);
 });
 
+test('the group organizer follows ownership, independent of scores and friendships',async()=>{
+  const t=await fixture(), session=bob.session;
+  const group=await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});
+  await t.mutation(social.join,{session,kind:'group',token:invite});
+  await t.mutation(social.sync,{session,rounds:[round(100)]});
+  const members=async()=>(await t.query(social.board,{session,day,group})).rows;
+  expect((await members()).map(r=>[r.name,r.organizer])).toEqual([['Bob',false],['Alice',true]]);
+  expect((await t.query(social.board,{session,day})).rows.some(r=>r.organizer)).toBe(false);
+  await t.mutation(social.manage,{session:alice.session,change:{leave:group}});
+  expect(await members()).toMatchObject([{name:'Bob',organizer:true}]);
+});
+
 test('membership, invite rotation, early scores and guess visibility',async()=>{
   const t = await fixture(), session = bob.session;
   const group = await t.mutation(social.makeGroup,{session:alice.session,invite,name:'Team'});
