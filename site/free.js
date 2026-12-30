@@ -1,6 +1,7 @@
 import { decodeFree, num } from './rules.js';
 import { $, el } from './dom.js';
-import { MIXES, band, pickSix, sample } from './mix.js';
+import { MIXES, band, pickSix, recency, remember, sample } from './mix.js';
+import { curated } from './curated.js';
 import { Data } from './data.js';
 import { beginRound, play, refreshProgress, saved, store } from './state.js';
 import { readPage } from './forecast.js';
@@ -115,7 +116,7 @@ async function drawListed(f, id, rank) {
     if (games.length < 6) return null;
     // Include repeats only when there aren't six fresher matches.
     const fresh = games.filter(g => rank(g) <= rank(games[5]));
-    const picks = shuffled(pickSix(sample(fresh, mix, isOlder), mix));
+    const picks = shuffled(pickSix(sample(fresh, mix, isOlder, Math.random, curated), mix));
     const pages = await Promise.all(picks.map(g => Data.page(g.app)));
     if (id !== request) return;
     for (const [i, p] of pages.entries()) checkPage(picks[i], p);
@@ -136,9 +137,7 @@ function checkPage(g, p) {
 // Older catalogs only carry platform and player flags. Check the other
 // filters against the actual page before committing a round.
 async function draw(f, id) {
-  // Prefer unseen games, then older games, then the previous six.
-  const seen = new Set(saved.free?.seen), previous = new Set(saved.free?.apps);
-  const rank = g => previous.has(g.app) ? 2 : seen.has(g.app) ? 1 : 0;
+  const rank = recency(saved.free);
   if (catalog.every(listed)) return drawListed(f, id, rank);
   // Most of the catalog is recent. Give older Steam listings a share of
   // each sample too, since they've had more time to accumulate reviews.
@@ -253,7 +252,7 @@ async function start(resume = false) {
     if (!resume) {
       refreshProgress();
       const apps = games.map(g => g.id);
-      const seen = [...new Set([...(saved.free?.seen ?? []), ...apps])];
+      const seen = remember(saved.free, apps);
       saved.free = { apps, g: [], filters: f, seen };
       if (!store()) return location.reload();
     }

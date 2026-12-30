@@ -4,15 +4,41 @@ export const band = n => n < 50 ? 'flop' : n < 1000 ? 'middling' : 'hit';
 export const MIXES = [['hit', 'hit', 'middling', 'middling', 'flop', 'flop'], ['hit', 'hit', 'middling', 'middling', 'middling', 'flop'],
   ['hit', 'middling', 'middling', 'middling', 'flop', 'flop'], ['hit', 'middling', 'middling', 'flop', 'flop', 'flop'], ['hit', 'middling', 'middling', 'middling', 'middling', 'flop']];
 
+// Save IDs oldest first. Moving repeats to the end keeps narrow filters rotating.
+export function remember(free, apps = []) {
+  const history = new Set(free?.seen);
+  // Older saves kept first-seen order, but we still know their most recent six.
+  for (const app of [...(free?.apps ?? []), ...apps]) {
+    history.delete(app);
+    history.add(app);
+  }
+  return [...history];
+}
+
+export function recency(free) {
+  const history = remember(free);
+  const ranks = new Map(history.map((app, i) => [app, i + 1]));
+  return g => ranks.get(g.app) ?? 0;
+}
+
+// Draw from the preferred pool most of the time, within the same age and review band.
+function bucket(games, preferred, random) {
+  const priority = [], rest = [];
+  for (const g of games) (preferred?.has(g.app) ? priority : rest).push(g);
+  return () => priority.length && (!rest.length || random() < 0.85) ? priority.pop() : rest.pop();
+}
+
 // Chooses which games of a big catalog go to pickSix. Taking all of them would deal the same extremes every time.
 // The input is shuffled. A third of each band is older when there is any, like the Daily, so release dates aren't a clue.
-export function sample(games, mix, isOlder, random = Math.random) {
+export function sample(games, mix, isOlder, random = Math.random, preferred) {
   const picks = [];
   for (const kind of new Set(mix)) {
-    const of = games.filter(g => band(g.n) === kind), older = of.filter(isOlder), newer = of.filter(g => !isOlder(g));
+    const of = games.filter(g => band(g.n) === kind);
+    const older = bucket(of.filter(isOlder), preferred, random);
+    const newer = bucket(of.filter(g => !isOlder(g)), preferred, random);
     for (let left = Math.min(of.length, 2 * mix.filter(k => k === kind).length); left > 0; left--) {
       const [first, second] = random() < 1 / 3 ? [older, newer] : [newer, older];
-      picks.push(first.pop() ?? second.pop());
+      picks.push(first() ?? second());
     }
   }
   // When a band is short, pickSix needs other games to fill its slots.
