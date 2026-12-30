@@ -62,6 +62,16 @@ test('guest group invite across browsers, promotion and returning to a separate 
     }
     const a=await visit('Alice');
     await a.getByText('Invite friends to compare scores.').waitFor();
+    const checkHeader = async page => {
+      const gear=await page.locator('.socialHeading .socialIcon').boundingBox();
+      const close=await page.locator('#closeSocial').boundingBox();
+      expect(gear.y).toBeCloseTo(close.y);
+      expect(gear.width).toBe(close.width);
+      expect(gear.x + gear.width).toBeLessThanOrEqual(close.x);
+    };
+    await checkHeader(a);
+    expect(await a.locator('#friends .navName').innerText()).toBe('Alice');
+    expect(await a.locator('#friends .guestLabel').isVisible()).toBe(true);
     // Reopening shows the last board at once, even while the server hasn't answered.
     let release = () => {};
     const held = new Promise<void>(done=>{ release = done; });
@@ -138,6 +148,11 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await b.locator('#friends').click();
     await b.getByText('Signed in as Alice').waitFor();
     expect(await b.locator('#friends .profileInitial').innerText()).toBe('A');
+    expect(await b.locator('#friends .guestLabel').count()).toBe(0);
+    expect(await b.locator('#friends .navName').isVisible()).toBe(false);
+    await b.setViewportSize({width:1200,height:800});
+    expect(await b.locator('#friends .navName').innerText()).toBe('Alice');
+    await b.setViewportSize({width:375,height:800});
     await b.getByRole('button',{name:'Settings'}).click();
     await Promise.all([b.waitForEvent('load'),b.getByText('Sign out',{exact:true}).click()]);
     expect(await b.evaluate(()=>!localStorage.flopcastAccount)).toBe(true);
@@ -246,8 +261,15 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await d.getByText('Bobby played today').click();
     await d.locator('#social .standings').waitFor();
 
+    const narrow=await visit('LongDisplayNameForMobile');
+    expect(await narrow.locator('#friends .navName').evaluate(e=>e.scrollWidth>e.clientWidth)).toBe(true);
+    await narrow.setViewportSize({width:320,height:640});
+    await checkHeader(narrow);
+    expect(await narrow.locator('#friends .navProfile').isVisible()).toBe(false);
+    await narrow.close();
     const guest=await visit('', '', false);
     await guest.locator('#start').waitFor();
+    expect(await guest.locator('#friends .navProfile').count()).toBe(0);
     await finish(guest);
     await guest.reload();
     await guest.locator('#challengeFriend').click();

@@ -45,6 +45,7 @@
 #social .socialHeading h2,#social .dailyHeading h3 { margin:0 }
 #socialBody button.socialIcon { display:grid; place-items:center; background:none; width:36px; height:36px; margin:0; padding:0; color:inherit }
 #socialBody button.socialIcon:last-child { margin-left:auto }
+#socialBody .socialHeading .socialIcon { flex:none; align-self:flex-start }
 #socialBody button.socialIcon:hover,#closeSocial:hover { background:#32102a0d; border-radius:50% }
 #social .dailyHeading h3 { font-size:17px }
 #social .emptyFriends { margin:3px 0 22px; color:#705366; font-size:16px }
@@ -131,7 +132,14 @@
 .createChallengeGroup:hover b { text-decoration:underline }
 
 #friends .profileInitial { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--ink); color:var(--cream); font-size:13px }
-#friends .profileInitial + svg { display:none }
+#friends .navProfile { display:inline-flex; align-items:center; gap:5px; font-size:14px; font-weight:700 }
+#friends .navProfile::before { content:'·'; margin-right:1px }
+#friends .navName { max-width:min(16vw,170px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+#friends .guestLabel { font-weight:600; color:#68445a }
+@media(max-width:699px) {
+  #friends .navName, #friends .guestLabel, #friends .navProfile::before,
+  #friends .navProfile:has(.guestLabel), #friends:has(.profileInitial) svg { display:none }
+}
 .profileName { display:block; font-size:14px; color:#705366; margin-top:3px; overflow-wrap:anywhere }
 
 .emptyBoard {

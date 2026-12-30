@@ -58,13 +58,17 @@ async function fetchBoard(group) {
   const key = boardKey(group);
   const data = await client.query(api.board, { session: session(), day: Data.today(), group });
   boards.set(key,data);
-  if (key === boardKey(group) && data.linked && active()) {
-    const friends = $('friends');
-    const badge = friends.querySelector('.profileInitial') || el('span','profileInitial');
-    badge.textContent = Array.from(data.name)[0].toUpperCase();
-    badge.ariaHidden = 'true';
-    friends.prepend(badge);
-    friends.title = friends.ariaLabel = 'Friends · Signed in as ' + data.name;
+  if (key === boardKey(group)) {
+    const friends = $('friends'), signedIn = data.linked && active();
+    const profile = friends.querySelector('.navProfile') || el('span','navProfile');
+    profile.ariaHidden = 'true';
+    const name = el('bdi','navName',data.name);
+    profile.replaceChildren();
+    if (signedIn) profile.append(el('span','profileInitial',Array.from(data.name)[0].toUpperCase()));
+    profile.append(name);
+    if (!signedIn) profile.append(el('span','guestLabel','(Guest)'));
+    friends.append(profile);
+    friends.title = friends.ariaLabel = 'Friends · ' + (signedIn ? 'Signed in as ' + data.name : data.name + ' (Guest)');
   }
   if (!group && key === boardKey()) {
     showActivity(data);
