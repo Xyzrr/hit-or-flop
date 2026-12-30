@@ -83,6 +83,30 @@ export function roundGuesses() {
   if (!play.challenge) return saved.free.g;
   return saved.challenges[play.challenge.apps.join('.')] ?? [];
 }
+// The tab remembers the screen. Only the durable save can supply submitted guesses.
+const screenKey = 'flopcast.screen';
+addEventListener('pagehide', () => {
+  try {
+    sessionStorage.removeItem(screenKey);
+    if (!play.run || !play.day) return;
+    sessionStorage.setItem(screenKey, JSON.stringify({
+      key: KEY, url: location.href, day: play.day.day, free: play.free,
+      apps: play.games.map(g => g.id).join(','), guesses: play.run.g.join(','),
+      i: play.run.i, guess: play.guess, mode: play.mode,
+    }));
+  } catch {}
+});
+
+export function reloadScreen() {
+  try {
+    const screen = JSON.parse(sessionStorage.getItem(screenKey));
+    sessionStorage.removeItem(screenKey);
+    if (performance.getEntriesByType('navigation')[0]?.type === 'reload' &&
+        screen?.key === KEY && screen.url === location.href &&
+        (screen.free || screen.day === play.day.day)) return screen;
+  } catch {}
+}
+
 export function saveRound() {
   const guesses = [...play.run.g];
   if (play.free) {

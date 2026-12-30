@@ -105,6 +105,10 @@ async function checkSize(size, [type, options]) {
     const context = await browser.newContext({ ...options, ...extra }),
       page = await context.newPage();
     await context.addInitScript(mute);
+    // Keep real navigation timing when Playwright replaces performance with its clock.
+    await context.addInitScript(() => {
+      window.navigationEntries = performance.getEntriesByType.bind(performance);
+    });
     page.setDefaultTimeout(25000);
     page.on('pageerror', e => problems.push(e.message));
     page.on('console', m => {
@@ -114,6 +118,7 @@ async function checkSize(size, [type, options]) {
     const shot = label => page.screenshot({ path: `${shots}${size}-${name}-${label}.png` });
     try {
       await page.clock.setFixedTime(TODAY);
+      await context.addInitScript(() => { performance.getEntriesByType = window.navigationEntries; });
       await play({ page, server, shot });
       assert.deepEqual(problems, []);
       console.log(`✓ ${size}, ${name} (${((Date.now() - t) / 1000).toFixed(0)}s)`);
@@ -227,7 +232,7 @@ const stories = [
         }
         if (call.path === 'games:page' && Number(args.app) >= 800000 && Number(args.app) < 800018) {
           const i = Number(args.app) - 800000, { name, art, price } = games[i];
-          return success({ app: args.app, game: { name, art, price, demo: games[i].demo }, os: ['windows', 'mac', 'linux'], demo: i ? String(900000 + i) : null, genres: genres(i),
+          return success({ app: args.app, game: { name, art, price: useLifetime ? price : 0, demo: games[i].demo }, os: ['windows', 'mac', 'linux'], demo: i ? String(900000 + i) : null, genres: useLifetime ? genres(i) : [...genres(i), 'Free To Play'],
             out: out(i), dev: 'Studio', pub: 'Studio', shots: [], features: [],
             pitch: 'Test', about: 'Test',
             history: { by: 'week', from: '2026-11-29', end: '2026-12-29', up: [6, 6, 6, 6, 1], down: [1, 0, 0, 0, 1] },
@@ -238,6 +243,10 @@ const stories = [
       await page.goto(server.url);
       await ready(page);
       await page.click('#start');
+      await forecast(page, 0);
+      await page.reload();
+      await page.waitForSelector('.reading #go:enabled');
+      assert.equal(await text(page, 'signNum'), '0');
       await forecast(page, 100);
       await page.click('#go');
       await landed(page);
@@ -269,8 +278,18 @@ const stories = [
         assert.deepEqual(await page.locator('#page .demo .platforms svg').evaluateAll(nodes => nodes.map(x => x.getAttribute('aria-label'))), ['macOS']);
         assert.deepEqual(await page.locator('#page .buy:not(.demo) .platforms svg').evaluateAll(nodes => nodes.map(x => x.getAttribute('aria-label'))), ['Windows', 'macOS', 'Linux']);
         await forecast(page, reviews(first[i]));
+        if (i === 1) {
+          await page.reload();
+          await page.waitForSelector('.reading #go:enabled');
+          assert.equal(await text(page, 'signNum'), reviews(first[i]).toLocaleString('en-US'));
+          assert.equal(await page.evaluate(async () => (await import('/state.js')).play.game.id), first[i]);
+        }
+        const purchase = page.locator('#page .buy:not(.demo) .price');
+        if (useLifetime) assert.equal(await purchase.locator('button:disabled').innerText(), 'Add to Cart');
+        else assert.equal(await purchase.locator('a').getAttribute('href'), 'steam://run/' + first[i]);
         await page.click('#go');
         await landed(page);
+        assert.equal(await purchase.locator('a').getAttribute('href'), 'https://store.steampowered.com/app/' + first[i] + '/');
         assert.equal(await text(page, 'unit'), 'ALL TIME:');
         assert.equal(await text(page, 'mood'), '80% of');
         assert.equal(await text(page, 'rating'), await text(page, 'count') === '20' ? 'Positive' : 'Very Positive');
@@ -298,6 +317,8 @@ const stories = [
           assert.deepEqual((await save()).free.apps, first);
         } else await page.click('#next');
       }
+      await page.waitForSelector('#again');
+      await page.reload();
       await page.waitForSelector('#again');
       assert.match(await text(page, 'recap'), /^600 \/ 600/);
       assert.equal(await page.locator('.roundTitle.perfect').innerText(), 'Oracle');
@@ -366,10 +387,9 @@ const stories = [
         await landed(page);
         if (i === 0) {
           await page.reload();
-          await ready(page);
-          assert.equal(await text(page, 'start'), 'Keep going');
-          await page.click('#start');
-        } else await page.click('#next');
+          await landed(page);
+        }
+        await page.click('#next');
       }
       await page.waitForSelector('.recapping #keepPlaying');
       assert.match(await text(page, 'recap'), /Your friend wins/);
@@ -433,13 +453,12 @@ const stories = [
         assert.match(await page.locator('#page .demo a').getAttribute('href'), /^steam:\/\/install\/[1-9]\d*$/);
         await page.click('#go');
         if (i === 1) {
-          // Leaving in the middle of a launch keeps the guess and moves on to the next game.
+          // Reloading mid-launch shows the result without resubmitting.
           offline = false;
           await page.waitForSelector('.launching');
           await page.reload();
-          await ready(page);
-          assert.equal(await text(page, 'start'), 'Keep going');
-          await page.click('#start');
+          await landed(page);
+          await page.click('#next');
           continue;
         }
         if (i < 5) {

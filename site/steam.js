@@ -47,7 +47,8 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
 .platforms small{font-size:12px}
 .price{position:absolute;right:16px;bottom:-17px;max-width:calc(100% - 24px);display:flex;align-items:center;gap:2px;padding:3px;border-radius:3px;background:#000;font-size:13px}
 .price span{padding:0 12px;line-height:30px;color:#c6d4df}
-.price a{line-height:30px;padding:0 15px;border-radius:2px;font-size:15px;color:#e0ffb7;background:linear-gradient(90deg,#75b022,#588a1b);text-decoration:none}
+.price a,.price button{line-height:30px;padding:0 15px;border-radius:2px;font-size:15px;color:#e0ffb7;background:linear-gradient(90deg,#75b022,#588a1b);text-decoration:none}
+.price button:disabled{opacity:.78;cursor:not-allowed}
 .price a:hover{color:white;filter:brightness(1.15)}
 
 .hd{font-size:14px;text-transform:uppercase;letter-spacing:.03em;color:#fff;padding-bottom:5px;margin-bottom:10px;border-image:linear-gradient(90deg,#67c1f5,transparent) 1;border-bottom:1px solid}.ab{white-space:pre-line;line-height:1.5;overflow-wrap:anywhere}
@@ -68,7 +69,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
  .gl{padding:0 10px 12px}.art{width:100%;float:none;margin:0 0 10px}
  .strip button{flex-basis:calc((100% - 8px)/3)}
  .buy{padding:14px 12px 27px}.buy h3{font-size:18px}.platforms svg{width:18px;height:18px}
- .price{right:10px}.price a,.price span{padding:0 9px;font-size:13px}
+ .price{right:10px}.price a,.price button,.price span{padding:0 9px;font-size:13px}
  .left{gap:36px}
 }`;
 
@@ -227,6 +228,17 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
     buy.append(platforms(g.os), el('h3', '', `${g.price === 'Free To Play' ? 'Play' : 'Buy'} ${g.name}`));
     const price = el('div', 'price');
     price.append(el('span', '', g.price ?? 'Not for sale yet'));
+    if (g.price === 'Free To Play') {
+      const play = el('a', '', 'Play Game');
+      play.href = 'steam://run/' + g.id;
+      play.onclick = () => stop();
+      price.append(play);
+    } else if (g.price) {
+      const action = el('button', '', 'Add to Cart');
+      action.disabled = true;
+      action.title = 'Steam link available after your guess';
+      price.append(action);
+    }
     buy.append(price);
     const more = el('div');
     more.append(el('h3', 'hd', 'About this game'), about(g));
@@ -240,7 +252,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
       stop: () => stop(),
       setMuted: value => film?.setMuted(value),
       reveal() {
-        if (price.querySelector('a')) return;
+        if (price.querySelector('a[target]')) return;
         const pct = g.count && g.facts?.pct != null ? ' · ' + g.facts.pct + '% positive' : '';
         dl.prepend(el('dt', '', 'All reviews:'), el('dd', 'reviews',
           num(g.count) + (g.count === 1 ? ' review' : ' reviews') + pct));
@@ -248,6 +260,7 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
         a.href = url(g);
         a.target = '_blank';
         a.rel = 'noreferrer';
+        price.querySelector('button, a')?.remove();
         price.append(a);
       },
     };

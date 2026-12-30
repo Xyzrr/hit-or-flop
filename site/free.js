@@ -205,10 +205,10 @@ function enterFree(games, challenge = null) {
   play.facts = Object.fromEntries(games.map(g => [g.id, g.facts]));
 }
 
-export async function openChallenge(challenge) {
+export async function openFreeLineup(apps, challenge = null) {
   await load();
-  const games = await loadLineup(challenge.apps);
-  if (!games) return false;
+  const games = await loadLineup(apps);
+  if (!games || games.some(g => !g)) return false;
   enterFree(games, challenge);
   return true;
 }

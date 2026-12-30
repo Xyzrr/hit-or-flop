@@ -11,14 +11,23 @@ import { World } from './world/world.js';
 import { beats } from './history.js';
 import { Effects } from './world/effects.js';
 
-export async function commit() {
-  if (play.mode !== 'read' || play.guess == null || bodyClass.contains('stamped')) return;
-  Sound.wake();
-  const my = ++play.token;
+function prepareResult() {
   play.page.stop();
   play.outcome = outcome(play.guess, play.game.count);
   scene.groups = languageGroups(play.game.facts?.langs, play.outcome.count);
   scene.arrivals = new Float64Array(play.outcome.count);
+}
+
+export function restoreResult() {
+  prepareResult();
+  land({ restored: true });
+}
+
+export async function commit() {
+  if (play.mode !== 'read' || play.guess == null || bodyClass.contains('stamped')) return;
+  Sound.wake();
+  const my = ++play.token;
+  prepareResult();
   play.startedAt = performance.now();
   play.run.g.push(play.guess);
   saveRound();

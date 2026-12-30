@@ -188,10 +188,10 @@ function showRecent(history, count) {
   row.hidden = false;
 }
 
-export function land({ emptyFinish = false } = {}) {
+export function land({ emptyFinish = false, restored = false } = {}) {
   const my = ++play.token,
     o = play.outcome,
-    first = play.mode !== 'result',
+    first = !restored && play.mode !== 'result',
     i = play.run.i;
   Sound.motorOff();
   setMode('result');
@@ -228,7 +228,7 @@ export function land({ emptyFinish = false } = {}) {
   $('steam').href = SteamPage.url(play.game);
   scene.party = o.tier >= 4;
   scene.lit = screenLight(o);
-  showTotal();
+  showTotal(restored ? total() : undefined);
   boxes();
   World.go(cameraNow(), calm || !first ? 0 : 450);
   World.live(!calm);

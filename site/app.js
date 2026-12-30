@@ -1,15 +1,15 @@
 import { initSocial } from './social.js';
 import './revisit.js';
 import { $, clamp, el } from './dom.js';
-import { roundGuesses, isDone, play, reconcileLineup, saved, sendGuesses, setMode, store } from './state.js';
+import { roundGuesses, isDone, play, reconcileLineup, reloadScreen, saved, sendGuesses, setMode, store } from './state.js';
 import { Sound } from './sound.js';
 import { aim, exact, readPage } from './forecast.js';
-import { commit, skip } from './launch.js';
+import { commit, restoreResult, skip } from './launch.js';
 import { STOPS, decode, decodeFree, height, nearest } from './rules.js';
 import { layout, reset, showMuted } from './layout.js';
 import { fullHouse, home } from './home.js';
 import { Data } from './data.js';
-import { leaveFree, openChallenge } from './free.js';
+import { leaveFree, openFreeLineup } from './free.js';
 
 $('start').onclick = () => {
   if (!play.day) return boot();
@@ -62,6 +62,21 @@ const fromHash = () => {
   return !!d;
 };
 
+function restoreScreen(screen) {
+  if (!screen || screen.free !== play.free || screen.mode === 'recap' ||
+      screen.apps !== play.games.map(g => g.id).join(',')) return false;
+  const g = [...roundGuesses()], { i, guess } = screen;
+  if (g.join(',') !== screen.guesses || !Number.isInteger(i) || !play.games[i] ||
+      (g.length !== i && g.length !== i + 1)) return false;
+  play.run = { g, i };
+  readPage();
+  if (g.length > i) {
+    play.guess = g[i];
+    restoreResult();
+  } else if (Number.isInteger(guess)) aim(guess, true);
+  return true;
+}
+
 async function boot() {
   setMode('home');
   reset();
@@ -108,12 +123,15 @@ async function boot() {
   b.hidden = false;
   const freeLink = location.hash.startsWith('#free1-');
   const challenge = decodeFree(location.hash);
-  const available = challenge && await openChallenge(challenge).catch(() => false);
+  const screen = reloadScreen();
+  const resumeFree = !freeLink && screen?.free && screen.apps === saved.free?.apps.join(',');
+  const apps = challenge?.apps ?? (resumeFree ? saved.free.apps : null);
+  const available = apps && await openFreeLineup(apps, challenge).catch(() => false);
   $('freeplay').disabled = false;
   fromHash();
-  home();
-  if (freeLink && !available) {
-    const notice = 'This Free play challenge couldn’t load. The link may be incomplete or a game unavailable.';
+  if (!restoreScreen(screen)) home();
+  if ((freeLink || resumeFree) && !available) {
+    const notice = resumeFree ? 'Couldn’t restore your Free play games. Try Free play again.' : 'This Free play challenge couldn’t load. The link may be incomplete or a game unavailable.';
     const message = el('p', 'note', notice);
     message.role = 'alert';
     (play.mode === 'recap' ? $('recap') : $('home')).prepend(message);
