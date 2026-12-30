@@ -270,7 +270,7 @@ const onward = () => {
 $('next').onclick = () => {
   if (play.mode !== 'result') return;
   Sound.wake();
-  play.run.g.length >= 6 ? recap() : onward();
+  play.run.g.length >= 6 ? recap(true) : onward();
 };
 
 async function tally(d, my) {

@@ -1,3 +1,4 @@
+import { celebrate } from './ceremony.js';
 import { socialRecap } from './social.js';
 import { openDetails } from './details.js';
 import { curve } from './distribution.js';
@@ -18,7 +19,7 @@ function titleLabel(score) {
   return label;
 }
 
-export function recap() {
+export function recap(finished = false) {
   play.token++;
   reset();
   setMode('recap');
@@ -98,6 +99,7 @@ export function recap() {
   }
   layout();
   World.live(false);
+  if (finished) celebrate(o, sum);
   $('sr').textContent = `${sum} points out of 600. ${roundTitle(sum)}.`;
 }
 

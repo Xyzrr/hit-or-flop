@@ -108,6 +108,23 @@ export const Sound = (() => {
         osc(t, 'triangle', 300 + p * 620, 260 + p * 560, 0.05, 0.28);
         nz(t, 'bandpass', 2400, 1600, 4, 0.025, 0.2);
       }),
+    ovation: rank => go(t => {
+      if (rank === 1) {
+        for (const delay of [.28, .65, 1.1]) nz(t + delay, 'bandpass', 1500, 640, 1, .12, .39);
+      }
+      if (rank < 2) return;
+      const length = rank >= 5 ? 1.9 : 1.2;
+      clap(t + .13, [0, 0, 19, 52, 90, 135, 180][rank], length, .21);
+      if (rank >= 3) bell(t + .08, 880, .22);
+      if (rank >= 4) {
+        nz(t + .12, 'bandpass', 750, 1450, 1.3, length, .18, .45);
+        for (let i = 0; i < rank - 3; i++) {
+          const start = t + .2 + i * .32;
+          osc(start, 'sine', 720 + i * 85, 1540, .54, .046, .16);
+          nz(start, 'lowpass', 1200, 60, 1, .45, .65);
+        }
+      }
+    }),
     stamp: () =>
       go(t => {
         nz(t, 'lowpass', 1400, 120, 0.7, 0.16, 1.1);

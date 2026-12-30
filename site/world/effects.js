@@ -87,6 +87,21 @@ export const Effects = (() => {
       });
     kick();
   }
+  // Side cannons send a quick ribbon of paper across the stage as the title lands.
+  function cannons(n) {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < n; i++) {
+        bits.push({
+          kind: 'paper', c: ['#ffd968', '#ff8fa3', '#fff1e6', '#8fe0ea'][i % 4],
+          x: side < 0 ? 0 : FW, y: FHh * .79,
+          vx: -side * FW * (.12 + Q() * .52), vy: -FHh * (.8 + Q() * 1.15),
+          g: FHh * 1.85, drag: .92, r: Q() * 6, vr: 2 + Q() * 8,
+          sway: 3, a: Q() * 6, flip: 1, life: 2, wait: Q() * .15,
+        });
+      }
+    }
+    kick();
+  }
   function fireworks(x, y) {
     const c = ['#ffd968', '#ff8fa3', '#fff1e6', '#ff5d5d'];
     for (let b = 0; b < 6; b++) {
@@ -194,5 +209,5 @@ export const Effects = (() => {
     reward = null;
     bits = [];
   };
-  return { payout, confetti, fireworks, smoke, clear, size: fxSize };
+  return { payout, confetti, cannons, fireworks, smoke, clear, size: fxSize };
 })();
