@@ -13,10 +13,10 @@ const MOST = 200;
 const few = (rows: unknown[]) => { if (rows.length > MOST) throw new ConvexError(`At most ${MOST} rows at a time`); };
 
 // What a game's row in games copies from its page and answer. Anything that changes those must patch the row with this, then call relist().
-export const listed = (page: Pick<Doc<"pages">, "genres" | "out">, answer: Pick<Doc<"answers">, "n">) =>
-  ({ genres: page.genres, out: page.out, n: answer.n });
+export const listed = (page: Pick<Doc<"pages">, "genres" | "out" | "os">, answer: Pick<Doc<"answers">, "n">) =>
+  ({ os: page.os, genres: page.genres, out: page.out, n: answer.n });
 
-const { app: _g, order: _o, genres: _genres, out: _out, n: _n, ...gameFields } = schema.tables.games.validator.fields;
+const { app: _g, order: _o, os: _os, genres: _genres, out: _out, n: _n, ...gameFields } = schema.tables.games.validator.fields;
 const { app: _p, ...pageFields } = schema.tables.pages.validator.fields;
 const { app: _a, ...answerFields } = schema.tables.answers.validator.fields;
 const { app: _h, ...historyFields } = schema.tables.histories.validator.fields;
@@ -89,7 +89,7 @@ export const catalog = internalMutation({
       if (!page || !answer) { result.missing.push(game.app); continue; }
       const next = listed(page, answer);
       ready.push({ ...game, ...next });
-      if (game.n === next.n && game.out === next.out && game.genres?.join("\n") === next.genres.join("\n")) { result.same++; continue; }
+      if (game.os?.join() === next.os.join() && game.n === next.n && game.out === next.out && game.genres?.join("\n") === next.genres.join("\n")) { result.same++; continue; }
       result.changed++;
       if (!dry) await ctx.db.patch("games", game._id, next);
     }

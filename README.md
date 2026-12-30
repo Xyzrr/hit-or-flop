@@ -45,13 +45,13 @@ Without those files, both scripts fail and a new Convex database has no games, s
 
 ## Free play
 
-Use **Free play** in the header. Free demos are on by default. With **Runs on Mac** enabled, both the game and the selected demo must support Mac. Genre, release window and player filters combine. A round always needs six matches. The recap offers another six with the same settings. Open and future Daily games stay out of the catalog.
+Use **Free play** in the header. Free demos are on by default. Choose **Any**, **Windows**, **Mac** or **Linux** under **Platform**. With free demos enabled, both the game and its demo must support the selected platform. Genre, release window and player filters combine. A round always needs six matches. The recap offers another six with the same settings. Open and future Daily games stay out of the catalog.
 
 The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks. Free play prefers unseen games, then earlier rounds. A small pool can repeat games. Each round searches every matching game and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
 
 A genre, player or release choice that matches fewer than six games by itself is left out of the menu, and returns when there are enough.
 
-Free play picks from `games:catalog`, one packed answer of about 25 bytes a game, because every visitor to Free play loads it. `convex/catalog.ts` has the format. It never reads the `games` table, so Convex can keep serving it from cache until the catalog, the days or the unsafe list change. `load.mjs` keeps it up to date for new games. Other code that changes a game's `answers.n`, `pages.genres` or `pages.out` must copy them to its `games` row with `listed()`, then call `relist()` once per batch. To fill in or repair it all, safely and as often as you like:
+Free play picks from `games:catalog`, one packed answer of about 25 bytes a game, because every visitor to Free play loads it. `convex/catalog.ts` has the format. It never reads the `games` table, so Convex can keep serving it from cache until the catalog, the days or the unsafe list change. `load.mjs` keeps it up to date for new games. Other code that changes a game's `answers.n`, `pages.genres`, `pages.os` or `pages.out` must copy them to its `games` row with `listed()`, then call `relist()` once per batch. To fill in or repair it all, safely and as often as you like:
 
     node load.mjs catalog <deployment> --dry   # counts only, writes nothing
     node load.mjs catalog <deployment>

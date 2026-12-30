@@ -59,7 +59,10 @@
     <p>Six games. Your Daily stays saved.</p>
     <fieldset id="choices">
       <label class="check"><input type="checkbox" id="demos" checked>Free demos only</label>
-      <label class="check"><input type="checkbox" id="mac">Runs on Mac</label>
+      <label>Platform<select id="platform">
+        <option value="">Any</option><option value="windows">Windows</option>
+        <option value="mac">Mac</option><option value="linux">Linux</option>
+      </select></label>
       <label>Genre<select id="genre"><option value="">Any genre</option></select></label>
       <label>Players<select id="players"><option value="">Any</option><option value="solo">Single-player</option><option value="coop">Co-op</option></select></label>
       <label>Released<select id="released"><option value="0">Any time</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></label>

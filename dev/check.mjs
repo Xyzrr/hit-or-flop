@@ -198,7 +198,7 @@ const stories = [
           return success(name === 'free' ? { bars: [2], tiers: [1, 0, 0, 0, 0, 1] } : null);
         if (call.path === 'games:catalog') {
           if (name === 'free-old') return route.fulfill({ json: { status: 'error', errorMessage: 'Server Error', logLines: [] } });
-          const rows = games.map((g, i) => pack({ ...g, genres: genres(i), out: out(i), n: reviews(g.app) }));
+          const rows = games.map((g, i) => pack({ ...g, os: ['windows', 'mac', 'linux'], genres: genres(i), out: out(i), n: reviews(g.app) }));
           return success({ genres: GENRES, rows: rows.join(';') });
         }
         assert.ok(name === 'free-old' || call.path !== 'games:list', 'the packed catalog should be enough');
@@ -225,7 +225,16 @@ const stories = [
       await page.click('#freeplay');
       await page.waitForSelector('#deal:enabled');
       assert.ok(await page.isChecked('#demos'));
-      await page.check('#mac');
+      assert.equal(await page.inputValue('#platform'), '');
+      await page.selectOption('#platform', 'windows');
+      assert.match(await text(page, 'matches'), /1 game matches/);
+      assert.ok(await page.isDisabled('#deal'));
+      await page.selectOption('#platform', 'linux');
+      assert.match(await text(page, 'matches'), /0 games match/);
+      await page.uncheck('#demos');
+      assert.ok(await page.isEnabled('#deal'));
+      await page.check('#demos');
+      await page.selectOption('#platform', 'mac');
       assert.match(await text(page, 'matches'), /16 matching/);
       await page.selectOption('#players', 'coop');
       await page.selectOption('#genre', 'Strategy');
@@ -303,7 +312,8 @@ const stories = [
       if (name === 'free') {
         // No genre but Strategy could fill a round, so no other is offered.
         assert.deepEqual(await page.$$eval('#genre option', all => all.map(o => o.value)), ['', 'Strategy']);
-        await page.uncheck('#mac');
+        assert.equal(await page.inputValue('#platform'), 'mac');
+        await page.selectOption('#platform', '');
         await page.selectOption('#players', 'solo');
       } else {
         await page.selectOption('#genre', 'Racing');

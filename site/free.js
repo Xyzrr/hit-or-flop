@@ -7,13 +7,18 @@ import { readPage } from './forecast.js';
 import { Sound } from './sound.js';
 
 const dialog = $('filters');
-const defaults = { demos: true, mac: false, genre: '', players: '', released: '0' };
+const defaults = { demos: true, platform: '', genre: '', players: '', released: '0' };
+// Preserve the previous Mac checkbox and the lineup it was saved with.
+if (saved.free?.filters && 'mac' in saved.free.filters) {
+  const { mac, ...rest } = saved.free.filters;
+  saved.free.filters = { ...rest, platform: mac ? 'mac' : '' };
+}
 const genres = ['Action', 'Adventure', 'Casual', 'Early Access', 'Free To Play', 'Indie', 'Massively Multiplayer', 'Racing', 'RPG', 'Simulation', 'Sports', 'Strategy'];
 for (const name of genres) $('genre').append(el('option', '', name));
 let catalog, loading, request = 0;
-const listed = g => g.genres && 'day' in g && g.n != null;
+const listed = g => g.os && g.genres && 'day' in g && g.n != null;
 const filters = () => ({
-  demos: $('demos').checked, mac: $('mac').checked, genre: $('genre').value,
+  demos: $('demos').checked, platform: $('platform').value, genre: $('genre').value,
   players: $('players').value, released: $('released').value,
 });
 function setFilters(values) {
@@ -21,7 +26,9 @@ function setFilters(values) {
 }
 function matches(g, f) {
   if (f.demos && !g.demo?.length) return false;
-  if (f.mac && (!g.mac || (f.demos && !g.demo.includes('mac')))) return false;
+  if (f.platform && g.os && !g.os.includes(f.platform)) return false;
+  if (f.platform === 'mac' && !g.os && g.mac === false) return false;
+  if (f.platform && f.demos && !g.demo.includes(f.platform)) return false;
   if (f.players && !g[f.players]) return false;
   if (f.genre && g.genres && !g.genres.includes(f.genre)) return false;
   if (+f.released && 'day' in g) {
@@ -30,7 +37,7 @@ function matches(g, f) {
   }
   return true;
 }
-const incomplete = (g, f) => (f.genre && !g.genres) || (+f.released && !('day' in g));
+const incomplete = (g, f) => (f.platform && !g.os && !(f.platform === 'mac' && g.mac)) || (f.genre && !g.genres) || (+f.released && !('day' in g));
 function pool(f) {
   const daily = new Set(play.day?.games.map(g => g.id));
   return catalog.filter(g => !g.unavailable && !daily.has(g.app) && matches(g, f));
@@ -55,7 +62,7 @@ function update() {
   $('matches').textContent = n < 6
     ? `${n} ${n === 1 ? 'game matches' : 'games match'}. Try broader filters for six.`
     : games.some(g => incomplete(g, f))
-      ? 'Genre and release date checked when you play.'
+      ? 'Filters checked when you play.'
       : `${n.toLocaleString('en-US')} matching games`;
   $('deal').textContent = available ? `Resume game ${saved.free.g.length + 1} of 6` : saved.free?.g.length < 6 ? 'Start new round' : 'Play six';
   $('deal').dataset.resume = available ? 'yes' : 'no';
@@ -109,10 +116,19 @@ async function drawListed(f, id, rank) {
     const picks = shuffled(pickSix(sample(fresh, mix, isOlder), mix));
     const pages = await Promise.all(picks.map(g => Data.page(g.app)));
     if (id !== request) return;
-    for (const [i, p] of pages.entries()) if (!p?.answer || (f.demos && !/^[1-9]\d*$/.test(p.demo))) picks[i].unavailable = true;
-    if (picks.every(g => !g.unavailable)) return Promise.all(picks.map((g, i) => Data.game(g, saved.player, pages[i])));
+    for (const [i, p] of pages.entries()) checkPage(picks[i], p);
+    if (picks.every(g => !g.unavailable && matches(g, f))) return Promise.all(picks.map((g, i) => Data.game(g, saved.player, pages[i])));
   }
   throw new Error('Too many games without a page');
+}
+
+// Check the selected pages again in case the catalog changed while the dialog was open.
+function checkPage(g, p) {
+  if (!p?.answer) { g.unavailable = true; return; }
+  g.os = p.os ?? [];
+  g.demo = /^[1-9]\d*$/.test(p.demo) ? (p.game ? p.game.demo : g.demo) : null;
+  g.genres = p.genres;
+  g.day = Date.parse(p.out + ' UTC') / 864e5;
 }
 
 // Older catalogs only carry platform and player flags. Check the other
@@ -142,9 +158,8 @@ async function draw(f, id) {
     checked += batch.length;
     for (const [i, p] of details.entries()) {
       const g = batch[i];
-      if (!p?.answer) { g.unavailable = true; continue; }
-      Object.assign(g, { genres: p.genres, day: Date.parse(p.out + ' UTC') / 864e5 });
-      if (matches(g, f) && (!f.demos || /^[1-9]\d*$/.test(p.demo))) {
+      checkPage(g, p);
+      if (!g.unavailable && matches(g, f)) {
         sample.push({ g, p, n: p.answer.n });
       }
     }

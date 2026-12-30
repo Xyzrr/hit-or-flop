@@ -68,8 +68,8 @@ function freeLibrary() {
     .map(p => [p.app, { ...p, answer: answers.get(p.app) }]));
   const rowsByApp = new Map(rows('games').map(g => [g.app, g]));
   const games = rows('games').filter(g => pages.has(g.app)).map(g => {
-    const { genres, out } = pages.get(g.app);
-    return { ...g, genres, out, n: answers.get(g.app).n };
+    const { genres, out, os } = pages.get(g.app);
+    return { ...g, genres, out, os, n: answers.get(g.app).n };
   });
   library = { games, pages, rowsByApp, packed: { genres: GENRES, rows: games.map(pack).join(';') } };
   return library;

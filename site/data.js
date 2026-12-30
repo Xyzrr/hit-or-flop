@@ -25,13 +25,16 @@ export const Data = (() => {
   }
 
   // One packed row per game. convex/catalog.ts has the format.
+  const platforms = (flags, win, mac, linux) =>
+    [flags & win && 'windows', flags & mac && 'mac', flags & linux && 'linux'].filter(Boolean);
   function unpack({ genres, rows }) {
     return rows.split(';').filter(Boolean).map(row => {
       const [app, n, flags, kinds, day] = row.split(',');
       return {
         app, packed: true, n: +n, day: day === '' ? NaN : +day,
-        solo: !!(flags & 1), coop: !!(flags & 2), mac: !!(flags & 4),
-        demo: flags & 8 ? [flags & 16 ? 'mac' : 'windows'] : null,
+        solo: !!(flags & 1), coop: !!(flags & 2),
+        os: flags & 512 ? platforms(flags, 32, 4, 64) : null,
+        demo: flags & 8 ? platforms(flags, 128, 16, 256) : null,
         genres: genres.filter((_, i) => kinds & (2 ** i)),
       };
     });
@@ -42,7 +45,9 @@ export const Data = (() => {
       if (e instanceof TypeError) throw e; // offline
       return null;
     });
-    return packed?.rows ? unpack(packed) : wholeRows();
+    const games = packed?.rows && unpack(packed);
+    // Old packed rows can't distinguish Windows from Linux demos.
+    return games && games.every(g => g.os) ? games : wholeRows();
   }
   async function wholeRows() {
     const games = [];
@@ -69,8 +74,7 @@ export const Data = (() => {
       demo: /^[1-9]\d*$/.test(p.demo) ? p.demo : null,
       art,
       os: p.os,
-      // Packed rows only carry the Mac filter bit, not the full demo platform list.
-      demoOs: p.game?.demo ?? (g.packed ? null : g.demo),
+      demoOs: p.game ? p.game.demo : g.demo,
       background: Skip.has(p.bg) ? null : p.bg,
       cover: p.cover,
       count: n,

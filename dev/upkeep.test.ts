@@ -273,3 +273,17 @@ test('large games use lifetime counts with the unqueried tail in Other', async (
   expect(result?.langs.map(x => x.share)).toEqual([60, 22, 12, 6]);
   expect(result?.langs[3].name).toBe('Other');
 });
+
+test('catalog keeps game and demo platforms distinct through backfill and new listings', async () => {
+  const t = open();
+  await load(t, [row('1', 42, { page: { os: ['windows', 'linux'] }, game: { demo: ['linux'] } })]);
+  await t.run(async ctx => {
+    const g = await ctx.db.query('games').first();
+    await ctx.db.patch('games', g!._id, { os: undefined });
+  });
+  expect((await t.mutation(internal.load.catalog, { part: 0 })).changed).toBe(1);
+  expect((await t.mutation(internal.load.catalog, { part: 0 })).changed).toBe(0);
+  await load(t, [row('2', 10, { page: { os: ['mac', 'windows'] }, game: { demo: ['windows', 'mac'] } })]);
+  const flags = (await t.query(api.games.catalog, {})).rows.split(';').map(s => Number(s.split(',')[2]));
+  expect(flags).toEqual([512 + 1 + 8 + 32 + 64 + 256, 512 + 1 + 8 + 4 + 32 + 16 + 128]);
+});

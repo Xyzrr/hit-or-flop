@@ -2,7 +2,9 @@ import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 
 // Free play's catalog, packed: "app,reviews,flags,genres,day" for each game, with ";" between games.
-// flags adds 1 single-player, 2 co-op, 4 Mac, 8 demo, 16 demo runs on Mac. genres has one bit for each name in GENRES.
+// Keep the original bits for older clients. 512 marks complete platform data.
+// Game: Windows 32, Mac 4, Linux 64. Demo: Windows 128, Mac 16, Linux 256.
+// 1 single-player, 2 co-op, 8 demo. genres has one bit for each name in GENRES.
 // day is the release date in days since 1970, or empty if Steam gives no exact date. site/data.js unpacks it.
 export const PART = 250;
 // Only add to the end, because saved rows count on the order.
@@ -10,7 +12,11 @@ export const GENRES = ["Action", "Adventure", "Casual", "Early Access", "Free To
 export type Listed = Omit<Doc<"games">, "_id" | "_creationTime">;
 
 export function pack(g: Listed) {
-  const flags = +g.solo + 2 * +g.coop + 4 * +g.mac + 8 * +!!g.demo?.length + 16 * +!!g.demo?.includes("mac");
+  const flags = +g.solo + 2 * +g.coop + 4 * +(g.os?.includes("mac") ?? g.mac)
+    + 8 * +!!g.demo?.length + 16 * +!!g.demo?.includes("mac")
+    + 32 * +!!g.os?.includes("windows") + 64 * +!!g.os?.includes("linux")
+    + 128 * +!!g.demo?.includes("windows") + 256 * +!!g.demo?.includes("linux")
+    + 512 * +!!g.os;
   const genres = GENRES.reduce((sum, name, i) => sum + (g.genres?.includes(name) ? 2 ** i : 0), 0);
   const day = Math.floor(Date.parse(g.out + " UTC") / 864e5);
   return [g.app, g.n, flags, genres, Number.isNaN(day) ? "" : day].join();
@@ -26,7 +32,7 @@ async function save(ctx: MutationCtx, part: number, change: (rows: string[]) => 
   return true;
 }
 export const replacePart = (ctx: MutationCtx, part: number, games: Listed[]) => save(ctx, part, () => games.map(pack));
-// Call this with the new games rows after adding any, or after changing one's n, genres, out, solo, coop, mac or demo.
+// Call this with the new games rows after adding any, or after changing one's n, genres, out, solo, coop, os or demo.
 // Pass a whole batch at once. Until load:catalog has filled the catalog, this does nothing: Free play would take a few
 // games for all of them.
 export async function relist(ctx: MutationCtx, games: Listed[]) {
