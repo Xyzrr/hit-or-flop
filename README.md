@@ -12,7 +12,8 @@ Guess how many Steam reviews a game got. Daily gives everyone the same six games
 | `state.js` | What's on screen now, and what's remembered between visits |
 | `layout.js` | Where everything goes on each screen, and the camera |
 | `home.js`, `forecast.js`, `launch.js`, `result.js`, `recap.js` | One file per screen, in the order you see them |
-| `history.js` | Splits a game's review history into launch night's two beats |
+| `history.js` | Calculates review periods, first-week share and reveal timing |
+| `facts.js` | Sales estimates, activity, review history and language charts shared by results and recap details |
 | `rules.js` | The scale, the six tiers and their points, dare codes |
 | `data.js` | Loads today's games and sends guesses |
 | `steam.js`, `about.js` | The Steam page, its trailer and its full description |
@@ -30,7 +31,7 @@ Guess how many Steam reviews a game got. Daily gives everyone the same six games
 
 Within a launch everyone is one size. Only the camera may change how big people look, and it moves the whole scene.
 
-Progress is saved in the browser under `flopcast`. Progress from before Flopcast stays under `hit-or-flop-site`, and only its player id is reused.
+Guest progress is saved under `flopcast` in local storage. Signed-in players have separate saves keyed by account ID. On reload, the tab restores the current screen and pending guess only if the account, URL, lineup and submitted guesses still match. Progress from before Flopcast stays under `hit-or-flop-site`, and only its player id is reused.
 
 ## Game data
 
@@ -157,7 +158,7 @@ This only adds. A game we already have, even in part, is skipped and counted as 
 
 `covers` are for games whose Steam header hints at what happened after launch, such as an update banner. Each line is `{ app, replace }`, and the site shows that screenshot instead, with the game's name on the venue's screen.
 
-`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. Launch night uses them for its two beats, set in `beats()` in `history.js`: "First week" (or "First month", with "of early access" when the history starts before the release date), then "Now". If history is missing or the opening period is unclear, the reveal shows only “Now” and counts up to the full review total.
+`histories` are Steam's own review counts over time, one line per game: `{ app, by: "week" or "month", from, end, up: [...], down: [...] }`. The reveal uses `beats()` in `history.js` to show the first week or month, then “Now”. It labels early access separately and names the calendar month for partial launch months. If history is missing or the opening period is unclear, the reveal shows only “Now” and counts up to the full review total.
 
 `free` lists free games that Steam doesn't tag Free To Play, one `{ app }` per line. The site shows no price for a game at 0 without that genre.
 

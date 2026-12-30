@@ -18,3 +18,10 @@ for (const zero of ['0', '٠', '۰', '０', (0).toLocaleString()]) {
   for (let i = 0; i < 10; i++) digits.set(String.fromCodePoint(zero.codePointAt(0) + i), String(i));
 }
 export const forecastDigits = text => Array.from(text, c => digits.get(c) ?? '').join('');
+
+export const untilMidnight = () => {
+  const n = new Date(),
+    m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1),
+    t = Math.max(1, Math.round((m - n) / 6e4));
+  return t >= 60 ? `${Math.floor(t / 60)}h ${t % 60}m` : `${t}m`;
+};

@@ -1,23 +1,38 @@
+import { recap } from './recap.js';
 import { initSocial } from './social.js';
 import './revisit.js';
 import { $, clamp, el } from './dom.js';
-import { roundGuesses, isDone, play, reconcileLineup, reloadScreen, saved, sendGuesses, setMode, store } from './state.js';
+import { beginRound, isDone, play, reloadScreen, resumeRound, saved, sendGuesses, setDaily, setMode } from './state.js';
 import { Sound } from './sound.js';
 import { aim, exact, readPage } from './forecast.js';
 import { commit, restoreResult, skip } from './launch.js';
-import { STOPS, decode, decodeFree, height, nearest } from './rules.js';
+import { STOPS, decode, height, nearest } from './rules.js';
 import { layout, reset, showMuted } from './layout.js';
 import { fullHouse, home } from './home.js';
 import { Data } from './data.js';
-import { leaveFree, openFreeLineup } from './free.js';
+import { leaveFree, restoreFree } from './free.js';
 
 $('start').onclick = () => {
   if (!play.day) return boot();
   if (newDay()) return;
   Sound.wake();
   Sound.start();
-  const g = [...roundGuesses()];
-  play.run = { g, i: g.length };
+  beginRound();
+  readPage();
+};
+
+$('daily').onclick = () => {
+  if (play.archived) return location.assign(location.pathname);
+  if (!play.day || play.day.day !== Data.today()) return location.reload();
+  leaveFree();
+  home();
+};
+
+$('next').onclick = () => {
+  if (play.mode !== 'result') return;
+  Sound.wake();
+  if (isDone()) return recap(true);
+  play.run.i++;
   readPage();
 };
 
@@ -32,22 +47,20 @@ addEventListener('keydown', e => {
     return;
   }
   if (play.mode !== 'read') return;
-  const inPage = $('folder').contains(e.target) && e.target !== $('folder'),
-    R = $('range'),
-    free = e.target === R || e.target === document.body;
-  if (k === 'Enter' && free && !e.repeat) {
+  const onSlider = e.target === $('range');
+  const onBody = e.target === document.body;
+  const inPage = $('folder').contains(e.target) && e.target !== $('folder');
+  const horizontal = k === 'ArrowLeft' || k === 'ArrowRight';
+  const vertical = k === 'ArrowUp' || k === 'ArrowDown';
+  if (k === 'Enter' && (onSlider || onBody) && !e.repeat) {
     e.preventDefault();
     commit();
-  } else if (
-    ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'].includes(k) &&
-    (e.target === R || (e.target === document.body && /t$/.test(k)))
-  ) {
+  } else if ((horizontal && (onSlider || onBody)) || (vertical && onSlider)) {
     e.preventDefault();
-    aim(
-      play.guess == null
-        ? 300
-        : STOPS[clamp(STOPS.indexOf(nearest(height(play.guess))) + (k === 'ArrowUp' || k === 'ArrowRight' ? 1 : -1), 0, STOPS.length - 1)],
-    );
+    const step = k === 'ArrowUp' || k === 'ArrowRight' ? 1 : -1;
+    if (play.guess == null) return aim(300);
+    const index = STOPS.indexOf(nearest(height(play.guess)));
+    aim(STOPS[clamp(index + step, 0, STOPS.length - 1)]);
   } else if (/^\d$/.test(k) && !inPage) {
     e.preventDefault();
     exact();
@@ -55,26 +68,25 @@ addEventListener('keydown', e => {
   }
 });
 
-// Only compare forecasts against the exact lineup that produced them.
-const fromHash = () => {
-  const d = decode(location.hash);
-  if (d) play.dailyRival = d.day === play.day.number ? d : null;
-  return !!d;
-};
+// An older Daily is playable only when its number matches the dare.
+async function loadDaily(dare) {
+  const date = new URLSearchParams(location.search).get('day');
+  const today = Data.today();
+  if (dare && /^\d{4}-\d{2}-\d{2}$/.test(date) && date < today) {
+    const old = await Data.load(saved.player, date).catch(() => null);
+    if (old?.number === dare.day) return { day: old, archived: true };
+  }
+  return { day: await Data.load(saved.player, today), archived: false };
+}
 
 function restoreScreen(screen) {
-  if (!screen || screen.free !== play.free || screen.mode === 'recap' ||
-      screen.apps !== play.games.map(g => g.id).join(',')) return false;
-  const g = [...roundGuesses()], { i, guess } = screen;
-  if (g.join(',') !== screen.guesses || !Number.isInteger(i) || !play.games[i] ||
-      (g.length !== i && g.length !== i + 1)) return false;
-  play.run = { g, i };
+  if (!resumeRound(screen)) return home();
+  const { g, i } = play.run;
   readPage();
   if (g.length > i) {
     play.guess = g[i];
     restoreResult();
-  } else if (Number.isInteger(guess)) aim(guess, true);
-  return true;
+  } else if (Number.isInteger(screen.guess)) aim(screen.guess, true);
 }
 
 async function boot() {
@@ -88,20 +100,10 @@ async function boot() {
   b.hidden = true;
   layout();
   fullHouse();
+  const dare = decode(location.hash);
   try {
-    const date = new URLSearchParams(location.search).get('day');
-    const dare = decode(location.hash);
-    const today = Data.today();
-    let d;
-    if (dare && /^\d{4}-\d{2}-\d{2}$/.test(date) && date < today) {
-      const old = await Data.load(saved.player, date).catch(() => null);
-      if (old?.number === dare.day) d = old;
-    }
-    play.archived = !!d;
-    d ??= await Data.load(saved.player, today);
-    play.games = d.games;
-    play.facts = Object.fromEntries(play.games.map(g => [g.id, g.facts]));
-    play.day = d;
+    const { day, archived } = await loadDaily(dare);
+    setDaily(day, archived);
   } catch (e) {
     console.error(e);
     $('freeplay').disabled = false;
@@ -112,26 +114,14 @@ async function boot() {
     layout();
     return;
   }
-  if (saved.day && saved.day !== Data.today() && saved.g.length && !saved.history[saved.day]) saved.history[saved.day] = saved.g;
-  if (!play.archived && saved.day !== play.day.day) {
-    saved.g = [];
-    saved.day = play.day.day;
-  }
-  reconcileLineup(play.day);
-  store();
   $('home').hidden = false;
   b.hidden = false;
-  const freeLink = location.hash.startsWith('#free1-');
-  const challenge = decodeFree(location.hash);
   const screen = reloadScreen();
-  const resumeFree = !freeLink && screen?.free && screen.apps === saved.free?.apps.join(',');
-  const apps = challenge?.apps ?? (resumeFree ? saved.free.apps : null);
-  const available = apps && await openFreeLineup(apps, challenge).catch(() => false);
+  const notice = await restoreFree(screen);
   $('freeplay').disabled = false;
-  fromHash();
-  if (!restoreScreen(screen)) home();
-  if ((freeLink || resumeFree) && !available) {
-    const notice = resumeFree ? 'Couldn’t restore your Free play games. Try Free play again.' : 'This Free play challenge couldn’t load. The link may be incomplete or a game unavailable.';
+  play.dailyRival = dare?.day === play.day.number ? dare : null;
+  restoreScreen(screen);
+  if (notice) {
     const message = el('p', 'note', notice);
     message.role = 'alert';
     (play.mode === 'recap' ? $('recap') : $('home')).prepend(message);
@@ -167,9 +157,10 @@ Promise.all([boot(), fonts]).then(() => {
 // different lineups. Never apply a rival to a previously loaded round.
 addEventListener('hashchange', e => {
   if ([e.oldURL, e.newURL].some(url => new URL(url).hash.startsWith('#free1-'))) return location.reload();
-  if (play.day && decode(location.hash)) {
+  const dare = decode(location.hash);
+  if (play.day && dare) {
     leaveFree();
-    fromHash();
+    play.dailyRival = dare.day === play.day.number ? dare : null;
     home();
   }
 });

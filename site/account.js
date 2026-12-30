@@ -1,6 +1,9 @@
 // Keep the original guest save separate, including on shared computers.
 export const active = () => JSON.parse(localStorage.flopcastAccount || 'null');
-export const saveKey = () => active() ? 'flopcast.' + active().id : 'flopcast';
+export function saveKey() {
+  const account = active();
+  return account ? 'flopcast.' + account.id : 'flopcast';
+}
 export function completed(save) {
   const days = { ...save.history };
   if (save.day) days[save.day] = save.g;

@@ -1,18 +1,15 @@
-import { languageGroups } from './languages.js';
+import { showFacts } from './facts.js';
 import { comparisonText, TOP, height, num, outcome } from './rules.js';
 import { $, calm, clamp, el, view, wait } from './dom.js';
-import { outcomes, play, points, resultMood, screenLight, setMode, total } from './state.js';
-import { MONTHS, historyOf } from './history.js';
+import { isDone, outcomes, play, points, resultMood, screenLight, setMode, total } from './state.js';
+import { historyOf, recentReviews } from './history.js';
 import { Sound } from './sound.js';
 import { camera, houseDim, scene } from './world/canvas.js';
-import { finishMarquee } from './marquee.js';
-import { showCount, showLiked } from './launch.js';
+import { finishMarquee, showCount, showLiked } from './marquee.js';
 import { boxes, cameraNow, showTotal } from './layout.js';
 import { SteamPage } from './steam.js';
 import { World } from './world/world.js';
 import { Effects } from './world/effects.js';
-import { readPage } from './forecast.js';
-import { recap } from './recap.js';
 
 // The result, on the same scale as the slider: where everyone's guesses fell, the real count, your handle where you left it, and the gap between.
 // The bars are the ones guesses:histogram counts. It goes on past the top, so whatever is there joins the last bar.
@@ -23,7 +20,7 @@ export function drawChart(o, rv, game = play.game, target = $) {
     pc = v => Math.min(1, height(v)) * 100,
     a = pc(o.guess),
     b = pc(o.count),
-    G = play.facts[game.id]?.guesses,
+    G = game.facts?.guesses,
     bars = BARS.slice(0, -1).map((_, i, a) => (G?.bars ?? []).slice(i, i < a.length - 1 ? i + 1 : undefined).reduce((x, y) => x + y, 0)),
     top = Math.max(4, ...bars),
     add = (tag, c, css, t) => {
@@ -58,92 +55,6 @@ export function drawChart(o, rv, game = play.game, target = $) {
   e.ariaLabel = `You said ${num(o.guess)}. ${o.how} ${comparison.innerText}`;
 }
 
-function showLanguages({ langs, languageSample, languageTotal }, chart) {
-  chart.replaceChildren();
-  if (!langs?.length) return;
-  const title = el('div', 'ends');
-  title.append(el('b', '', 'Review languages'));
-  if (languageTotal) title.append(el('span', '', 'Lifetime'));
-  else if (languageSample) title.append(el('span', '', languageSample === 1 ? 'Latest review' : `Latest ${languageSample} reviews`));
-  chart.append(title);
-
-  const rows = languageGroups(langs);
-  const bar = el('div', 'language-bar'), key = el('div', 'language-key');
-  bar.ariaHidden = 'true';
-  chart.append(bar, key);
-  // Round the boundaries so the displayed percentages add up to 100.
-  let total = 0;
-  for (const { name, share, color } of rows) {
-    const percent = Math.round(total + share) - Math.round(total);
-    total += share;
-    const segment = el('i'), swatch = el('i'), row = el('div', 'language');
-    segment.style.background = swatch.style.background = color;
-    segment.style.flexGrow = share;
-    segment.title = name + ' ' + percent + '%';
-    bar.append(segment);
-    row.append(swatch, el('span', '', name), el('b', '', percent + '%'));
-    key.append(row);
-  }
-}
-
-// The numbers behind the launch. Sales use the site's rule of thumb: 30 to 50 copies for each review, sold at 60% of full price on average, before Steam's cut.
-export function showFacts(g, n, target = $) {
-  const F = play.facts[g.id] || {},
-    H = historyOf(g.id),
-    e = target('stats'),
-    price = g.priceUSD,
-    short = v => (v >= 1e6 ? num(+(v / 1e6).toPrecision(2)) + 'M' : v >= 1e3 ? num(+(v / 1e3).toPrecision(2)) + 'k' : num(+v.toPrecision(2))),
-    range = (a, b, u = '') => `~${u}${short(a)}–${u}${short(b)}`,
-    estimates = n ? [[range(n * 30, n * 50), 'copies sold']] : [];
-  if (price && n) estimates.push([range(n * 18 * price, n * 30 * price, '$'), 'revenue']);
-  const wk =
-    F.week ??
-    (H?.by === 'week' && g.out && H.from === new Date(Date.parse(g.out + ' UTC') || 0).toISOString().slice(0, 10)
-      ? Math.round((H.n[0] / H.sum) * 100)
-      : null);
-  const activity = [];
-  if (wk != null) activity.push([wk + '%', 'in week one']);
-  if (F.play != null) activity.push([F.play < 1 ? Math.round(F.play * 60) + ' min' : F.play + ' hrs', 'typical playtime']);
-  if (F.now != null) activity.push([num(F.now), 'playing now']);
-  e.replaceChildren();
-  for (const [items, name] of [[estimates, 'estimates'], [activity, 'activity']]) {
-    if (!items.length) continue;
-    const row = el('div', name);
-    for (const [value, label] of items) {
-      const stat = el('div');
-      stat.append(el('b', '', value), el('span', '', label));
-      row.append(stat);
-    }
-    e.append(row);
-  }
-  showLanguages(F, target('languages'));
-  const c = target('past');
-  c.innerHTML = '';
-  if (!H) return;
-  const m = Math.max(...H.n),
-    day = k => {
-      const d = new Date(H.from),
-        w = H.by === 'week';
-      w ? d.setUTCDate(d.getUTCDate() + k * 7) : d.setUTCMonth(d.getUTCMonth() + k);
-      return `${MONTHS[d.getUTCMonth()]} ${w ? d.getUTCDate() + ', ' : ''}${d.getUTCFullYear()}`;
-    };
-  const heading = el('div', 'ends review-heading');
-  const legend = el('div', 'review-key');
-  legend.append(el('span', 'up', 'Positive'), el('span', 'down', 'Negative'));
-  heading.append(el('b', '', `Reviews per ${H.by}`), legend);
-  const bars = el('div', 'bars');
-  H.n.forEach((x, i) => {
-    const b = el('i');
-    b.style.height = x ? Math.max(2, (x / m) * 38) + 'px' : '0';
-    b.style.setProperty('--up', x ? (H.up[i] / x) * 100 + '%' : '0%');
-    bars.append(b);
-  });
-  const k = el('div', 'ends');
-  k.append(el('span', '', day(0)), el('span', '', day(H.n.length - 1)));
-  c.append(heading, bars, k);
-  bars.ariaHidden = 'true';
-}
-
 function reviewLabel(n, pct, recent) {
   if (!n) return 'No user reviews';
   if (n < 10) return `${n} user review${n === 1 ? '' : 's'} – Need more user reviews to generate a score`;
@@ -165,23 +76,10 @@ function setRating(element, count, pct, recent = false) {
 function showRecent(history, count) {
   const row = $('recent');
   row.hidden = true;
-  if (!history || count < 10) return;
-  // The last bucket is still in progress at the time of the snapshot.
-  const weeks = history.by === 'week', end = history.n.length - 1, start = end - (weeks ? 4 : 1);
-  if (start < 0) return;
-  const sum = values => values.slice(start, end).reduce((a, b) => a + b, 0);
-  const n = sum(history.n);
-  if (n < 10 || n > count) return;
-  const pct = Math.floor(100 * sum(history.up) / n);
-  const date = i => {
-    const d = new Date(history.from);
-    if (weeks) d.setUTCDate(d.getUTCDate() + 7 * i);
-    else d.setUTCMonth(d.getUTCMonth() + i);
-    return d;
-  };
-  const last = date(end);
-  last.setUTCDate(last.getUTCDate() - 1);
-  row.title = date(start).toISOString().slice(0, 10) + ' – ' + last.toISOString().slice(0, 10);
+  const recent = recentReviews(history, count);
+  if (!recent) return;
+  const { n, pct, from, to } = recent;
+  row.title = from + ' – ' + to;
   const rating = el('div');
   setRating(rating, n, pct, true);
   row.replaceChildren(el('div', '', 'RECENT:'), rating, el('div', '', `(${pct}% of ${num(n)})`));
@@ -218,13 +116,14 @@ export function land({ emptyFinish = false, restored = false } = {}) {
   $('pay').textContent = `+${o.pts}`;
   const rv = play.rival ? outcome(play.rival.guesses[i], o.count) : null;
   drawChart(o, rv);
-  const pct = o.count ? play.facts[play.game.id]?.pct : null;
+  const pct = o.count ? play.game.facts?.pct : null;
   $('unit').textContent = 'All Time:';
   showLiked(pct);
   setRating($('rating'), o.count, pct);
-  showRecent(historyOf(play.game.id), o.count);
-  showFacts(play.game, o.count);
-  $('next').textContent = play.run.g.length >= 6 ? 'See your score' : 'Next game';
+  const history = historyOf(play.game);
+  showRecent(history, o.count);
+  showFacts(play.game, history);
+  $('next').textContent = isDone() ? 'See your score' : 'Next game';
   $('steam').href = SteamPage.url(play.game);
   scene.party = o.tier >= 4;
   scene.lit = screenLight(o);
@@ -267,17 +166,6 @@ export function land({ emptyFinish = false, restored = false } = {}) {
     o.jackpot ? 100 : 350,
   );
 }
-
-const onward = () => {
-  play.run.i++;
-  readPage();
-};
-
-$('next').onclick = () => {
-  if (play.mode !== 'result') return;
-  Sound.wake();
-  play.run.g.length >= 6 ? recap(true) : onward();
-};
 
 async function tally(d, my) {
   const a = total(1);

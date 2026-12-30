@@ -1,5 +1,5 @@
 import { languageGroups } from './languages.js';
-import { setMarquee, lightMarquee } from './marquee.js';
+import { setMarquee, lightMarquee, showCount, showLiked } from './marquee.js';
 import { dayNumber, isDone, play, resultMood, saveRound, saved, screenLight, sendGuesses, setMode, store } from './state.js';
 import { $, bodyClass, calm, view, wait } from './dom.js';
 import { Sound } from './sound.js';
@@ -83,22 +83,6 @@ export async function commit() {
   if (my !== play.token) return;
   climb(my, steps);
 }
-
-export const showCount = v => {
-  if (scene.arrivals && v > scene.count) scene.arrivals.fill(performance.now(), scene.count, v);
-  scene.count = v;
-  if (play.mode === 'launch') lightMarquee(v, false);
-  const t = num(v);
-  $('count').textContent = t;
-  $('unit').textContent = v === 1 ? 'review' : 'reviews';
-};
-
-export const showLiked = p => {
-  scene.pct = p == null ? 1 : p / 100;
-  const e = $('mood');
-  e.hidden = p == null;
-  e.textContent = p == null ? '' : p + '% of';
-};
 
 // Keep the time and the capacity warning in one place above the count.
 function showWhen(label) {
@@ -297,9 +281,8 @@ async function jackpot(my) {
   Sound.land[5]();
   Sound.whoosh();
   const C = camera,
-    gx = C.vx,
     b0 = C.vx;
-  for (let i = 0; i < 9; i++) setTimeout(() => my === play.token && Effects.smoke(gx, C.g, 16), i * 130);
+  for (let i = 0; i < 9; i++) setTimeout(() => my === play.token && Effects.smoke(b0, C.g, 16), i * 130);
   const anim = (ms, f) =>
     new Promise(res => {
       const t0 = performance.now(),
@@ -311,7 +294,7 @@ async function jackpot(my) {
         };
       go();
     });
-  await anim(950, k => {
+  await anim(950, () => {
     C.vx = b0 + (Math.random() - 0.5) * 7;
     C.up = 2;
   });
@@ -331,7 +314,7 @@ async function jackpot(my) {
   if (my !== play.token) return;
   C.up = 0;
   Sound.stamp();
-  Effects.smoke(gx, C.g, 30);
+  Effects.smoke(b0, C.g, 30);
   land();
 }
 

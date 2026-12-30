@@ -27,7 +27,8 @@ export const venueArt = g => {
   return m;
 };
 
-export function readPage(i = play.run.i) {
+export function readPage() {
+  const { i } = play.run;
   play.token++;
   play.game = play.games[i];
   play.guess = null;

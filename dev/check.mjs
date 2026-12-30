@@ -5,12 +5,11 @@
 // It uses the preview's saved games and its own server, so nothing reaches the live site. Screenshots go in .preview/shots/.
 import { chromium, webkit } from 'playwright';
 import { MIXES, band, pickSix, sample } from '../site/mix.js';
-import { outcome, scoreBands, height, percentile, comparisonText, decodeFree, encodeFree } from '../site/rules.js';
+import { estimate, roundTitle, outcome, scoreBands, height, percentile, comparisonText, decodeFree, encodeFree } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { GENRES, pack } from '../convex/catalog.ts';
 import { start, dayCounts, descriptions } from './server.mjs';
-import { estimate, roundTitle } from '../site/rules.js';
 
 for (const [i, title] of ['Out of Touch', 'Armchair Critic', 'In the Loop', 'Trendspotter', 'Tastemaker', 'Visionary', 'Oracle'].entries()) {
   assert.equal(roundTitle(i * 100), title);
@@ -699,7 +698,7 @@ const crowds = [
     await page.waitForFunction(n => document.getElementById('signNum').textContent === n, guess.toLocaleString('en-US'));
     if (guess === 800) await page.evaluate(async () => {
       const { play } = await import('/state.js');
-      Object.assign(play.facts[play.game.id], { pct: 97, week: 40, play: 16.7, now: 8 });
+      Object.assign(play.game.facts, { pct: 97, week: 40, play: 16.7, now: 8 });
     });
     await shot('miniature');
     const launch = await page.locator('#go').boundingBox();

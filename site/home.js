@@ -4,14 +4,7 @@ import { scene } from './world/canvas.js';
 import { $, calm, view } from './dom.js';
 import { layout, reset } from './layout.js';
 import { World } from './world/world.js';
-import { roundGuesses, isDone, outcomes, play, points, setMode } from './state.js';
-
-export const untilMidnight = () => {
-  const n = new Date(),
-    m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1),
-    t = Math.max(1, Math.round((m - n) / 6e4));
-  return t >= 60 ? `${Math.floor(t / 60)}h ${t % 60}m` : `${t}m`;
-};
+import { beginRound, roundGuesses, isDone, outcomes, play, points, setMode } from './state.js';
 
 // The start screen's party: a full house, with more people always on the way.
 export const fullHouse = (games = []) => {
@@ -34,7 +27,7 @@ export const fullHouse = (games = []) => {
 export function home() {
   const guesses = roundGuesses();
   if (isDone()) {
-    play.run = { g: [...guesses], i: guesses.length };
+    beginRound();
     return recap();
   }
   play.token++;

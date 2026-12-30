@@ -2,7 +2,9 @@ import { releaseDate } from './format.js';
 import { el } from './dom.js';
 import { play } from './state.js';
 import { num } from './rules.js';
-import { drawChart, showFacts } from './result.js';
+import { drawChart } from './result.js';
+import { showFacts } from './facts.js';
+import { historyOf } from './history.js';
 import { SteamPage } from './steam.js';
 
 export function openDetails(index, results, rivals) {
@@ -55,7 +57,7 @@ export function openDetails(index, results, rivals) {
     find('strong').textContent = num(result.count) + (result.count === 1 ? ' review' : ' reviews');
     find('.detail-result b').textContent = `${(result.jackpot ? '★ ' : '') + result.name} · +${result.pts}`;
     drawChart(result, rivals?.[i], game, target);
-    showFacts(game, result.count, target);
+    showFacts(game, historyOf(game), target);
     find('footer a').href = SteamPage.url(game);
     const demo = find('.demo');
     demo.hidden = !game.demo;

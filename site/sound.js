@@ -144,7 +144,7 @@ export const Sound = (() => {
         osc(t + 0.55, 'sine', 110, 48, 0.16, 0.7);
       }),
     motorOn: () =>
-      go(t => {
+      go(() => {
         Sound.motorOff();
         const n = ac.createBufferSource(),
           l = ac.createBiquadFilter(),

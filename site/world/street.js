@@ -1,6 +1,5 @@
 import { clamp, view } from '../dom.js';
 import { camera, ctx, noise, scene } from './canvas.js';
-import { venueBox } from './venue.js';
 import { Crowd } from './crowd.js';
 import { groupOf, look, peopleSprites } from './people.js';
 import { height } from '../rules.js';
@@ -65,7 +64,7 @@ function flag(t, x, y, w, group, lane) {
   ctx.restore();
 }
 
-export function walkers(t, door = venueBox.x, over = 0) {
+export function walkers(t, door, over) {
   const w = scene.size * camera.venueScale, k = scene.walk;
   const gpu = w < 10 && Crowd.on;
   const flags = [], sheets = new Map();
@@ -126,11 +125,11 @@ export function walkers(t, door = venueBox.x, over = 0) {
   for (const f of flags) flag(t, f.x, f.y, w, f.group, scene.groups.indexOf(f.group));
 }
 
-export function drawStreet(t, over) {
+export function drawStreet(t, door, over) {
   if (camera.up >= 1) return;
   if (scene.ambient) {
     const k = scene.walk;
     scene.step = (((t / 1000) % (k.dur + k.travel * 1.05)) - k.travel) / k.dur;
   }
-  if (scene.walk || over) walkers(t, venueBox.x, over);
+  if (scene.walk || over) walkers(t, door, over);
 }

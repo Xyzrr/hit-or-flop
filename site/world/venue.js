@@ -185,7 +185,7 @@ export function drawVenue(t) {
     ctx.restore();
   }
   ctx.restore();
-  if (camera.ps > 18 || scene.count) drawStreet(t, over);
+  if (camera.ps > 18 || scene.count) drawStreet(t, venueBox.x, over);
 }
 
 function drawDecor(ty, w, z, wt, t, screenWidth) {

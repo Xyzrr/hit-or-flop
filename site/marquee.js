@@ -1,3 +1,4 @@
+import { play } from './state.js';
 import { $, el } from './dom.js';
 import { height, num, scoreBands, TOP } from './rules.js';
 import { scene } from './world/canvas.js';
@@ -79,3 +80,19 @@ export function finishMarquee(o) {
   sign.querySelector('span').textContent = o.count === 1 ? 'review' : 'reviews';
   sign.append($('marquee'));
 }
+
+export const showCount = v => {
+  if (scene.arrivals && v > scene.count) scene.arrivals.fill(performance.now(), scene.count, v);
+  scene.count = v;
+  if (play.mode === 'launch') lightMarquee(v, false);
+  const t = num(v);
+  $('count').textContent = t;
+  $('unit').textContent = v === 1 ? 'review' : 'reviews';
+};
+
+export const showLiked = p => {
+  scene.pct = p == null ? 1 : p / 100;
+  const e = $('mood');
+  e.hidden = p == null;
+  e.textContent = p == null ? '' : p + '% of';
+};

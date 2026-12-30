@@ -187,9 +187,12 @@ export function boxes() {
       p.right = inset + 'px';
       p.width = Math.min(view.width * 0.4, 620) - inset - 24 + 'px';
       p.left = p.bottom = p.translate = '';
-      // Keep Next under the pointer that clicked Launch, allowing room for the whole card.
-      const top = cameraFor('read').g + 78 - $('next').offsetTop;
-      p.top = clamp(top, 60, view.height - $('panel').offsetHeight - 14) + 'px';
+      // Keep Next at Launch's height. Scroll tall results inside the panel
+      // instead of pushing the button out from under the pointer.
+      const desired = cameraFor('read').g + 78 - $('next').offsetTop;
+      const top = clamp(desired, 60, view.height - $('next').offsetTop - $('next').offsetHeight - 14);
+      p.top = top + 'px';
+      p.setProperty('--panel-top', p.top);
     }
   }
 }

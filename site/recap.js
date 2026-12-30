@@ -6,7 +6,7 @@ import { outcomes, play, points, saved, setMode } from './state.js';
 import { layout, reset } from './layout.js';
 import { $, el } from './dom.js';
 import { TIERS, encode, encodeFree, estimate, num, roundTitle } from './rules.js';
-import { untilMidnight } from './home.js';
+import { untilMidnight } from './format.js';
 import { playAgain } from './free.js';
 import { World } from './world/world.js';
 

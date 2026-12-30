@@ -10,7 +10,6 @@ export const play = {
   free: false,
   archived: false,
   games: [],
-  facts: {},
   run: null,
   dailyRival: null,
   challenge: null,
@@ -46,7 +45,20 @@ if (saved.player) {
 }
 saved.player ||= Data.player();
 
-export function reconcileLineup({ day, games }) {
+export function setDaily(daily, archived) {
+  play.day = daily;
+  play.archived = archived;
+  play.games = daily.games;
+  if (saved.day && saved.day !== Data.today() && saved.g.length) saved.history[saved.day] ??= saved.g;
+  if (!archived && saved.day !== daily.day) {
+    saved.g = [];
+    saved.day = daily.day;
+  }
+  reconcileLineup(daily);
+  store();
+}
+
+function reconcileLineup({ day, games }) {
   const previous = saved.lineups[day], apps = games.map(g => g.id);
   const changed = previous ? apps.findIndex((app, i) => previous[i] !== app) : -1;
   if (changed >= 0) {
@@ -83,6 +95,12 @@ export function roundGuesses() {
   if (!play.challenge) return saved.free.g;
   return saved.challenges[play.challenge.apps.join('.')] ?? [];
 }
+
+export function beginRound() {
+  const g = [...roundGuesses()];
+  play.run = { g, i: g.length };
+}
+
 // The tab remembers the screen. Only the durable save can supply submitted guesses.
 const screenKey = 'flopcast.screen';
 addEventListener('pagehide', () => {
@@ -105,6 +123,18 @@ export function reloadScreen() {
         screen?.key === KEY && screen.url === location.href &&
         (screen.free || screen.day === play.day.day)) return screen;
   } catch {}
+}
+
+// A refresh may race a lineup correction or a newer save in another tab.
+// The index only advances when Next is pressed, even after a guess is saved.
+export function resumeRound(screen) {
+  if (!screen || screen.free !== play.free || screen.mode === 'recap') return false;
+  const { i } = screen;
+  if (!Number.isInteger(i) || !play.games[i] || screen.apps !== play.games.map(g => g.id).join(',')) return false;
+  const guesses = roundGuesses();
+  if (screen.guesses !== guesses.join(',') || (guesses.length !== i && guesses.length !== i + 1)) return false;
+  play.run = { g: [...guesses], i };
+  return true;
 }
 
 export function saveRound() {

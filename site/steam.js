@@ -318,8 +318,8 @@ dt,.tagLabel{color:#a6b1bd;font-size:11px}dt{text-transform:uppercase}dd{color:#
       v.controls = true;
       if (self.Hls?.isSupported()) {
         hls = new Hls({ startPosition: at || -1 });
-        hls.on(Hls.Events.ERROR, (e, d) => {
-          if (d.fatal) failed();
+        hls.on(Hls.Events.ERROR, (_, { fatal }) => {
+          if (fatal) failed();
         });
         hls.loadSource(g.video);
         hls.attachMedia(v);

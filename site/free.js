@@ -1,9 +1,8 @@
-import { num } from './rules.js';
+import { decodeFree, num } from './rules.js';
 import { $, el } from './dom.js';
 import { MIXES, band, pickSix, sample } from './mix.js';
 import { Data } from './data.js';
-import { play, saved, store } from './state.js';
-import { home } from './home.js';
+import { beginRound, play, saved, store } from './state.js';
 import { readPage } from './forecast.js';
 import { Sound } from './sound.js';
 
@@ -183,9 +182,11 @@ async function draw(f, id) {
 }
 // Resumes and challenges must use exactly the requested games, in order.
 async function loadLineup(apps) {
+  await load();
   const rows = apps.map(app => catalog.find(g => g.app === app));
   if (rows.some(g => !g)) return null;
-  return Promise.all(rows.map(g => Data.game(g, saved.player)));
+  const games = await Promise.all(rows.map(g => Data.game(g, saved.player)));
+  return games.every(Boolean) ? games : null;
 }
 
 function clearChallenge() {
@@ -202,15 +203,22 @@ function enterFree(games, challenge = null) {
   $('freeplay').ariaPressed = 'true';
   $('freeplay').ariaLabel = 'Free play filters';
   play.games = games;
-  play.facts = Object.fromEntries(games.map(g => [g.id, g.facts]));
 }
 
-export async function openFreeLineup(apps, challenge = null) {
-  await load();
-  const games = await loadLineup(apps);
-  if (!games || games.some(g => !g)) return false;
-  enterFree(games, challenge);
-  return true;
+// Explicit challenges take precedence over this tab's ordinary Free play save.
+// Return a notice on failure so boot can still show the Daily.
+export async function restoreFree(screen) {
+  const linked = location.hash.startsWith('#free1-');
+  if (!linked && (!screen?.free || screen.apps !== saved.free?.apps.join(','))) return;
+  const challenge = linked ? decodeFree(location.hash) : null;
+  const apps = linked ? challenge?.apps : saved.free.apps;
+  if (apps) {
+    const games = await loadLineup(apps).catch(() => null);
+    if (games) return enterFree(games, challenge);
+  }
+  return linked
+    ? 'This Free play challenge couldn’t load. The link may be incomplete or a game unavailable.'
+    : 'Couldn’t restore your Free play games. Try Free play again.';
 }
 
 async function start(resume = false) {
@@ -222,7 +230,7 @@ async function start(resume = false) {
   $('matches').textContent = resume ? 'Restoring your games…' : 'Picking six games…';
   if ($('again')) $('again').textContent = 'Picking games…';
   try {
-    await load();
+    if (!resume) await load();
     const games = resume ? await loadLineup(saved.free.apps) : await draw(f, id);
     if (id !== request) return;
     if (games === 'more') {
@@ -248,7 +256,7 @@ async function start(resume = false) {
     }
     dialog.close();
     enterFree(games);
-    play.run = { g: [...saved.free.g], i: saved.free.g.length };
+    beginRound();
     Sound.start();
     readPage();
   } catch (e) {
@@ -276,14 +284,7 @@ export function leaveFree() {
   $('freeplay').ariaPressed = 'false';
   $('freeplay').removeAttribute('aria-label');
   play.games = play.day.games;
-  play.facts = Object.fromEntries(play.games.map(g => [g.id, g.facts]));
 }
-$('daily').onclick = () => {
-  if (play.archived) return location.assign(location.pathname);
-  if (!play.day || play.day.day !== Data.today()) return location.reload();
-  leaveFree();
-  home();
-};
 $('freeplay').onclick = openFilters;
 $('closeFilters').onclick = () => dialog.close();
 dialog.onclose = () => { request++; busy(false); };

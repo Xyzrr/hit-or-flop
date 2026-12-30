@@ -758,7 +758,7 @@ details summary {
 @media (min-width: 700px) {
   .landed #panel {
     animation: deal 360ms cubic-bezier(.2,.8,.25,1) backwards;
-    max-height: calc(100vh - 74px);
+    max-height: calc(100vh - var(--panel-top, 60px) - 14px);
     overflow: auto;
   }
 }

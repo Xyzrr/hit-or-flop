@@ -1,3 +1,4 @@
+import { TIERS } from './rules.js';
 import { $, el } from './dom.js';
 import { play, saved, store } from './state.js';
 import { active, completed, restore } from './account.js';
@@ -83,7 +84,7 @@ async function board(group) {
   await syncToday();
   return fetchBoard(group);
 }
-const PAY = [0,15,30,50,75,100];
+const tierForPoints = points => TIERS.findIndex(([, award]) => award === points);
 // A player's record, and a way to add them from a group. Shows the last known one while it refreshes.
 const careers = new Map();
 function career(row) {
@@ -127,7 +128,7 @@ function standings(data, compact = false) {
     squares.ariaHidden = 'true';
     for (const points of row.points ?? []) {
       const square = el('i');
-      square.dataset.tier = PAY.indexOf(points);
+      square.dataset.tier = tierForPoints(points);
       squares.append(square);
     }
     const player = el('span','playerName');
@@ -143,7 +144,7 @@ function standings(data, compact = false) {
       const pay = el(points === undefined ? 'th' : 'td');
       if (points !== undefined) {
         const award = el('span','award','+' + points);
-        award.dataset.tier = PAY.indexOf(points);
+        award.dataset.tier = tierForPoints(points);
         pay.append(award);
       }
       tr.append(pay);
