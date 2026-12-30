@@ -53,7 +53,7 @@ async function dayFor(day, exact) {
 export const dayCounts = async day => (await dayFor(day, true)).games.map(g => copy.pages[g.app].answer.n);
 export const descriptions = () => Object.values(copy.pages).flatMap(p => p.html ?? []);
 
-// Mirror the catalog exclusions locally, without sending answers in the list.
+// Mirror the live catalog and its exclusions locally.
 let library;
 function freeLibrary() {
   if (library) return library;
@@ -67,7 +67,7 @@ function freeLibrary() {
     .map(p => [p.app, { ...p, answer: answers.get(p.app) }]));
   const games = rows('games').filter(g => pages.has(g.app)).map(g => {
     const { genres, out } = pages.get(g.app);
-    return { ...g, genres, out };
+    return { ...g, genres, out, n: answers.get(g.app).n };
   });
   library = { games, pages };
   return library;

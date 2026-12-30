@@ -8,6 +8,9 @@ export default defineSchema({
     app: v.string(), order: v.number(), name: v.string(), art: v.string(), price: v.number(),
     solo: v.boolean(), coop: v.boolean(), mac: v.boolean(),
     demo: v.union(v.null(), v.array(v.string())), // the systems the demo runs on
+    // Copied from pages and answers by listed() in load.ts, so Free play can filter and mix games without opening each page.
+    // Change them together. n only picks the mix: scoring reads answers.n. Optional until load:catalog has run.
+    genres: v.optional(v.array(v.string())), out: v.optional(v.string()), n: v.optional(v.number()),
   }).index("by_order", ["order"]).index("by_app", ["app"]),
 
   // What a game's store page shows, minus anything that hints at its success.

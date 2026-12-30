@@ -4,7 +4,7 @@
 //   npm run check quick    without the crowds
 // It uses the preview's saved games and its own server, so nothing reaches the live site. Screenshots go in .preview/shots/.
 import { chromium, webkit } from 'playwright';
-import { MIXES, band, pickSix } from '../site/mix.js';
+import { MIXES, band, pickSix, sample } from '../site/mix.js';
 import { outcome, scoreBands, height } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -26,6 +26,13 @@ for (const mix of MIXES) {
   const narrow = pickSix([10, 10, 10, 10, 10, 10, 20, 49].map(n => ({ n })), mix);
   assert.equal(new Set(narrow).size, 6);
   assert.deepEqual([...new Set(narrow.map(x => x.n))].sort(), [10, 20, 49]);
+  // Two hits among thousands of small games are always found, and a catalog without any still gives six.
+  const small = Array.from({ length: 3000 }, (_, i) => ({ n: i % 900 }));
+  const found = pickSix(sample([...small, { n: 1500 }, { n: 40000 }], mix, g => g.n % 7 === 0), mix);
+  assert.deepEqual(found.map(x => band(x.n)), mix);
+  assert.equal(new Set(found).size, 6);
+  const tiny = Array.from({ length: 6 }, (_, i) => ({ n: i }));
+  assert.equal(new Set(pickSix(sample(tiny, mix, () => false), mix)).size, 6);
 }
 
 const began = Date.now(),
@@ -112,15 +119,18 @@ async function forecast(page, guess) {
 }
 const landed = page => page.waitForSelector('.landed #next');
 
+// Free play works from a full catalog, and from one without genres, dates and review counts, as the live one was at first.
 const stories = [
-  [
-    'free',
+  ...['free', 'free-old'].map(name => [
+    name,
     async ({ page, server, shot }) => {
+      const genres = i => [i === 3 ? 'Action' : 'Strategy'], out = i => i === 4 ? 'Jan 1, 2020' : 'Dec 20, 2026';
       const reviews = app => [20, 500, 5000][Number(app) % 3];
       // A small paginated catalog, including games with Windows-only demos.
       const games = Array.from({ length: 18 }, (_, i) => ({
         app: String(800000 + i), name: 'Sample ' + i, art: '', price: 5, solo: true, coop: i >= 3, mac: true,
         demo: i ? [i === 1 ? 'windows' : 'mac'] : null,
+        ...name === 'free' && { genres: genres(i), out: out(i), n: reviews(800000 + i) },
       }));
       await page.route('**/api/query', async route => {
         const call = route.request().postDataJSON(), args = call.args[0];
@@ -131,8 +141,8 @@ const stories = [
         }
         if (call.path === 'games:page' && Number(args.app) >= 800000 && Number(args.app) < 800018) {
           const i = Number(args.app) - 800000;
-          return success({ app: args.app, demo: i ? String(900000 + i) : null, genres: [i === 3 ? 'Action' : 'Strategy'],
-            out: i === 4 ? 'Jan 1, 2020' : 'Dec 20, 2026', dev: 'Studio', pub: 'Studio', shots: [], features: [],
+          return success({ app: args.app, demo: i ? String(900000 + i) : null, genres: genres(i),
+            out: out(i), dev: 'Studio', pub: 'Studio', shots: [], features: [],
             pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80 } });
         }
         await route.continue();
@@ -186,13 +196,20 @@ const stories = [
       assert.equal(state.free.filters.genre, 'Strategy');
       assert.ok(state.free.apps.every(app => !first.includes(app) && Number(app) >= 800005));
       await page.click('#freeplay');
-      await page.selectOption('#genre', 'Racing');
-      assert.ok(await page.isDisabled('#deal'));
+      if (name === 'free') {
+        // No genre but Strategy could fill a round, so no other is offered.
+        assert.deepEqual(await page.$$eval('#genre option', all => all.map(o => o.value)), ['', 'Strategy']);
+        await page.uncheck('#mac');
+        await page.selectOption('#players', 'solo');
+      } else {
+        await page.selectOption('#genre', 'Racing');
+        assert.ok(await page.isDisabled('#deal'));
+      }
       await page.click('#clearFilters');
       assert.ok(await page.isEnabled('#deal'));
     },
     { reducedMotion: 'reduce' },
-  ],
+  ]),
   [
     'day',
     async ({ page, server, shot }) => {

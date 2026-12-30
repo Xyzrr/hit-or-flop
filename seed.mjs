@@ -22,6 +22,9 @@ for (const [name, rows] of Object.entries(tables)) {
   const have = new Set(rows.map(r => r.app));
   rows.push(...readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(r => !have.has(r.app)));
 }
+// The game list repeats what Free play picks by, as listed() in convex/load.ts does.
+const page = new Map(tables.pages.map(p => [p.app, p])), answer = new Map(tables.answers.map(a => [a.app, a]));
+for (const g of tables.games) Object.assign(g, { genres: page.get(g.app).genres, out: page.get(g.app).out, n: answer.get(g.app).n });
 mkdirSync(at('seed/'), { recursive: true });
 for (const [name, rows] of Object.entries(tables)) {
   const file = at(`seed/${name}.jsonl`);

@@ -3,7 +3,7 @@
 Guess how many Steam reviews a game got. Daily gives everyone the same six games. Free play lets you pick another six anytime. Each launch plays out as a party with one guest for each review, and the closer your guess, the more points you get: up to 100 a game, 600 per round.
 
 - `site/` is the website: plain files, hosted anywhere once built.
-- `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:list` supplies the Free play catalog. `guesses:reveal` serves tabs still open on older versions.
+- `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:list` supplies the Free play catalog, with each game's genres, release date and review count. `guesses:reveal` serves tabs still open on older versions.
 
 | File in `site/` | What it does |
 |---|---|
@@ -47,7 +47,14 @@ Without those files, both scripts fail and a new Convex database has no games, s
 
 Use **Free play** in the header. Free demos are on by default. With **Runs on Mac** enabled, both the game and the selected demo must support Mac. Genre, release window and player filters combine. A round always needs six matches. The recap offers another six with the same settings. Open and future Daily games stay out of the catalog.
 
-The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks and dares. Free play prefers unseen games, then earlier rounds. A small pool can repeat games. Each round samples matching games and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
+The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks and dares. Free play prefers unseen games, then earlier rounds. A small pool can repeat games. Each round searches every matching game and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
+
+A genre, player or release choice that matches fewer than six games by itself is left out of the menu, and returns when there are enough. This and the full search need `genres`, `out` and `n` on each row of `games`. They're copies from `pages` and `answers`. `load:games` fills them for new games, and anything else that changes the originals must patch the copies with `listed()` from `convex/load.ts`. To fill in or repair them all, safely and as often as you like:
+
+    node load.mjs catalog <deployment> --dry   # counts only, writes nothing
+    node load.mjs catalog <deployment>
+
+Until that has run, the site falls back to opening up to 48 pages a round, which misses many hits.
 
 ## The daily
 

@@ -1,5 +1,5 @@
 import { $, el } from './dom.js';
-import { MIXES, band, pickSix } from './mix.js';
+import { MIXES, band, pickSix, sample } from './mix.js';
 import { Data } from './data.js';
 import { play, saved, store } from './state.js';
 import { home } from './home.js';
@@ -11,6 +11,7 @@ const defaults = { demos: true, mac: false, genre: '', players: '', released: '0
 const genres = ['Action', 'Adventure', 'Casual', 'Early Access', 'Free To Play', 'Indie', 'Massively Multiplayer', 'Racing', 'RPG', 'Simulation', 'Sports', 'Strategy'];
 for (const name of genres) $('genre').append(el('option', '', name));
 let catalog, loading, request = 0;
+const listed = g => g.genres && 'out' in g && g.n != null;
 const filters = () => ({
   demos: $('demos').checked, mac: $('mac').checked, genre: $('genre').value,
   players: $('players').value, released: $('released').value,
@@ -33,6 +34,18 @@ const incomplete = (g, f) => (f.genre && !g.genres) || (+f.released && !('out' i
 function pool(f) {
   const daily = new Set(play.day?.games.map(g => g.id));
   return catalog.filter(g => !g.unavailable && !daily.has(g.app) && matches(g, f));
+}
+// Leaves out choices that can't fill a round by themselves, such as the last 30 days when no new games have come in.
+// They return once six games match. Safari can't hide an option, so they're taken out of the list.
+const selects = ['genre', 'players', 'released'].map(id => [id, [...$(id).options]]);
+function offer() {
+  if (!catalog.every(listed)) return;
+  for (const [id, options] of selects) {
+    const select = $(id), now = select.value;
+    select.replaceChildren(...options.filter((o, i) => !i || o.value === now
+      || pool({ ...defaults, demos: false, [id]: o.value }).length >= 6));
+    select.value = now;
+  }
 }
 function update() {
   const f = filters(), games = pool(f), n = games.length;
@@ -59,6 +72,9 @@ async function load() {
   if (!catalog) {
     loading ??= Data.catalog().finally(() => { loading = null; });
     catalog = await loading;
+    // Once the catalog has been filled in, a game still missing something can't be played.
+    const full = catalog.filter(listed);
+    if (full.length > catalog.length * .95) catalog = full;
   }
 }
 function openFilters() {
@@ -68,7 +84,7 @@ function openFilters() {
   $('deal').dataset.resume = 'no';
   busy(true);
   $('matches').textContent = 'Loading games…';
-  load().then(() => { busy(false); update(); }).catch(() => {
+  load().then(() => { busy(false); offer(); update(); }).catch(() => {
     busy(false);
     $('matches').textContent = 'Couldn’t load games. Try again.';
     $('deal').textContent = 'Retry';
@@ -83,12 +99,32 @@ function shuffled(games) {
   return games;
 }
 
+const RECENT = 90 * 864e5;
+// The catalog says how many reviews each game has, so the whole of it can be searched for the mix.
+async function drawListed(f, id, rank) {
+  const mix = MIXES[Math.floor(Math.random() * MIXES.length)], now = Date.parse(Data.today());
+  const isOlder = g => now - Date.parse(g.out + ' UTC') > RECENT;
+  for (let tries = 0; tries < 5; tries++) {
+    const games = shuffled(pool(f)).sort((a, b) => rank(a) - rank(b));
+    if (games.length < 6) return null;
+    // Include repeats only when there aren't six fresher matches.
+    const fresh = games.filter(g => rank(g) <= rank(games[5]));
+    const picks = shuffled(pickSix(sample(fresh, mix, isOlder), mix));
+    const pages = await Promise.all(picks.map(g => Data.page(g.app)));
+    if (id !== request) return;
+    for (const [i, p] of pages.entries()) if (!p?.answer || (f.demos && !/^[1-9]\d*$/.test(p.demo))) picks[i].unavailable = true;
+    if (picks.every(g => !g.unavailable)) return Promise.all(picks.map((g, i) => Data.game(g, saved.player, pages[i])));
+  }
+  throw new Error('Too many games without a page');
+}
+
 // Older catalogs only carry platform and player flags. Check the other
 // filters against the actual page before committing a round.
 async function draw(f, id) {
   // Prefer unseen games, then older games, then the previous six.
   const seen = new Set(saved.free?.seen), previous = new Set(saved.free?.apps);
   const rank = g => previous.has(g.app) ? 2 : seen.has(g.app) ? 1 : 0;
+  if (catalog.every(listed)) return drawListed(f, id, rank);
   // Most of the catalog is recent. Give older Steam listings a share of
   // each sample too, since they've had more time to accumulate reviews.
   const eligible = pool(f).sort((a, b) => Number(a.app) - Number(b.app));

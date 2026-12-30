@@ -7,13 +7,31 @@
 // To fill in or change one thing about games we already have:
 //   change-days   replaces the games of planned days that haven't started
 //   notes, descriptions, covers, histories, unsafe, ai
-// --dry prints counts and writes nothing. It works for games, days and change-days.
+// To copy genres, release dates and review counts into the game list, which Free play picks from. It takes no file:
+//   node load.mjs catalog <deployment> [--dry]
+// --dry prints counts and writes nothing. It works for games, days, change-days and catalog.
 // The deployment is always named, so nothing goes to the wrong one. "local" means this folder's local deployment.
 // The files hold the answers or give future days away, so they stay out of Git.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-const [kind, file, deployment, most = Infinity] = process.argv.slice(2).filter(x => x !== '--dry');
+const args = process.argv.slice(2).filter(x => x !== '--dry');
 const dry = process.argv.includes('--dry');
+if (args[0] === 'catalog') {
+  if (args.length !== 2) throw new Error('Use: node load.mjs catalog <deployment> [--dry]');
+  const total = { changed: 0, same: 0, missing: [] };
+  let cursor = null;
+  do {
+    const out = run(args[1], 'load:catalog', { cursor, ...dry && { dry } });
+    total.changed += out.changed;
+    total.same += out.same;
+    total.missing.push(...out.missing);
+    cursor = out.cursor;
+    console.log(total.changed + total.same + total.missing.length, 'games checked');
+  } while (cursor);
+  console.log(dry ? 'Dry run, nothing written:' : 'Done: catalog', JSON.stringify(total));
+  process.exit();
+}
+const [kind, file, deployment, most = Infinity] = args;
 const day = x => ({ day: x.day, number: x.number, apps: x.apps });
 const KINDS = {
   games: ['load:games', 'rows', x => x, 10],
@@ -34,12 +52,15 @@ const text = readFileSync(file, 'utf8');
 const rows = (kind === 'descriptions' && !file.endsWith('.jsonl') ? Object.entries(JSON.parse(text)).map(([app, html]) => ({ app, html }))
   : text.split('\n').filter(Boolean).map(l => JSON.parse(l))).slice(0, +most).map(shape);
 
+function run(deployment, fn, args) {
+  const target = deployment === 'local' ? [] : ['--deployment', deployment];
+  return JSON.parse(execFileSync('npx', ['--no-install', 'convex', 'run', ...target, '--typecheck', 'disable', '--codegen', 'disable', fn, JSON.stringify(args)],
+    { cwd: new URL('.', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }));
+}
 const total = {};
 let sent = 0;
 function send(batch) {
-  const target = deployment === 'local' ? [] : ['--deployment', deployment];
-  const out = JSON.parse(execFileSync('npx', ['--no-install', 'convex', 'run', ...target, '--typecheck', 'disable', '--codegen', 'disable', fn, JSON.stringify({ [field]: batch, ...options, ...dry && { dry } })],
-    { cwd: new URL('.', import.meta.url), encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }));
+  const out = run(deployment, fn, { [field]: batch, ...options, ...dry && { dry } });
   for (const [k, x] of Object.entries(out)) total[k] = Array.isArray(x) ? [...total[k] ?? [], ...x] : (total[k] ?? 0) + x;
   sent += batch.length;
   console.log(sent, 'of', rows.length, JSON.stringify(out));

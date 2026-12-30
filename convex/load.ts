@@ -3,14 +3,18 @@ import { ConvexError, v } from "convex/values";
 import { aiGuess, MAX_REVIEWS, whole } from "./guesses";
 import { hasStarted } from "./daily";
 import schema from "./schema";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 
 // Adds prepared data in small batches, touching only the fields named here. Internal, so the website can't call them.
 // Running a batch again changes nothing. load.mjs sends the files.
 const MOST = 200;
 const few = (rows: unknown[]) => { if (rows.length > MOST) throw new ConvexError(`At most ${MOST} rows at a time`); };
 
-const { app: _g, order: _o, ...gameFields } = schema.tables.games.validator.fields;
+// What a game's row in games copies from its page and answer. Anything that changes those must patch the row with this too.
+export const listed = (page: Pick<Doc<"pages">, "genres" | "out">, answer: Pick<Doc<"answers">, "n">) =>
+  ({ genres: page.genres, out: page.out, n: answer.n });
+
+const { app: _g, order: _o, genres: _genres, out: _out, n: _n, ...gameFields } = schema.tables.games.validator.fields;
 const { app: _p, ...pageFields } = schema.tables.pages.validator.fields;
 const { app: _a, ...answerFields } = schema.tables.answers.validator.fields;
 const { app: _h, ...historyFields } = schema.tables.histories.validator.fields;
@@ -54,7 +58,7 @@ export const games = internalMutation({
       if (why) result.unsafe++;
       result.aiGuesses += ai.length;
       if (dry) continue;
-      await ctx.db.insert("games", { app, order: order++, ...game });
+      await ctx.db.insert("games", { app, order: order++, ...game, ...listed(page, answer) });
       await ctx.db.insert("pages", { app, ...page });
       await ctx.db.insert("answers", { app, ...answer });
       if (history) await ctx.db.insert("histories", { app, ...history });
@@ -62,6 +66,25 @@ export const games = internalMutation({
       for (const x of ai) await ctx.db.insert("guesses", x);
     }
     return result;
+  },
+});
+
+// Brings every game's copied fields up to date, a page of games at a time. load.mjs catalog runs it to the end.
+export const catalog = internalMutation({
+  args: { cursor: v.union(v.null(), v.string()), dry: v.optional(v.boolean()) },
+  handler: async (ctx, { cursor, dry }) => {
+    const { page: rows, isDone, continueCursor } = await ctx.db.query("games").withIndex("by_order").paginate({ cursor, numItems: MOST });
+    const result = { changed: 0, same: 0, missing: [] as string[] };
+    for (const game of rows) {
+      const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", game.app)).unique();
+      const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", game.app)).unique();
+      if (!page || !answer) { result.missing.push(game.app); continue; }
+      const next = listed(page, answer);
+      if (game.n === next.n && game.out === next.out && game.genres?.join("\n") === next.genres.join("\n")) { result.same++; continue; }
+      result.changed++;
+      if (!dry) await ctx.db.patch("games", game._id, next);
+    }
+    return { ...result, cursor: isDone ? null : continueCursor };
   },
 });
 
