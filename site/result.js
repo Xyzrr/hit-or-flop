@@ -138,15 +138,47 @@ export function showFacts(g, n, target = $) {
   bars.ariaHidden = 'true';
 }
 
-function reviewLabel(n, pct) {
-  if (n < 10 || pct == null) return 'All Reviews';
+function reviewLabel(n, pct, recent) {
+  if (!n) return 'No user reviews';
+  if (n < 10 || pct == null) return '';
   if (pct >= 95 && n >= 500) return 'Overwhelmingly Positive';
-  if (pct >= 80) return n >= 50 ? 'Very Positive' : 'Positive';
+  if (pct >= 80) return recent || n >= 50 ? 'Very Positive' : 'Positive';
   if (pct >= 70) return 'Mostly Positive';
   if (pct >= 40) return 'Mixed';
   if (pct >= 20) return 'Mostly Negative';
   if (n >= 500) return 'Overwhelmingly Negative';
-  return n >= 50 ? 'Very Negative' : 'Negative';
+  return recent || n >= 50 ? 'Very Negative' : 'Negative';
+}
+
+function setRating(element, count, pct, recent = false) {
+  element.textContent = reviewLabel(count, pct, recent);
+  element.className = count < 10 || pct == null ? 'unrated' : pct >= 70 ? 'positive' : pct >= 40 ? 'mixed' : 'negative';
+}
+
+function showRecent(history, count) {
+  const row = $('recent');
+  row.hidden = true;
+  if (!history || count < 10) return;
+  // The last bucket is still in progress at the time of the snapshot.
+  const weeks = history.by === 'week', end = history.n.length - 1, start = end - (weeks ? 4 : 1);
+  if (start < 0) return;
+  const sum = values => values.slice(start, end).reduce((a, b) => a + b, 0);
+  const n = sum(history.n);
+  if (n < 10 || n > count) return;
+  const pct = Math.floor(100 * sum(history.up) / n);
+  const date = i => {
+    const d = new Date(history.from);
+    if (weeks) d.setUTCDate(d.getUTCDate() + 7 * i);
+    else d.setUTCMonth(d.getUTCMonth() + i);
+    return d;
+  };
+  const last = date(end);
+  last.setUTCDate(last.getUTCDate() - 1);
+  row.title = date(start).toISOString().slice(0, 10) + ' – ' + last.toISOString().slice(0, 10);
+  const rating = el('div');
+  setRating(rating, n, pct, true);
+  row.replaceChildren(el('div', '', 'RECENT:'), rating, el('div', '', `(${pct}% of ${num(n)})`));
+  row.hidden = false;
 }
 
 export function land() {
@@ -179,10 +211,10 @@ export function land() {
   const rv = !play.free && play.rival ? outcome(play.rival.guesses[i], o.count) : null;
   drawChart(o, rv);
   const pct = o.count ? play.facts[play.game.id]?.pct : null;
+  $('unit').textContent = 'All Time:';
   showLiked(pct);
-  const rating = $('rating');
-  rating.textContent = reviewLabel(o.count, pct);
-  rating.className = o.count < 10 || pct == null ? '' : pct >= 70 ? 'positive' : pct >= 40 ? 'mixed' : 'negative';
+  setRating($('rating'), o.count, pct);
+  showRecent(historyOf(play.game.id), o.count);
   showFacts(play.game, o.count);
   $('next').textContent = play.run.g.length >= 6 ? 'See your score' : 'Next game';
   $('steam').href = SteamPage.url(play.game);

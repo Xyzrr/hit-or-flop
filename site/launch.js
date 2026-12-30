@@ -90,7 +90,7 @@ export const showLiked = p => {
   scene.pct = p == null ? 1 : p / 100;
   const e = $('mood');
   e.hidden = p == null;
-  e.textContent = p == null ? '' : p + '% positive';
+  e.textContent = p == null ? '' : p + '% of';
 };
 
 // Keep the time and the capacity warning in one place above the count.

@@ -155,7 +155,9 @@ const stories = [
           const i = Number(args.app) - 800000, { name, art, price } = games[i];
           return success({ app: args.app, game: { name, art, price, demo: games[i].demo }, os: ['windows', 'mac', 'linux'], demo: i ? String(900000 + i) : null, genres: genres(i),
             out: out(i), dev: 'Studio', pub: 'Studio', shots: [], features: [],
-            pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80, ...(useLifetime ? { languageTotal: 400 } : { languageSample: 4 }), langs: [{ name: 'Korean', share: 75 }, { name: 'English', share: 25 }] } });
+            pitch: 'Test', about: 'Test',
+            history: { by: 'week', from: '2026-11-29', end: '2026-12-29', up: [6, 6, 6, 6, 1], down: [1, 0, 0, 0, 1] },
+            answer: { n: reviews(args.app), pct: 80, ...(useLifetime ? { languageTotal: 400 } : { languageSample: 4 }), langs: [{ name: 'Korean', share: 75 }, { name: 'English', share: 25 }] } });
         }
         await route.continue();
       });
@@ -186,8 +188,11 @@ const stories = [
         await forecast(page, reviews(first[i]));
         await page.click('#go');
         await landed(page);
-        assert.equal(await text(page, 'mood'), '80% positive');
+        assert.equal(await text(page, 'unit'), 'ALL TIME:');
+        assert.equal(await text(page, 'mood'), '80% of');
         assert.equal(await text(page, 'rating'), await text(page, 'count') === '20' ? 'Positive' : 'Very Positive');
+        if (await text(page, 'count') === '20') assert.ok(await page.isHidden('#recent'));
+        else assert.equal(await text(page, 'recent'), 'RECENT: Very Positive (96% of 25)');
         assert.match(await text(page, 'languages'), name === 'free' ? /Lifetime/ : /Latest 4 reviews/);
         const segments = page.locator('#languages .language-bar i');
         assert.deepEqual(await segments.evaluateAll(nodes => nodes.map(n => n.style.flexGrow)), ['75', '25']);
