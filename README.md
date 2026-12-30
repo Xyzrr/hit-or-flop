@@ -49,6 +49,14 @@ Use **Free play** in the header. Free demos are on by default. With **Runs on Ma
 
 The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks and dares. Free play prefers unseen games, then earlier rounds. A small pool can repeat games. Each round samples matching games and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
 
+## Playing together
+
+**Copy result** copies the Daily number, score, six symbols and an anonymous challenge link. **Share…** opens the device share sheet or falls back to copying the same result. Dated links reopen past lineups with separate progress and no streak credit. Older links without a date still work on their original day. A friend who already finished sees the comparison immediately.
+
+The per-game comparison counts guesses in strictly lower scoring tiers. Ties don't count as wins. The chart and comparison use the same sample, excluding the current player.
+
+The Daily recap plots scores from 0 to 600. It matches completed rounds from the most recent 1,000 guesses per game, excluding the current player and seeded rows. With at least ten other finishes, the percentage counts strictly lower totals. Only the drawing is smoothed. With fewer finishes it estimates the distribution from the six per-game histograms when available. The local preview uses sample totals.
+
 ## The daily
 
 Everyone gets the same six games each day, planned ahead. A day starts at each player's own midnight. Without a planned day in Convex, the site has nothing to show.

@@ -1,6 +1,8 @@
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
 
+import { scoreBands, TIERS } from "../site/rules.js";
+
 type Old = { count: number; rate: number | null };
 export const whole = (x: number, max: number) => Number.isInteger(x) && x >= 0 && x <= max;
 export const MAX_REVIEWS = 10_000_000;
@@ -51,8 +53,50 @@ export const histogram = query({
     const human = [...await read("human"), ...await read(undefined)];
     const ai = human.length < ENOUGH_HUMANS ? await read("ai") : [];
     const bars = BARS.map(() => 0);
-    for (const n of [...human, ...ai]) bars[BARS.filter(min => n >= min).length - 1]++;
-    return { bars, human: human.length, ai: ai.length };
+    const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
+    // Scoring is symmetric. Build the six ranges once, then count ties in each tier.
+    const bands = answer && scoreBands(answer.n);
+    const tiers = TIERS.map(() => 0);
+    for (const n of [...human, ...ai]) {
+      bars[BARS.filter(min => n >= min).length - 1]++;
+      const band = bands?.find(b => n >= b.low && n <= b.high);
+      if (band) tiers[band.tier]++;
+    }
+    return { bars, tiers, human: human.length, ai: ai.length };
+  },
+});
+
+// Count complete rounds in the recent sample. Never send player IDs to the browser.
+// With fewer than ten other finishes the client shows an estimated distribution.
+export const scores = query({
+  args: { day: v.string(), player: v.string() },
+  handler: async (ctx, { day, player }) => {
+    const daily = await ctx.db.query("days").withIndex("by_day", q => q.eq("day", day)).unique();
+    if (!daily?.state || daily.apps.length !== 6) return null;
+    const rounds = new Map<string, { games: number; score: number }>();
+    for (const app of daily.apps) {
+      const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
+      if (!answer) return null;
+      const bands = scoreBands(answer.n);
+      const guesses = await ctx.db.query("guesses").withIndex("by_app", q => q.eq("app", app))
+        .order("desc").take(MOST_READ);
+      for (const row of guesses) {
+        const n = row.reviews;
+        if (row.player === player || row.source === "ai" || n === undefined) continue;
+        const round = rounds.get(row.player) ?? { games: 0, score: 0 };
+        round.games++;
+        round.score += Number(bands.find(b => n >= b.low && n <= b.high)!.points);
+        rounds.set(row.player, round);
+      }
+    }
+    const bins = Array<number>(121).fill(0);
+    let completed = 0;
+    for (const { games, score } of rounds.values()) {
+      if (games !== 6) continue;
+      bins[score / 5]++;
+      completed++;
+    }
+    return completed >= 10 ? bins : null;
   },
 });
 

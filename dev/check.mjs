@@ -5,11 +5,14 @@
 // It uses the preview's saved games and its own server, so nothing reaches the live site. Screenshots go in .preview/shots/.
 import { chromium, webkit } from 'playwright';
 import { MIXES, band, pickSix } from '../site/mix.js';
-import { outcome, scoreBands, height } from '../site/rules.js';
+import { estimate, outcome, scoreBands, height } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { start, dayCounts, descriptions } from './server.mjs';
 
+const certain = estimate(Array(6).fill({ tiers: [0, 0, 0, 1, 0, 0] }));
+assert.equal(certain[60], 1);
+assert.equal(estimate([null]), null);
 for (const guess of [0, 3, 9, 11, 12, 20, 300, 5000, 100000]) {
   const bands = scoreBands(guess);
   for (const { low, high } of bands) {
@@ -257,14 +260,24 @@ const stories = [
       await page.waitForSelector('#recap:not([hidden])');
       const words = await text(page, 'recap');
       assert.ok(words.startsWith(`${TOTAL} / 600`), words);
-      await page.click('.dareBox .go');
-      await page.fill('#dareName', 'Ana');
+      await page.waitForSelector('.standing:text("Higher than 78%")');
+      assert.equal(await page.locator('.distribution b').innerText().then(s => s.toLowerCase()), 'you');
+      assert.doesNotMatch(words, /of 6 called/);
+      assert.equal(await page.locator('#recap input').count(), 0);
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { value: data => window.shared = data });
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
+      });
       await shot('recap');
-      const dare = await page.textContent('.note');
-      assert.match(dare, new RegExp(`Flopcast: ${TOTAL}/600`));
+      await page.click('#copyResult');
+      const dare = await page.evaluate(() => window.copied);
+      assert.ok(dare.startsWith(`Flopcast #1 🎟️\n${TOTAL}/600\n`));
+      assert.match(dare, /day=2026-12-29#dare-1-[a-z0-9]+$/);
+      await page.click('#shareResult');
+      assert.equal(await page.evaluate(() => window.shared.text), dare);
       // Reading the link back gives the same guesses.
-      const read = await page.evaluate(async hash => (await import('/rules.js')).decode(hash), dare.match(/#\S+/)[0]);
-      assert.deepEqual(read, { day: 1, name: 'Ana', guesses: GUESSES });
+      const read = await page.evaluate(async hash => (await import('/rules.js')).decode(hash), dare.match(/#dare-\S+/)[0]);
+      assert.deepEqual(read, { day: 1, name: '', guesses: GUESSES });
       assert.deepEqual(
         server.saved.map(x => x.reviews),
         GUESSES,
@@ -274,7 +287,7 @@ const stories = [
       await page.waitForSelector('.recapping #keepPlaying');
       assert.ok((await text(page, 'recap')).startsWith(`${TOTAL} / 600`));
       assert.ok(await page.isHidden('#home'));
-      await page.click('.dareBox + #keepPlaying');
+      await page.click('#keepPlaying');
       await page.waitForSelector('#filters[open]');
       await page.click('#closeFilters');
       await page.click('#daily');
@@ -287,6 +300,13 @@ const stories = [
       assert.equal(await text(page, 'start'), 'Start');
       const saved = JSON.parse(await page.evaluate(() => localStorage.flopcast));
       assert.deepEqual([saved.day, saved.g, saved.streak, saved.unsent], ['2026-12-30', [], 1, []]);
+      // Yesterday's link restores the duel without changing today's score.
+      await page.goto(server.url + '?day=2026-12-29' + dare.match(/#dare-\S+/)[0]);
+      await page.waitForSelector('.recapping #keepPlaying');
+      assert.match(await text(page, 'recap'), /A dead heat/);
+      await page.click('#keepPlaying');
+      await ready(page);
+      assert.equal(await text(page, 'start'), 'Start');
       // The preview's reset forgets the day.
       await page.evaluate(() => {
         localStorage.flopcast = localStorage.flopcast.replace('"g":[]', '"g":[5]');
@@ -303,22 +323,33 @@ const stories = [
     async ({ page, server, shot }) => {
       await page.goto(server.url);
       await ready(page);
+      await page.route('**/api/query', route => route.request().postDataJSON().path === 'guesses:histogram'
+        ? route.fulfill({ json: { status: 'success', value: { bars: [1, 2, 1], tiers: [1, 1, 0, 1, 0, 1], human: 1, ai: 3 }, logLines: [] } })
+        : route.continue());
       const hash = await page.evaluate(async g => '#' + (await import('/rules.js')).encode(1, g, 'Ana'), GUESSES);
       await page.goto(server.url + '?' + hash);
       await ready(page);
       assert.match(await text(page, 'home'), new RegExp(`Ana scored ${TOTAL}`));
       await shot('start');
       await page.click('#start');
-      for (const guess of FRIEND) {
+      for (const [i, guess] of FRIEND.entries()) {
         await forecast(page, guess);
         await page.click('#go');
         await landed(page);
+        if (!i) assert.match(await text(page, 'comparison'), /You beat 3 of 4 guesses/);
+        assert.match(await text(page, 'comparison'), /lead|trail|Tied overall/);
         await page.click('#next');
       }
       await page.waitForSelector('#recap:not([hidden])');
       assert.match(await text(page, 'recap'), new RegExp(`^You win\\. ${FRIEND_TOTAL} You to ${TOTAL} Ana`));
       await shot('recap');
-      // Another day's dare just opens the game.
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { value: undefined });
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
+      });
+      await page.click('#shareResult');
+      assert.match(await page.evaluate(() => window.copied), /#dare-1-/);
+      // A legacy link without a date only works on its original day.
       await page.evaluate(() => {
         localStorage.clear();
       });
@@ -369,6 +400,13 @@ const crowds = [
     await page.waitForSelector('.reading #go:enabled');
     await page.evaluate(async () => {
       const { scene, camera } = await import('/world/canvas.js');
+      const { Effects } = await import('/world/effects.js');
+      const confetti = Effects.confetti;
+      window.confettiCalls = 0;
+      Effects.confetti = (...args) => {
+        window.confettiCalls++;
+        confetti(...args);
+      };
       window.testScene = scene;
       window.sizes = new Set();
       window.projections = new Set();
@@ -426,6 +464,9 @@ const crowds = [
     assert.ok(await page.isEnabled('#next'));
     await page.waitForTimeout(1300);
     assert.equal(await text(page, 'count'), count.toLocaleString('en-US'));
+    const result = outcome(guess, count);
+    assert.equal(await page.evaluate(() => window.confettiCalls), result.tier >= 4 ? 1 : 0);
+    if (result.tier < 3) assert.match(await text(page, 'tier'), result.low ? /too low/ : /too high/);
     assert.ok(await page.evaluate(() => getComputedStyle(document.querySelector('#count')).color === getComputedStyle(document.querySelector('#tier')).color));
     const sizes = await page.evaluate(() => [...window.sizes]),
       zoom = await page.evaluate(async () => (await import('/world/canvas.js')).camera.z);

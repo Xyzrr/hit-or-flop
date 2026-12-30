@@ -233,6 +233,7 @@ $('mute').onclick = e => {
 };
 
 export const reset = () => {
+  $('panel').scrollTop = 0;
   $('total').className = '';
   Object.assign(scene, {
     last: 0,

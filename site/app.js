@@ -1,5 +1,5 @@
 import { $, clamp } from './dom.js';
-import { isDone, play, saved, sendGuesses, setMode, store } from './state.js';
+import { dailyGuesses, isDone, play, saved, sendGuesses, setMode, store } from './state.js';
 import { Sound } from './sound.js';
 import { aim, exact, readPage } from './forecast.js';
 import { commit, skip } from './launch.js';
@@ -14,7 +14,7 @@ $('start').onclick = () => {
   if (newDay()) return;
   Sound.wake();
   Sound.start();
-  play.run = { g: [...saved.g], i: saved.g.length };
+  play.run = { g: [...dailyGuesses()], i: dailyGuesses().length };
   readPage();
 };
 
@@ -52,7 +52,7 @@ addEventListener('keydown', e => {
   }
 });
 
-// A dare is for one day's six games, so on any other day the link just opens the game.
+// Only compare forecasts against the exact lineup that produced them.
 const fromHash = () => {
   const d = decode(location.hash);
   if (d) play.rival = d.day === play.day.number ? d : null;
@@ -71,7 +71,16 @@ async function boot() {
   layout();
   fullHouse();
   try {
-    const d = await Data.load(saved.player);
+    const date = new URLSearchParams(location.search).get('day');
+    const dare = decode(location.hash);
+    const today = Data.today();
+    let d;
+    if (dare && /^\d{4}-\d{2}-\d{2}$/.test(date) && date < today) {
+      const old = await Data.load(saved.player, date).catch(() => null);
+      if (old?.number === dare.day) d = old;
+    }
+    play.archived = !!d;
+    d ??= await Data.load(saved.player, today);
     play.games = d.games;
     play.facts = Object.fromEntries(play.games.map(g => [g.id, g.facts]));
     play.day = d;
@@ -86,7 +95,8 @@ async function boot() {
     layout();
     return;
   }
-  if (saved.day !== play.day.day) {
+  if (saved.day && saved.day !== Data.today() && saved.g.length && !saved.history[saved.day]) saved.history[saved.day] = saved.g;
+  if (!play.archived && saved.day !== play.day.day) {
     saved.g = [];
     saved.day = play.day.day;
     store();
@@ -100,8 +110,8 @@ async function boot() {
 
 // A page left open past midnight moves on to the new day, but never in the middle of a round.
 const newDay = () => {
-  const old = !play.free && play.day && (play.mode === 'home' || play.mode === 'recap') && Data.today() !== play.day.day;
-  if (old) location.reload();
+  const old = !play.archived && !play.free && play.day && (play.mode === 'home' || play.mode === 'recap') && Data.today() !== play.day.day;
+  if (old) location.replace(location.pathname);
   return old;
 };
 

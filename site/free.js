@@ -208,6 +208,7 @@ export function leaveFree() {
   play.facts = Object.fromEntries(play.games.map(g => [g.id, g.facts]));
 }
 $('daily').onclick = () => {
+  if (play.archived) return location.assign(location.pathname);
   if (!play.day || play.day.day !== Data.today()) return location.reload();
   leaveFree();
   home();
