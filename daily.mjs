@@ -27,11 +27,7 @@ for (const dir of folders.map(d => d.replace(/\/?$/, '/'))) {
   for (const g of table('games')) if (!pool.has(g.app) && pages.has(g.app) && answers.has(g.app)) pool.set(g.app, { ...g, answer: answers.get(g.app), n: answers.get(g.app).n, page: pages.get(g.app) });
 }
 
-// Flops have under 50 reviews, hits 1,000 or more.
-const band = n => n < 50 ? 'flop' : n < 1000 ? 'middling' : 'hit';
-// The mix changes from day to day, so nobody can work out the last game from the others. There's always at least one of each.
-const MIXES = [['hit', 'hit', 'middling', 'middling', 'flop', 'flop'], ['hit', 'hit', 'middling', 'middling', 'middling', 'flop'],
-  ['hit', 'middling', 'middling', 'middling', 'flop', 'flop'], ['hit', 'middling', 'middling', 'flop', 'flop', 'flop'], ['hit', 'middling', 'middling', 'middling', 'middling', 'flop']];
+import { band, MIXES } from './site/mix.js';
 // Most games in the data came out within weeks of being collected, but the older ones include most of the hits.
 // A third of each kind is older, so the release date on the page isn't much of a clue.
 const OLDER = new Date('2026-10-01');

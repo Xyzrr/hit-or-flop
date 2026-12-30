@@ -1,4 +1,5 @@
 import { $, el } from './dom.js';
+import { MIXES, band, pickSix } from './mix.js';
 import { Data } from './data.js';
 import { play, saved, store } from './state.js';
 import { home } from './home.js';
@@ -88,30 +89,48 @@ async function draw(f, id) {
   // Prefer unseen games, then older games, then the previous six.
   const seen = new Set(saved.free?.seen), previous = new Set(saved.free?.apps);
   const rank = g => previous.has(g.app) ? 2 : seen.has(g.app) ? 1 : 0;
-  const candidates = shuffled(pool(f)).sort((a, b) =>
-    rank(a) - rank(b) || Number(!!incomplete(a, f)) - Number(!!incomplete(b, f)));
-  const size = candidates.length;
-  const picks = [];
-  while (candidates.length && picks.length < 6) {
+  // Most of the catalog is recent. Give older Steam listings a share of
+  // each sample too, since they've had more time to accumulate reviews.
+  const eligible = pool(f).sort((a, b) => Number(a.app) - Number(b.app));
+  const older = shuffled(eligible.splice(0, Math.ceil(eligible.length / 10)));
+  const candidates = shuffled(eligible);
+  for (let i = 0; i < older.length; i++) candidates.splice(3 * i, 0, older[i]);
+  candidates.sort((a, b) => rank(a) - rank(b) || Number(!!incomplete(a, f)) - Number(!!incomplete(b, f)));
+  const mix = MIXES[Math.floor(Math.random() * MIXES.length)];
+  const sample = [];
+  let checked = 0;
+  // The live catalog doesn't include review counts. Bound the page reads
+  // even when a filter has no hits, and never relax the player's filters.
+  while (candidates.length) {
     if (id !== request) return;
-    const batch = candidates.splice(0, incomplete(candidates[0], f) ? 6 : 6 - picks.length);
+    const batch = candidates.splice(0, 6);
     const details = await Promise.all(batch.map(g => Data.page(g.app)));
+    if (id !== request) return;
+    checked += batch.length;
     for (const [i, p] of details.entries()) {
       const g = batch[i];
       if (!p?.answer) { g.unavailable = true; continue; }
       Object.assign(g, { genres: p.genres, out: p.out });
-      if (picks.length < 6 && matches(g, f) && (!f.demos || /^[1-9]\d*$/.test(p.demo))) picks.push([g, p]);
+      if (matches(g, f) && (!f.demos || /^[1-9]\d*$/.test(p.demo))) {
+        sample.push({ g, p, n: p.answer.n });
+      }
     }
-    if (id !== request) return;
-    const checked = size - candidates.length;
-    $('matches').textContent = `Found ${picks.length} of 6 · Checked ${checked} games`;
-    if (!dialog.open && checked >= 18 && picks.length < 6) dialog.showModal();
-    // Avoid scanning thousands of store pages for one very narrow search.
-    // Previously checked genres and dates stay in the catalog on retry.
-    if (checked >= 120 && picks.length < 6 && candidates.length) return 'more';
+    if (sample.length >= 6) {
+      const complete = [...new Set(mix)].every(kind =>
+        sample.filter(x => band(x.n) === kind).length >= mix.filter(k => k === kind).length);
+      if (complete || checked >= 48 || !candidates.length || rank(candidates[0]) > rank(sample[5].g)) break;
+    }
+    $('matches').textContent = sample.length >= 6
+      ? 'Balancing the lineup…'
+      : `Found ${sample.length} of 6 · Checked ${checked} games`;
+    if (!dialog.open && checked >= 18) dialog.showModal();
+    if (checked >= 120 && candidates.length) return 'more';
   }
-  if (picks.length !== 6) return null;
-  return Promise.all(picks.map(([g, p]) => Data.game(g, saved.player, p)));
+  if (sample.length < 6) return null;
+  // Include repeats only when there aren't six fresher matches.
+  const fresh = sample.filter(x => rank(x.g) <= rank(sample[5].g));
+  const picks = shuffled(pickSix(fresh, mix));
+  return Promise.all(picks.map(({ g, p }) => Data.game(g, saved.player, p)));
 }
 async function start(resume = false) {
   const id = ++request;

@@ -47,7 +47,7 @@ Without those files, both scripts fail and a new Convex database has no games, s
 
 Use **Free play** in the header. Free demos are on by default. With **Runs on Mac** enabled, both the game and the selected demo must support Mac. Genre, release window and player filters combine. A round always needs six matches. The recap offers another six with the same settings. Open and future Daily games stay out of the catalog.
 
-The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks and dares. Free play prefers unseen games, then earlier rounds. A small pool can repeat games.
+The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks and dares. Free play prefers unseen games, then earlier rounds. A small pool can repeat games. Each round samples matching games and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
 
 ## The daily
 

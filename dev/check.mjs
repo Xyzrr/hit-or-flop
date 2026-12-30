@@ -4,6 +4,7 @@
 //   npm run check quick    without the crowds
 // It uses the preview's saved games and its own server, so nothing reaches the live site. Screenshots go in .preview/shots/.
 import { chromium, webkit } from 'playwright';
+import { MIXES, band, pickSix } from '../site/mix.js';
 import { outcome, scoreBands, height } from '../site/rules.js';
 import { mkdirSync, rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -17,6 +18,14 @@ for (const guess of [0, 3, 9, 11, 12, 20, 300, 5000, 100000]) {
       assert.equal(bands.find(b => n >= b.low && n <= b.high).points, outcome(guess, n).pts);
     }
   }
+}
+
+for (const mix of MIXES) {
+  const pool = [5, 15, 49, 50, 100, 300, 999, 1000, 10000].map(n => ({ n }));
+  assert.deepEqual(pickSix(pool, mix).map(x => band(x.n)), mix);
+  const narrow = pickSix([10, 10, 10, 10, 10, 10, 20, 49].map(n => ({ n })), mix);
+  assert.equal(new Set(narrow).size, 6);
+  assert.deepEqual([...new Set(narrow.map(x => x.n))].sort(), [10, 20, 49]);
 }
 
 const began = Date.now(),
@@ -107,6 +116,7 @@ const stories = [
   [
     'free',
     async ({ page, server, shot }) => {
+      const reviews = app => [20, 500, 5000][Number(app) % 3];
       // A small paginated catalog, including games with Windows-only demos.
       const games = Array.from({ length: 18 }, (_, i) => ({
         app: String(800000 + i), name: 'Sample ' + i, art: '', price: 5, solo: true, coop: i >= 3, mac: true,
@@ -123,7 +133,7 @@ const stories = [
           const i = Number(args.app) - 800000;
           return success({ app: args.app, demo: i ? String(900000 + i) : null, genres: [i === 3 ? 'Action' : 'Strategy'],
             out: i === 4 ? 'Jan 1, 2020' : 'Dec 20, 2026', dev: 'Studio', pub: 'Studio', shots: [], features: [],
-            pitch: 'Test', about: 'Test', answer: { n: 500, pct: 80 } });
+            pitch: 'Test', about: 'Test', answer: { n: reviews(args.app), pct: 80 } });
         }
         await route.continue();
       });
@@ -147,8 +157,9 @@ const stories = [
       await page.waitForSelector('.reading');
       const first = (await save()).free.apps;
       assert.ok(first.every(app => Number(app) >= 800005));
+      assert.equal(new Set(first.map(reviews)).size, 3);
       for (let i = 0; i < 6; i++) {
-        await forecast(page, 500);
+        await forecast(page, reviews(first[i]));
         await page.click('#go');
         await landed(page);
         if (i === 0) {
