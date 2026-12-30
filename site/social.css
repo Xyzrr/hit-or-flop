@@ -41,7 +41,10 @@
 #social .emptyFriends { margin:3px 0 22px; color:#705366; font-size:16px }
 #socialBody button.quiet { background:none; font-size:15px; padding:10px 6px; margin:0; color:#67495c }
 #socialBody button.quiet:hover { text-decoration:underline }
-.socialTabs { display:flex; gap:6px; overflow-x:auto; position:relative; padding-bottom:12px }
+.groupNav { display:flex; align-items:center; gap:6px; padding-bottom:12px }
+.socialTabs { display:flex; gap:6px; overflow-x:auto; position:relative; min-width:0 }
+#socialBody button.addGroup { flex:none; margin:0; padding:0; width:36px; height:36px; font-size:23px; line-height:1; font-weight:600 }
+#socialBody button.addGroup:hover { background:var(--sun) }
 #socialBody .socialTabs button { flex:none; font-size:14px; margin:0; padding:8px 14px }
 .inviteActions,.guestProfile,.groupForm { text-align:center }
 #socialBody :is(.inviteActions,.guestProfile,.groupForm) > .primary { display:block; width:100%; margin:4px 0; padding:13px; border-radius:28px }

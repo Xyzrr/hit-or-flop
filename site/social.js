@@ -28,12 +28,15 @@ function error(e) {
 }
 function button(label, fn, style = '') {
   const b = el('button', style, label);
-  b.onclick = async () => {
+  b.onclick = actionHandler(b, fn);
+  return b;
+}
+function actionHandler(b, fn) {
+  return async () => {
     b.disabled = true;
     $('socialError').textContent = '';
     try { await fn(b); } catch (e) { error(e); } finally { b.disabled = false; }
   };
-  return b;
 }
 function input(label, maxLength = 24) {
   const field = el('input');
@@ -113,11 +116,12 @@ async function show(group) {
     const field = input('Your display name');
     const action = !link ? 'Continue as guest' : link.kind === 'group' ? 'Join group' : 'Add friend';
     const signIn = el('div','saveProfile');
-    const guest = el('div','guestProfile');
+    const guest = el('form','guestProfile');
     panel.replaceChildren(title(!link ? 'Friends' : link.kind === 'friend' ? 'Add ' + name + '?' : 'Join ' + name + '?'));
     if (!who) panel.append(signIn);
     panel.append(guest);
-    const proceed = button(action, async () => {
+    const proceed = el('button','primary',action);
+    const submit = actionHandler(proceed, async () => {
       if (!session()) {
         if (!field.reportValidity()) return;
         const id = token(32);
@@ -129,7 +133,12 @@ async function show(group) {
         history.replaceState(null,'',location.pathname + location.search);
       }
       await show(group);
-    },'primary');
+    });
+    proceed.type = 'submit';
+    guest.onsubmit = event => {
+      event.preventDefault();
+      if (!proceed.disabled) submit();
+    };
     if (who) guest.append(proceed);
     else {
       const fallback = button('Continue as guest',()=>{
@@ -139,6 +148,7 @@ async function show(group) {
         guest.append(el('p','socialNote','Your guest profile stays in this browser. Clearing site data can remove access.'));
         field.focus();
       },'quiet');
+      fallback.type = 'button';
       guest.replaceChildren(fallback);
       google(signIn,field).then(available=>{
         if (!available && fallback.isConnected) fallback.click();
@@ -156,14 +166,18 @@ async function show(group) {
   const header = el('div','socialHeading');
   header.append(title('Friends'),icon('Settings',gear,settingsView));
   panel.replaceChildren(header);
+  const create = button(data.groups.length ? '+' : '+ Create group',createGroup,data.groups.length ? 'addGroup' : 'quiet');
   if (data.groups.length) {
+    create.title = create.ariaLabel = 'Create group';
+    const row = el('div','groupNav');
     const tabs = el('div','socialTabs');
     for (const g of [{name:'Friends'},...data.groups]) {
       const tab = button(g.name,()=>show(g.id),group === g.id ? 'selected' : '');
       tab.ariaPressed = String(group === g.id);
       tabs.append(tab);
     }
-    panel.append(tabs);
+    row.append(tabs,create);
+    panel.append(row);
     const selected = tabs.querySelector('.selected');
     if (selected) tabs.scrollLeft = selected.offsetLeft;
   }
@@ -173,7 +187,10 @@ async function show(group) {
   panel.append(heading,empty ? el('p','emptyFriends','Invite friends to compare scores.') : standings(data));
   const actions = el('div','inviteActions');
   actions.append(share(club ? 'group' : 'friend',club?.invite ?? data.invite));
-  const create = button('+ Create group',()=>{
+  if (!data.groups.length) actions.append(create);
+  panel.append(actions);
+
+  function createGroup() {
     const form = el('form','groupForm'), field = input('Group name',40);
     const previous = [...panel.children];
     const cancel = button('Cancel',()=>{
@@ -191,9 +208,7 @@ async function show(group) {
     form.append(field,submit,cancel);
     panel.replaceChildren(title('Create group'),form);
     field.focus();
-  },'quiet');
-  actions.append(create);
-  panel.append(actions);
+  }
 
   async function settingsView() {
     const settings = el('div','socialSettings');

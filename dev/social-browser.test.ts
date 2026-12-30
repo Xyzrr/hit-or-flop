@@ -49,8 +49,11 @@ test('guest group invite across browsers, promotion and returning to a separate 
       if(!hash) await page.locator('#friends').click();
       await page.getByText('Save your progress').waitFor();
       await page.getByText('Continue as guest').click();
-      await page.getByPlaceholder('Your display name').fill(name);
-      await page.getByText(hash?'Join group':'Create guest profile',{exact:true}).click();
+      const displayName = page.getByPlaceholder('Your display name');
+      await displayName.press('Enter');
+      expect(await displayName.evaluate(input=>input.matches(':invalid'))).toBe(true);
+      await displayName.fill(name);
+      await displayName.press('Enter');
       await page.getByText('Today’s Daily').waitFor();
       return page;
     }
@@ -65,6 +68,12 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await a.getByText('+ Create group').click();
     await a.getByPlaceholder('Group name').fill('Cinema club');
     await a.getByRole('button',{name:'Create group',exact:true}).click();
+    const addGroup=a.locator('.groupNav').getByRole('button',{name:'Create group'});
+    await addGroup.click();
+    await a.getByPlaceholder('Group name').waitFor();
+    await a.getByRole('button',{name:'Cancel'}).click();
+    expect(await a.locator('.inviteActions button').count()).toBe(1);
+    expect(await addGroup.innerText()).toBe('+');
     await a.getByText('Copy group link',{exact:true}).click();
     const url=await a.evaluate(()=>navigator.clipboard.readText());
     expect(url).toMatch(/\/#group-[a-f0-9]{32}$/);
