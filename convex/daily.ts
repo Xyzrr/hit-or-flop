@@ -20,6 +20,8 @@ export async function reserved(ctx: QueryCtx) {
 }
 
 const dateIn = (hours: number) => new Date(Date.now() + hours * 36e5).toISOString().slice(0, 10);
+// Whether a day has begun in any time zone, or is about to: the same moment tick opens it.
+export const hasStarted = (day: string) => day <= dateIn(15);
 // Runs every hour. Each player's day starts at their own midnight, so a day is open from when it begins in the first
 // time zone (UTC+14, and an hour early in case this runs late) until it has ended in the last one (UTC-12).
 export const tick = internalMutation({

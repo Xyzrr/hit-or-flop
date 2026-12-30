@@ -38,7 +38,7 @@ The game data isn't in this repository, because it includes the answers. It's st
 
 Two scripts need local data files that aren't included here:
 
-- `npm run seed` loads the games into Convex. It needs `games.js` (the game list and answers) and `pages.js` (what each store page shows), and includes later batches from `added/` if that folder exists. It replaces the games in Convex, so run it only with the complete data.
+- `npm run seed` loads the games into Convex. It needs `games.js` (the game list and answers) and `pages.js` (what each store page shows), and includes later batches from `added/` if that folder exists. It replaces the games in Convex, so use it only to fill an empty database. To add games to one in use, see [Adding new games](#adding-new-games).
 - `npm run fetch` writes `pages.js` from Steam's store pages. It needs `games.js`. `npm run fetch -- --about` collects only the full descriptions, for games saved before those were kept.
 
 Without those files, both scripts fail and a new Convex database has no games, so the website shows "Couldn't load the games."
@@ -48,15 +48,53 @@ Without those files, both scripts fail and a new Convex database has no games, s
 Everyone gets the same six games each day, planned ahead. A day starts at each player's own midnight. Without a planned day in Convex, the site has nothing to show.
 
     node daily.mjs 60 2027-01-01 <data folder>     # plan 60 days, or 60 more if some are planned
-    node daily.mjs swap <data folder>              # replace games listed in added/daily-skip.txt
     node load.mjs days added/daily.jsonl <deployment>
+    node daily.mjs swap <data folder>              # replace games listed in added/daily-skip.txt
+    node load.mjs change-days added/daily.jsonl <deployment>
     npx convex run --deployment <deployment> daily:tick   # open today now, instead of within the hour
 
-The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because it gives future days away. Load a longer plan the same way: days that have started keep their games.
+The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because it gives future days away. `days` only adds days that aren't planned yet, and `change-days` also replaces planned ones. A day that has started always keeps its games.
 
 ## Safe to stream
 
 `added/unsafe.jsonl` in the data folder lists games with sexual content or nudity, one `{"app", "why"}` per line. `daily.mjs` doesn't pick them, and `games:list` leaves them out.
+
+## Adding new games
+
+    node load.mjs games new-games.jsonl <deployment> --dry   # counts only, writes nothing
+    node load.mjs games new-games.jsonl <deployment>
+    node load.mjs days new-days.jsonl <deployment> --dry
+    node load.mjs days new-days.jsonl <deployment>
+
+This only adds. A game we already have, even in part, is skipped and counted as `alreadyHere`. Each batch is saved whole or not at all, and it's safe to run again.
+
+`new-games.jsonl` has one game per line. It's spread out here to read:
+
+```json
+{
+  "app": "123", "name": "Example", "art": "https://… (Steam's header image)", "price": 14.99,
+  "solo": true, "coop": false, "mac": false, "demo": ["windows"],
+  "page": {
+    "pitch": "The short description", "about": "The full description as plain text", "html": "The same from clean.mjs",
+    "dev": "Studio", "pub": "Publisher", "out": "Nov 4, 2026",
+    "genres": ["Strategy"], "features": ["Single-player"], "os": ["windows"], "demo": "456",
+    "shots": [["https://… (600px)", "https://… (1920px)"]],
+    "video": "https://…", "poster": "https://…", "bg": "https://…",
+    "marketing": "The marketing notes", "earlier": ""
+  },
+  "answer": { "n": 222, "pct": 98, "after": "", "langs": [], "play": null, "week": null, "now": null },
+  "history": { "by": "week", "from": "2026-11-04", "end": "2026-12-29", "up": [108, 36], "down": [2, 0] },
+  "guesses": [{ "player": "ai-…", "reviews": 300 }]
+}
+```
+
+- Leave nothing out, except these, which are optional: `page.html`, `page.cover` (a screenshot to use when Steam's header gives the answer away) and `unsafe` (why it isn't safe to stream).
+- The outer `demo` lists the systems the demo runs on, and `page.demo` is the demo's own app id. With no demo, both are `null`. So are `video`, `poster`, `bg` and `history` when there isn't one.
+- `answer.n` is the review count that's scored, and `pct` the share that liked it.
+- `guesses` can be `[]`. Each AI player guesses once per game.
+- An unknown field, a repeated app or a bad number stops that batch.
+
+`new-days.jsonl` has one day per line: `{ "day": "2027-03-01", "number": 63, "apps": [six app ids] }`. Load the games first. It refuses a game that's in another day, isn't safe to stream or isn't loaded, and it never touches a day that has started.
 
 ## Loading prepared data
 

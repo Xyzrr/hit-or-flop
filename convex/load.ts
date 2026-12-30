@@ -1,29 +1,103 @@
 import { internalMutation } from "./_generated/server";
 import { ConvexError, v } from "convex/values";
+import { aiGuess, MAX_REVIEWS, whole } from "./guesses";
+import { hasStarted } from "./daily";
+import schema from "./schema";
+import type { Id } from "./_generated/dataModel";
 
 // Adds prepared data in small batches, touching only the fields named here. Internal, so the website can't call them.
 // Running a batch again changes nothing. load.mjs sends the files.
 const MOST = 200;
 const few = (rows: unknown[]) => { if (rows.length > MOST) throw new ConvexError(`At most ${MOST} rows at a time`); };
 
-// The daily lineup. A day that has started keeps its games.
-export const days = internalMutation({
-  args: { rows: v.array(v.object({ day: v.string(), number: v.number(), apps: v.array(v.string()) })) },
-  handler: async (ctx, { rows }) => {
+const { app: _g, order: _o, ...gameFields } = schema.tables.games.validator.fields;
+const { app: _p, ...pageFields } = schema.tables.pages.validator.fields;
+const { app: _a, ...answerFields } = schema.tables.answers.validator.fields;
+const { app: _h, ...historyFields } = schema.tables.histories.validator.fields;
+const fineHistory = (h: { up: number[]; down: number[] }) =>
+  h.up.length > 0 && h.up.length === h.down.length && [...h.up, ...h.down].every(x => Number.isInteger(x) && x >= 0);
+
+// New games, each with everything about it. A game we already have, even in part, is left exactly as it is.
+// Each batch is saved whole or not at all. With dry, it only counts.
+export const games = internalMutation({
+  args: {
+    dry: v.optional(v.boolean()),
+    rows: v.array(v.object({
+      app: v.string(), ...gameFields,
+      page: v.object(pageFields), answer: v.object(answerFields),
+      history: v.union(v.null(), v.object(historyFields)),
+      guesses: v.array(v.object({ player: v.string(), reviews: v.number() })),
+      unsafe: v.optional(v.string()),
+    })),
+  },
+  handler: async (ctx, { rows, dry }) => {
     few(rows);
-    const result = { added: 0, changed: 0, same: 0, started: 0 };
+    const result = { added: 0, alreadyHere: 0, withHistory: 0, withNotes: 0, withCover: 0, withDescription: 0, aiGuesses: 0, unsafe: 0 };
+    let order = ((await ctx.db.query("games").withIndex("by_order").order("desc").first())?.order ?? -1) + 1;
+    const seen = new Set<string>(), flagged = new Set((await ctx.db.query("unsafe").take(2000)).map(x => x.app));
+    for (const { app, page, answer, history, guesses, unsafe: why, ...game } of rows) {
+      if (!/^\d+$/.test(app) || seen.has(app)) throw new ConvexError(`Bad or repeated app id: ${app}`);
+      seen.add(app);
+      if (!whole(answer.n, MAX_REVIEWS)) throw new ConvexError(`Bad review count: ${app}`);
+      if (history && !fineHistory(history)) throw new ConvexError(`Bad history: ${app}`);
+      if (!game.name || !page.out || page.shots.some(x => x.length !== 2)) throw new ConvexError(`Incomplete page: ${app}`);
+      const ai = guesses.map(x => aiGuess(x.player, app, x.reviews));
+      if (new Set(ai.map(x => x.player)).size !== ai.length) throw new ConvexError(`An AI player guessed twice: ${app}`);
+      const here = await Promise.all((["games", "pages", "answers", "histories", "guesses"] as const).map(table =>
+        ctx.db.query(table).withIndex("by_app", q => q.eq("app", app)).first()));
+      if (flagged.has(app) || here.some(Boolean)) { result.alreadyHere++; continue; }
+      result.added++;
+      if (history) result.withHistory++;
+      if (page.marketing) result.withNotes++;
+      if (page.cover) result.withCover++;
+      if (page.html) result.withDescription++;
+      if (why) result.unsafe++;
+      result.aiGuesses += ai.length;
+      if (dry) continue;
+      await ctx.db.insert("games", { app, order: order++, ...game });
+      await ctx.db.insert("pages", { app, ...page });
+      await ctx.db.insert("answers", { app, ...answer });
+      if (history) await ctx.db.insert("histories", { app, ...history });
+      if (why) await ctx.db.insert("unsafe", { app, why });
+      for (const x of ai) await ctx.db.insert("guesses", x);
+    }
+    return result;
+  },
+});
+
+// The daily lineup. Only days that haven't started anywhere can be added. A day that's already planned is left as it is,
+// unless change is set, and a day that has started always keeps its games. With dry, it only counts.
+export const days = internalMutation({
+  args: { rows: v.array(v.object({ day: v.string(), number: v.number(), apps: v.array(v.string()) })), change: v.optional(v.boolean()), dry: v.optional(v.boolean()) },
+  handler: async (ctx, { rows, change, dry }) => {
+    few(rows);
+    const result = { added: 0, changed: 0, same: 0, differs: 0, started: 0, missingGames: 0 };
+    const unsafe = new Set((await ctx.db.query("unsafe").take(2000)).map(x => x.app));
+    const planned: { _id?: Id<"days">; day: string; number: number; apps: string[]; state?: string }[] = await ctx.db.query("days").take(2000);
     for (const row of rows) {
       if (!/^\d{4}-\d\d-\d\d$/.test(row.day) || row.apps.length !== 6 || new Set(row.apps).size !== 6) throw new ConvexError(`Bad day: ${row.day}`);
+      const old = planned.find(x => x.day === row.day);
+      if (old && old.number === row.number && old.apps.join() === row.apps.join()) { result.same++; continue; }
+      if (old?.state || hasStarted(row.day)) { result.started++; continue; }
+      if (old && !change) { result.differs++; continue; }
+      if (planned.some(x => x.day !== row.day && x.number === row.number)) throw new ConvexError(`${row.day} has another day's number: ${row.number}`);
+      const twice = row.apps.find(app => planned.some(x => x.day !== row.day && x.apps.includes(app)));
+      if (twice) throw new ConvexError(`${row.day} has a game from another day: ${twice}`);
+      let missing = 0;
       for (const app of row.apps) {
         const game = await ctx.db.query("games").withIndex("by_app", q => q.eq("app", app)).unique();
+        const page = await ctx.db.query("pages").withIndex("by_app", q => q.eq("app", app)).unique();
         const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
-        if (!game || !answer) throw new ConvexError(`${row.day} has a game we don't have: ${app}`);
+        if (unsafe.has(app)) throw new ConvexError(`${row.day} has a game that isn't safe to stream: ${app}`);
+        if (!game || !page || !answer) missing++;
       }
-      const old = await ctx.db.query("days").withIndex("by_day", q => q.eq("day", row.day)).unique();
-      if (!old) { await ctx.db.insert("days", row); result.added++; }
-      else if (old.number === row.number && old.apps.join() === row.apps.join()) result.same++;
-      else if (old.state) result.started++;
-      else { await ctx.db.patch("days", old._id, row); result.changed++; }
+      if (missing && !dry) throw new ConvexError(`${row.day} has ${missing} games we don't have. Load the games first.`);
+      result.missingGames += missing;
+      if (old) result.changed++; else result.added++;
+      // Later rows are checked against this one too.
+      if (old) Object.assign(old, row); else planned.push({ ...row });
+      if (dry) continue;
+      if (old?._id) await ctx.db.patch("days", old._id, row); else await ctx.db.insert("days", row);
     }
     return result;
   },
@@ -68,8 +142,7 @@ export const histories = internalMutation({
   handler: async (ctx, { rows }) => {
     few(rows);
     for (const row of rows) {
-      const fine = (x: number) => Number.isInteger(x) && x >= 0;
-      if (!row.up.length || row.up.length !== row.down.length || ![...row.up, ...row.down].every(fine)) throw new ConvexError(`Bad history: ${row.app}`);
+      if (!fineHistory(row)) throw new ConvexError(`Bad history: ${row.app}`);
       const old = await ctx.db.query("histories").withIndex("by_app", q => q.eq("app", row.app)).unique();
       if (old) await ctx.db.replace("histories", old._id, row); else await ctx.db.insert("histories", row);
     }

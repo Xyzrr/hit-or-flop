@@ -2,11 +2,16 @@ import { internalMutation, mutation, query, type MutationCtx } from "./_generate
 import { ConvexError, v } from "convex/values";
 
 type Old = { count: number; rate: number | null };
-const whole = (x: number, max: number) => Number.isInteger(x) && x >= 0 && x <= max;
-const MAX_REVIEWS = 10_000_000;
+export const whole = (x: number, max: number) => Number.isInteger(x) && x >= 0 && x <= max;
+export const MAX_REVIEWS = 10_000_000;
 // Where each review range starts. Guesses used to be one of these ranges, so new ones get theirs too and can be compared.
 const RANGES = [0, 10, 30, 100, 300, 1000, 3000];
 const rangeOf = (reviews: number) => RANGES.filter(min => reviews >= min).length - 1;
+export const aiGuess = (player: string, app: string, reviews: number) => {
+  if (!player.startsWith("ai-")) throw new ConvexError(`Not an AI player: ${player}`);
+  if (!whole(reviews, MAX_REVIEWS)) throw new ConvexError(`Bad number of reviews: ${reviews}`);
+  return { player, app, reviews, count: rangeOf(reviews), rate: null, played: null, source: "ai" as const };
+};
 
 const existing = (ctx: MutationCtx, player: string, app: string) => ctx.db.query("guesses")
   .withIndex("by_player_app", q => q.eq("player", player).eq("app", app)).first();
@@ -58,10 +63,9 @@ export const addAi = internalMutation({
     if (guesses.length > 500) throw new ConvexError("At most 500 guesses at a time");
     let added = 0;
     for (const { player, app, reviews } of guesses) {
-      if (!player.startsWith("ai-")) throw new ConvexError(`Not an AI player: ${player}`);
-      if (!whole(reviews, MAX_REVIEWS)) throw new ConvexError(`Bad number of reviews: ${reviews}`);
+      const row = aiGuess(player, app, reviews);
       if (await existing(ctx, player, app)) continue;
-      await ctx.db.insert("guesses", { player, app, reviews, count: rangeOf(reviews), rate: null, played: null, source: "ai" });
+      await ctx.db.insert("guesses", row);
       added++;
     }
     return { added, skipped: guesses.length - added };
