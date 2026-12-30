@@ -34,9 +34,12 @@ async function user(ctx: QueryCtx, session: string) {
   return me;
 }
 async function create(ctx: MutationCtx, name: string, invite: string, google?: string) {
-  // Coarse circuit breaker for bursts of anonymous registrations.
-  const recent = await ctx.db.query("profiles").withIndex("by_creation_time", q => q.gt("_creationTime", Date.now() - 60000)).take(120);
-  check(recent.length < 120, "Too many new profiles. Please try again in a minute.");
+  // Coarse circuit breaker for bursts of anonymous registrations. A Google account
+  // gets only one profile, so a flood of guests can't lock out people signing in.
+  if (!google) {
+    const recent = await ctx.db.query("profiles").withIndex("by_creation_time", q => q.gt("_creationTime", Date.now() - 60000)).take(120);
+    check(recent.length < 120, "Too many new profiles. Please try again in a minute.");
+  }
   check(!await ctx.db.query("profiles").withIndex("invite", q => q.eq("invite", code(invite))).first(), "Please try again.");
   return ctx.db.insert("profiles", { name: label(name), invite, google, friends: [], groups: [], share: true });
 }
@@ -210,18 +213,21 @@ export const board = query({
   },
 });
 
-// Remains disabled until the matching OIDC provider is configured.
-declare const process: { env: { GOOGLE_CLIENT_ID?: string; GOOGLE_TEST_EMAILS?: string } };
+// Google sign-in is off by default. GOOGLE_TEST_EMAILS opens it to those accounts,
+// and GOOGLE_SIGN_IN=public to everyone. Clearing the list alone never opens it.
+declare const process: { env: { GOOGLE_CLIENT_ID?: string; GOOGLE_TEST_EMAILS?: string; GOOGLE_SIGN_IN?: string } };
+const isPublic = () => process.env.GOOGLE_SIGN_IN === "public";
 // Basic GIS sign-in is exempt from Google's OAuth test-user restriction.
 function testers() {
   return (process.env.GOOGLE_TEST_EMAILS ?? "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
 }
-export const googleClient = query({ args: {}, handler: () => testers().length ? process.env.GOOGLE_CLIENT_ID || null : null });
+export const googleClient = query({ args: {}, handler: () => isPublic() || testers().length ? process.env.GOOGLE_CLIENT_ID || null : null });
 
 async function googleAccount(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
   check(identity?.issuer === "https://accounts.google.com" && identity.subject, "Sign in with Google again.");
-  check(identity.emailVerified === true && identity.email && testers().includes(identity.email.toLowerCase()),
+  check(identity.emailVerified === true && identity.email, "Verify your Google account’s email first.");
+  check(isPublic() || testers().includes(identity.email.toLowerCase()),
     "Google sign-in is limited to testers. You can still play as a guest.");
   const google = identity.subject;
   const existing = await ctx.db.query("profiles").withIndex("google", q => q.eq("google", google)).unique();
@@ -252,6 +258,7 @@ export const connect = mutation({
       await ctx.db.delete((await sessionRow(ctx, session))!._id);
     }
     profile ??= await create(ctx, name, invite, google);
+    await limit(ctx, (await ctx.db.get(profile))!);
     await ctx.db.insert("sessions", { digest: await digest(next), profile });
     return profile;
   },

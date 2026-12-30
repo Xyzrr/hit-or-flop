@@ -109,11 +109,75 @@ test('Google testing requires a verified, listed account on both lookup and link
   const t=await fixture();
   for(const claims of [{emailVerified:false},{email:'another@example.com'}]){
     const unlisted=t.withIdentity({...identity,...claims});
-    await expect(unlisted.query(social.account,{})).rejects.toThrow(/testers/);
-    await expect(unlisted.mutation(social.connect,link)).rejects.toThrow(/testers/);
+    const reason=claims.email?/testers/:/Verify/;
+    await expect(unlisted.query(social.account,{})).rejects.toThrow(reason);
+    await expect(unlisted.mutation(social.connect,link)).rejects.toThrow(reason);
   }
   vi.stubEnv('GOOGLE_TEST_EMAILS','');
   expect(await t.query(social.googleClient,{})).toBeNull();
   await expect(t.withIdentity(identity).mutation(social.connect,link)).rejects.toThrow(/testers/);
   expect((await t.query(social.board,{session:alice.session,day})).linked).toBe(false);
+});
+
+test('only the exact public setting opens Google sign-in, and closing it keeps guests and existing sessions',async()=>{
+  const t=await fixture(), stranger=t.withIdentity({...identity,email:'another@example.com'});
+  vi.stubEnv('GOOGLE_TEST_EMAILS','');
+  for(const value of ['','true','Public','tester']){
+    vi.stubEnv('GOOGLE_SIGN_IN',value);
+    expect(await t.query(social.googleClient,{})).toBeNull();
+    await expect(stranger.mutation(social.connect,link)).rejects.toThrow(/testers/);
+  }
+  vi.stubEnv('GOOGLE_SIGN_IN','public');
+  expect(await t.query(social.googleClient,{})).toBe('mock');
+  await stranger.mutation(social.connect,link);
+  vi.stubEnv('GOOGLE_SIGN_IN','');
+  await expect(stranger.query(social.account,{})).rejects.toThrow(/testers/);
+  expect(await t.query(social.history,{session:link.next})).toEqual([]);
+  expect(await t.query(social.history,{session:bob.session})).toEqual([]);
+});
+
+test('public sign-in still rejects missing, foreign and unverified identities',async()=>{
+  const t=await fixture();
+  vi.stubEnv('GOOGLE_TEST_EMAILS','');
+  vi.stubEnv('GOOGLE_SIGN_IN','public');
+  const {email:_,...noEmail}=identity;
+  for(const who of [t,t.withIdentity({...identity,issuer:'https://evil.example'}),
+    t.withIdentity({...identity,emailVerified:false}),t.withIdentity(noEmail)]){
+    await expect(who.query(social.account,{})).rejects.toThrow(/Google/);
+    await expect(who.mutation(social.connect,link)).rejects.toThrow(/Google/);
+  }
+  expect((await t.query(social.board,{session:alice.session,day})).linked).toBe(false);
+});
+
+test('public accounts are told apart by Google subject, never email, and keep their own history',async()=>{
+  const t=await fixture();
+  vi.stubEnv('GOOGLE_TEST_EMAILS','');
+  vi.stubEnv('GOOGLE_SIGN_IN','public');
+  await t.mutation(social.sync,{session:alice.session,rounds:[round(100)]});
+  const first=t.withIdentity(identity), second=t.withIdentity({...identity,subject:'someone-else'});
+  const id=await first.mutation(social.connect,link);
+  expect(await second.query(social.account,{})).toBeNull();
+  const next='e'.repeat(64);
+  await expect(second.mutation(social.connect,{...link,session:undefined,next,expected:id,choice:'separate'})).rejects.toThrow(/changed/);
+  const other=await second.mutation(social.connect,{...link,session:undefined,next,choice:'separate',name:'Other',invite});
+  expect(other).not.toBe(id);
+  expect(await t.query(social.history,{session:next})).toEqual([]);
+  expect(await t.query(social.history,{session:link.next})).toEqual([round(100)]);
+  // Another account can't import into this one, and a changed address still finds the same profile.
+  await expect(second.mutation(social.sync,{session:link.next,rounds:[round(10)],importing:true})).rejects.toThrow(/Sign in again/);
+  expect(await t.withIdentity({...identity,email:'renamed@example.com'}).query(social.account,{})).toEqual({id,name:'Alice'});
+});
+
+test('a burst of guests cannot block Google sign-in, and repeated sign-ins are limited',async()=>{
+  const t=await fixture(), g=t.withIdentity(identity);
+  vi.stubEnv('GOOGLE_SIGN_IN','public');
+  await t.run(async ctx=>{
+    for(let i=0;i<120;i++) await ctx.db.insert('profiles',{name:'Guest',invite:String(i).padStart(32,'0'),friends:[],groups:[],share:true});
+  });
+  await expect(t.mutation(social.register,{session:'f'.repeat(64),name:'Guest',invite})).rejects.toThrow(/Too many/);
+  const connect=(n:number,expected:any)=>g.mutation(social.connect,{...link,session:undefined,invite,expected,
+    next:String(n).padStart(64,'0'),choice:'separate'});
+  const id=await connect(0,null);
+  for(let i=1;i<20;i++) await connect(i,id);
+  await expect(connect(20,id)).rejects.toThrow(/wait a minute/);
 });

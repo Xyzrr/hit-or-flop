@@ -6,7 +6,7 @@ import { api } from '../convex/_generated/api';
 import { start } from './server.mjs';
 
 beforeEach(() => {
-  vi.stubEnv('GOOGLE_TEST_EMAILS','tester@example.com');
+  vi.stubEnv('GOOGLE_SIGN_IN','public');
   vi.stubEnv('GOOGLE_CLIENT_ID','mock');
 });
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -15,7 +15,7 @@ const modules = import.meta.glob('../convex/**/*.*s');
 // would verify the ID token. No credentials or network access to Google.
 test('guest group invite across browsers, promotion and returning to a separate guest', async () => {
   const t = convexTest(schema,modules);
-  const signed = t.withIdentity({issuer:'https://accounts.google.com',subject:'test-user',email:'tester@example.com',emailVerified:true});
+  const signed = t.withIdentity({issuer:'https://accounts.google.com',subject:'test-user',email:'player@example.com',emailVerified:true});
   const browser = await chromium.launch();
   const server = await start({port:0,exact:true});
   try {
