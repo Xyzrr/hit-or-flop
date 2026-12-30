@@ -109,9 +109,9 @@ const stories = [
       await shot('result' + (i + 1));
       await page.click('#next');
     }
-    await page.waitForSelector('#report:not([hidden])');
-    const recap = await text(page, 'report');
-    assert.ok(recap.startsWith(`${TOTAL} / 600`), recap);
+    await page.waitForSelector('#recap:not([hidden])');
+    const words = await text(page, 'recap');
+    assert.ok(words.startsWith(`${TOTAL} / 600`), words);
     await page.click('.dareBox .go');
     await page.fill('#dareName', 'Ana');
     await shot('recap');
@@ -140,8 +140,8 @@ const stories = [
     await shot('start');
     await page.click('#start');
     for (const guess of FRIEND) { await forecast(page, guess); await page.click('#go'); await landed(page); await page.click('#next'); }
-    await page.waitForSelector('#report:not([hidden])');
-    assert.match(await text(page, 'report'), new RegExp(`^You win\\. ${FRIEND_TOTAL} You to ${TOTAL} Ana`));
+    await page.waitForSelector('#recap:not([hidden])');
+    assert.match(await text(page, 'recap'), new RegExp(`^You win\\. ${FRIEND_TOTAL} You to ${TOTAL} Ana`));
     await shot('recap');
     // Another day's dare just opens the game.
     await page.evaluate(() => { localStorage.clear(); });

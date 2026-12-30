@@ -20,7 +20,7 @@ let run=null,rival=null,game=null,sheet=null,guess=null,out=null,mode='home',tok
 const isDone=()=>S.g.length>=6,result=g=>g.map((v,i)=>outcome(v,GAMES[i].count)),points=o=>o.reduce((a,b)=>a+b.pts,0),called=o=>o.filter(x=>x.tier>=CALLED).length;
 // The score so far. While a launch is running it leaves that one out, so nothing on screen gives the ending away.
 const total=(less=0)=>{const g=run?run.g:S.g;return points(result(less?g.slice(0,-less):g))};
-const setMode=m=>{mode=m;B.remove('home','reading','launching','landed','reporting','peek','away','stamped');B.add({read:'reading',launch:'launching',result:'landed',report:'reporting',home:'home'}[m]);B.toggle('night',m==='launch'||m==='result')};
+const setMode=m=>{mode=m;B.remove('home','reading','launching','landed','recapping','peek','away','stamped');B.add({read:'reading',launch:'launching',result:'landed',recap:'recapping',home:'home'}[m]);B.toggle('night',m==='launch'||m==='result')};
 
 // ---- layout: one camera for each screen. The scale runs from C.lx for C.lw pixels, on the desk and on launch night alike ----
 const camera=()=>{const c=stage();return{gb:ph&&mode==='result'?46:9999,z:mode==='result'?V.res:1,ax:c.vx,...c}};
@@ -29,21 +29,20 @@ const closeUp=o=>o.low||o.tier>3?1:Math.min(2.2,1+.55*Math.log10(o.guess/Math.ma
 function stage(){const big=clamp(HH*.042,24,42);
   if(mode==='home'){if(ph){const g=HH-$('home').offsetHeight-62;return{g,lx:W+60,lw:300,ps:21,n:0,up:0,vx:W/2,vw:W-84,vh:Math.min(g-96,W*.95)}}
     const g=HH*.84,vw=Math.min(W*.46,760);return{g,lx:W*2,lw:900,ps:big,n:0,up:0,vx:W-vw/2-Math.max(28,W*.06),vw,vh:Math.min(g-96,vw*.78)}}
-  if(mode==='read'){if(ph)return{g:HH-146-SAFE,lx:28,lw:W-56,ps:13,vx:W/2,vw:W-90,vh:112,n:0,up:0};const g=HH<700?262:322;return{g,lx:W-330,lw:292,ps:15,vx:W-184,vw:296,vh:g-122,n:0,up:0}}
-  if(mode==='report')return{g:HH-Math.max(70,HH*.13),lx:W+400,lw:600,ps:20,n:0,up:0,vx:W/2,vw:400,vh:200};
+  if(mode==='read'){if(ph)return{g:HH-146,lx:28,lw:W-56,ps:13,vx:W/2,vw:W-90,vh:112,n:0,up:0};const g=HH<700?262:322;return{g,lx:W-330,lw:292,ps:15,vx:W-184,vw:296,vh:g-122,n:0,up:0}}
+  if(mode==='recap')return{g:HH-Math.max(70,HH*.13),lx:W+400,lw:600,ps:20,n:0,up:0,vx:W/2,vw:400,vh:200};
   // On a phone the venue is as big on launch night as it will be above the tallest result, so nobody changes size in between.
   if(ph){const launch=mode==='launch',low=Math.max(250,HH*.44-44),g=launch?HH*.7:Math.max(low,HH-$('panel').offsetHeight-44);return{g,lx:20,lw:W-46,ps:21,vx:launch?W/2+44:W/2,vw:W-120,vh:low-112,n:1,up:0}}
   const g=HH*.82,L=Math.min(W*.4,620);return{g,lx:0,lw:W,ps:big,vx:(L+W)/2+14,vw:W-L-100,vh:Math.min(g-150,(W-L)*.62),n:1,up:0}}
-let SAFE=0;
 function layout(ms=0){W=innerWidth;HH=innerHeight;ph=W<700;World.size();const m=$('memo');if(ph!==(m.parentNode===$('folder')))ph?$('folder').prepend(m):document.body.insertBefore(m,$('panel'));boxes();World.go(camera(),calm?0:ms);signs()}
-function boxes(){const p=$('panel').style,ho=$('home').style,f=$('file').style,r=$('report').style,c=$('commit').style,l=$('lane').style,g=camera();
+function boxes(){const p=$('panel').style,ho=$('home').style,f=$('file').style,r=$('recap').style,c=$('commit').style,l=$('lane').style,g=camera();
   if(ph){ho.left=ho.right='18px';ho.top='';ho.bottom='18px';ho.width='';ho.translate='';f.left=f.right='8px';f.width='';f.top='62px';f.bottom=HH-g.g+158+'px';r.left=r.right=r.bottom='0';r.width='';r.top='56px'}
   else{const hx=Math.max(28,W*.075);ho.left=hx+'px';ho.right=ho.bottom='';ho.top='50%';ho.translate='0 -50%';ho.width=Math.min(620,W*.42)+'px';f.left='20px';f.right='';f.width=W-384+'px';f.top='66px';f.bottom='16px';const rx=Math.max(20,(W-720)/2);r.left=rx+'px';r.right='auto';r.width=Math.min(720,W-rx-24)+'px';r.top='64px';r.bottom='20px'}
   if(mode==='read'){const top=ph?148:g.vh+44;l.left=g.lx-16+'px';l.width=g.lw+32+'px';l.top=g.g-top+'px';l.height=top+62+'px';c.left=(ph?12:W-344)+'px';c.width=(ph?W-24:320)+'px';c.top=g.g+(ph?74:78)+'px';const m=$('memo').style;if(ph)m.left=m.width=m.top='';else{m.left=W-344+'px';m.width='320px';m.top=g.g+154+'px'}}
   if(mode==='launch'||mode==='result'){if(ph){p.left=p.right='0';p.width='';p.translate='';if(mode==='launch'){p.top='74px';p.bottom=''}else{p.top='';p.bottom='0'}}
     else{const px=Math.max(26,W*.03);p.left=px+'px';p.width=Math.min(W*.4,620)-px-24+'px';p.right=p.bottom='';p.top=mode==='launch'?HH*.2+'px':'50%';p.translate=mode==='launch'?'':'0 -52%'}}}
 // The number over the door, and the slider's handle, sit on top of the canvas, so they follow the scene and its zoom. Before there's a forecast the sign stands on the empty lot.
-function signs(){const C=World.C,b=World.venue(),s=$('sign'),w=s.offsetWidth,h=s.offsetHeight,set=V.cap!=null;s.hidden=mode==='home'||mode==='report';
+function signs(){const C=World.C,b=World.venue(),s=$('sign'),w=s.offsetWidth,h=s.offsetHeight,set=V.cap!=null;s.hidden=mode==='home'||mode==='recap';
   const x=clamp((set?b.x+b.w/2:C.vx)-w/2,4,W-w-4),y=set?b.top-h-3-C.up:C.g-h-30;s.style.transform=`translate(${C.ax+(x-C.ax)*C.z}px,${C.g+(y-C.g)*C.z}px) scale(${C.z})`;
   $('knob').style.left=16+(guess==null?.46:height(guess))*C.lw+'px'}
 World.onpaint=signs;
@@ -52,7 +51,7 @@ World.onpaint=signs;
 function bar(v=total(mode==='launch'||mode==='result'?1:0)){$('sum').textContent=v}
 const icon=()=>{$('mute').ariaLabel=Snd.muted?'Turn sound on':'Mute';$('mute').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" d="M3 9.5v5h4l5 4v-13l-5 4z"/>${Snd.muted?'<path d="m16 9 5 6m0-6-5 6"/>':'<path d="M16 9q2 3 0 6m3-9q4 6 0 12"/>'}</svg>`};
 $('mute').onclick=e=>{e.stopPropagation();Snd.wake();Snd.mute();icon()};
-const reset=()=>{$('total').className='';Object.assign(V,{last:0,res:1,walk:null,ambient:false,cap:null,count:0,party:false,moving:false,flame:false,weed:null,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();$('report').hidden=true;$('panel').style.visibility='';$('jack').className=''};
+const reset=()=>{$('total').className='';Object.assign(V,{last:0,res:1,walk:null,ambient:false,cap:null,count:0,party:false,moving:false,flame:false,weed:null,burst:false,balloon:false,shake:0});World.C.up=0;World.clear();$('recap').hidden=true;$('panel').style.visibility='';$('jack').className=''};
 
 // ---- home ----
 const untilMidnight=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),t=Math.max(1,Math.round((m-n)/6e4));return t>=60?`${Math.floor(t/60)}h ${t%60}m`:`${t}m`};
@@ -64,7 +63,7 @@ function home(){token++;setMode('home');run=null;guess=null;out=null;reset();
   $('hText').textContent=d?'Guess how many Steam reviews the same six games got.':done?`${points(result(S.g))} / 600 today`:'';
   $('start').textContent=d&&done?'See who won':d?'Take the dare':done?'See your score':S.g.length?'Keep going':'Start';
   $('hNote').textContent=done&&!d?`New games in ${untilMidnight()}`:'';party()}
-$('start').onclick=()=>{if(!DAY)return boot();if(newDay())return;Snd.wake();Snd.start();if(isDone()){run={g:S.g,i:6};return report()}run={g:[...S.g],i:S.g.length};load()};
+$('start').onclick=()=>{if(!DAY)return boot();if(newDay())return;Snd.wake();Snd.start();if(isDone()){run={g:S.g,i:6};return recap()}run={g:[...S.g],i:S.g.length};load()};
 
 // ---- read the page, make the forecast ----
 // The art for the venue's screen: Steam's header, or a screenshot with the game's name if the header fails or gives the answer away.
@@ -144,18 +143,18 @@ function land(){const my=++token,o=out,first=mode!=='result',i=run.i;Snd.motorOf
   bar();boxes();World.go(camera(),calm||!first?0:V.res>1?1000:ph?450:0);World.live(!calm);
   $('sr').textContent=`${num(o.count)} reviews. You forecast ${num(o.guess)}. ${o.how} ${o.name}, ${o.pts} points.`;$('next').focus({preventScroll:true});
   if(!first)return;tally(o.pts,my);if(calm)return;if(!o.jackpot)Snd.land[o.tier]();if(o.tier<2&&!o.low){const go=t0=>{const t=performance.now()-t0;if(my!==token||t>5200){V.weed=null;return}V.weed=W+30-(W+80)*t/5200;requestAnimationFrame(()=>go(t0))};go(performance.now()+700)}
-  setTimeout(()=>{if(my!==token)return;const b=World.venue(),n=[1,3,8,18,44,130][o.tier];if(o.tier===5){World.works(W/2,80);World.money(n,W/2,-20,W)}else if(o.tier>2)World.money(n,b.x+b.w/2,Math.max(20,b.top-60),b.w*.7)},o.jackpot?100:350)}
+  setTimeout(()=>{if(my!==token)return;const b=World.venue(),n=[1,3,8,18,44,130][o.tier];if(o.tier===5){World.fireworks(W/2,80);World.confetti(n,W/2,-20,W)}else if(o.tier>2)World.confetti(n,b.x+b.w/2,Math.max(20,b.top-60),b.w*.7)},o.jackpot?100:350)}
 // The exact review count, on a game with 100 or more. The whole party takes off.
 async function jackpot(my){V.party=true;await wait(500);if(my!==token)return;Snd.heart(.9);await wait(700);if(my!==token)return;
   setCount(out.count);V.flame=true;Snd.land[5]();Snd.whoosh();const C=World.C,gx=C.vx,b0=C.vx;for(let i=0;i<9;i++)setTimeout(()=>my===token&&World.smoke(gx,C.g,16),i*130);
   const anim=(ms,f)=>new Promise(res=>{const t0=performance.now(),go=()=>{if(my!==token)return res();const k=Math.min(1,(performance.now()-t0)/ms);f(k);k<1?requestAnimationFrame(go):res()};go()});
   await anim(1250,k=>{C.vx=b0+(Math.random()-.5)*7;C.up=2});if(my!==token)return;C.vx=b0;await anim(1500,k=>C.up=2+HH*1.5*k**3);if(my!==token)return;
-  $('panel').style.visibility='hidden';$('jack').firstChild.textContent=num(out.count);$('jack').className='on';World.works(W/2,HH*.16);await wait(3000);$('panel').style.visibility='';if(my!==token)return;
+  $('panel').style.visibility='hidden';$('jack').firstChild.textContent=num(out.count);$('jack').className='on';World.fireworks(W/2,HH*.16);await wait(3000);$('panel').style.visibility='';if(my!==token)return;
   $('jack').className='';await anim(1000,k=>C.up=HH*1.5*(1-k)**2);if(my!==token)return;C.up=0;Snd.stamp();World.smoke(gx,C.g,30);land()}
 const skip=()=>{if(mode==='launch'&&performance.now()-startedAt>900){$('panel').style.visibility='';land()}};
 addEventListener('pointerdown',e=>{if(!e.target.closest?.('#mute'))skip()});
 const onward=()=>{run.i++;load()};
-$('next').onclick=()=>{if(mode!=='result')return;Snd.wake();run.g.length>=6?report():onward()};
+$('next').onclick=()=>{if(mode!=='result')return;Snd.wake();run.g.length>=6?recap():onward()};
 
 // ---- the points go on your score beside the result. Nothing waits for it ----
 async function tally(d,my){const a=total(1);if(calm||!d)return bar(a+d);await wait(500);if(my!==token)return;
@@ -169,8 +168,8 @@ addEventListener('keydown',e=>{if($('exact').open||e.metaKey||e.ctrlKey||e.altKe
   else if(/^\d$/.test(k)&&!inPage&&guess!=null){e.preventDefault();exact();$('exactIn').value=k}});
 
 // ---- your score ----
-function report(){const my=++token;reset();setMode('report');guess=null;
-  const g=run.g,o=result(g),sum=points(o),n=called(o),R0=$('report'),them=rival&&result(rival.guesses),nm=rival?.name||'Your friend';R0.innerHTML='';R0.hidden=false;R0.scrollTop=0;
+function recap(){const my=++token;reset();setMode('recap');guess=null;
+  const g=run.g,o=result(g),sum=points(o),n=called(o),R0=$('recap'),them=rival&&result(rival.guesses),nm=rival?.name||'Your friend';R0.innerHTML='';R0.hidden=false;R0.scrollTop=0;
   if(them){const t=points(them),win=sum>t,tie=sum===t;R0.append(h('h1','',tie?'A dead heat.':win?'You win.':`${nm} wins.`));const d=h('div','duel');for(const[who,v,w]of[['You',sum,win],['and',null],[nm,t,!win&&!tie]]){if(v==null){d.append(h('span','','to'));continue}const c=h('div',w?'win':'');c.append(h('b','',v),h('span','',who));d.append(c)}R0.append(d)}
   else {const t=h('h1','sum',num(sum));t.append(h('small','',' / 600'));R0.append(t)};
   GAMES.forEach((G,i)=>{const r=h('div','row'),im=new Image(),t=h('div'),x=o[i];im.src=G.art;im.alt='';const q=h('small','nums');q.append(h('b','',num(x.count)),h('i','',num(x.guess)));q.ariaLabel=`${num(x.count)} reviews. You said ${num(x.guess)}.`;t.append(h('b','',G.name),q);if(x.jackpot)t.append(h('small','star','★ Exact'));const e=h('em','','+'+x.pts);if(them)e.append(h('span','their',`${nm.slice(0,12)} +${them[i].pts}`));r.append(im,t,e);R0.append(r)});
@@ -192,7 +191,7 @@ async function boot(){setMode('home');reset();const b=$('start');$('hTitle').tex
   if(S.day!==DAY.day){S.g=[];S.day=DAY.day;save()}
   b.hidden=false;fromHash();home();send()}
 // A page left open past midnight moves on to the new day, but never in the middle of a round.
-const newDay=()=>{const old=DAY&&(mode==='home'||mode==='report')&&Data.today()!==DAY.day;if(old)location.reload();return old};
+const newDay=()=>{const old=DAY&&(mode==='home'||mode==='recap')&&Data.today()!==DAY.day;if(old)location.reload();return old};
 addEventListener('visibilitychange',()=>{if(!document.hidden)newDay()});setInterval(newDay,3e4);
 icon();boot();addEventListener('hashchange',()=>{if(DAY&&fromHash())home()});let rz;addEventListener('resize',()=>{if($('exact').open)return;clearTimeout(rz);rz=setTimeout(layout,60)});document.fonts?.ready.then(()=>layout());
 }

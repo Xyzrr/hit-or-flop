@@ -37,6 +37,5 @@ land:[
 ()=>go(t=>{bell(t,784,.3,.8);osc(t+.3,'triangle',392,392,.18,.3);osc(t+.5,'triangle',440,440,.3,.3);coin(t+.9)}),
 ()=>go(t=>{bell(t,988,.34);[523,659,784].forEach((f,i)=>osc(t+.22+i*.13,'triangle',f,f,.24,.32));coin(t+.75);clap(t+.5,14,.9,.12)}),
 ()=>go(t=>{bell(t,1175,.36);[392,523,659].forEach((f,i)=>brass(t+.2+i*.13,f,.14,.13));brass(t+.62,784,.7,.15);brass(t+.62,523,.7,.11);clap(t+.6,50,1.6,.16);coin(t+1.2)}),
-()=>go(t=>{for(let i=0;i<3;i++)bell(t+i*.2,1319,.36,1);osc(t+.55,'sine',90,30,.7,1);[523,523,523,698,784].forEach((f,i)=>brass(t+[.65,.8,.95,1.1,1.45][i],f,[.1,.1,.1,.3,.3][i],.15));for(const f of[523,659,784,1047])brass(t+1.8,f,1.7,.11);for(let i=0;i<9;i++)nz(t+.8+i*.33,'lowpass',2200,120,.7,.4,.4);clap(t+.8,170,3.4,.2);for(let i=0;i<8;i++)coin(t+1.9+i*.16)})],
-_ctx(c,o){ac=c;out=o;noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}};
+()=>go(t=>{for(let i=0;i<3;i++)bell(t+i*.2,1319,.36,1);osc(t+.55,'sine',90,30,.7,1);[523,523,523,698,784].forEach((f,i)=>brass(t+[.65,.8,.95,1.1,1.45][i],f,[.1,.1,.1,.3,.3][i],.15));for(const f of[523,659,784,1047])brass(t+1.8,f,1.7,.11);for(let i=0;i<9;i++)nz(t+.8+i*.33,'lowpass',2200,120,.7,.4,.4);clap(t+.8,170,3.4,.2);for(let i=0;i<8;i++)coin(t+1.9+i*.16)})]};
 })();

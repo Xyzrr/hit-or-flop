@@ -28,4 +28,4 @@ function size(){W=innerWidth;H=innerHeight;d=Math.min(devicePixelRatio||1,keep<1
 // Call begin() each frame, then draw() for each group. A device that can't keep up loses sharpness, never people. A full floor is about 30,000.
 function begin(t,busy){if(!gl)return;if(dirty){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);dirty=false}if(busy&&seen&&t-prev<200){slow+=((t-prev>30?1:0)-slow)*.08;if(slow>.6&&++seen>24&&keep===1&&d>1){keep=.75;size()}}else if(!busy)slow=0;if(busy&&!seen)seen=1;prev=t}
 function draw(o){if(!gl||!(o.n>0))return;const n=Math.min(MAXN,Math.round(o.n));dirty=true;gl.uniform2f(U.res,cv.width,cv.height);const v={n,span:0,step:0,travel:1,hop:0,xl:0,xr:1,mid:0,seed:0,...o,n,dpr:d};for(const k in v)if(U[k]&&k!=='res')gl.uniform1f(U[k],v[k]);gl.drawArrays(gl.POINTS,0,n)}
-return{get on(){return!!gl},size,begin,draw,get keep(){return keep},MAXN}})();
+return{get on(){return!!gl},size,begin,draw}})();

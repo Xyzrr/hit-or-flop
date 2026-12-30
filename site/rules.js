@@ -24,5 +24,5 @@ const encode=(day,g,name)=>{let n=0n;for(const v of g)n=n*N+BigInt(v);return`dar
 function decode(hash){const m=/^#?dare-(\d{1,4})-([a-z0-9]{1,24})(?:-([A-Za-z0-9]{1,14}))?$/.exec(hash);if(!m)return null;
   let n=0n;for(const c of m[2])n=n*36n+BigInt(parseInt(c,36));if(n>=M)return null;n=(((n-B)*INV)%M+M)%M;if(n>=N**6n)return null;
   const g=[];for(let i=0;i<6;i++){g.unshift(Number(n%N));n/=N}return{day:+m[1],name:m[3]||'',guesses:g}}
-return{TOP,TIERS,STOPS,CALLED,START,num,height,valueAt,nearest,outcome,encode,decode};
+return{TOP,TIERS,STOPS,CALLED,num,height,valueAt,nearest,outcome,encode,decode};
 })();

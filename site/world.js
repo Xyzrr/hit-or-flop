@@ -2,7 +2,7 @@
 // A seat for each review you forecast, a guest for each one the game got.
 const World=(()=>{
 const {height}=Rules,$=i=>document.getElementById(i);
-const cv=$('world');let c=cv.getContext('2d');let W=0,H=0;
+const cv=$('world');const c=cv.getContext('2d');let W=0,H=0;
 // Camera: g ground line, lx/lw the slider, vx/vw/vh the middle and biggest size of the venue, ps size of a person on the street, n night 0..1, up lift-off in px.
 // z zooms the finished scene in, everything together, with the point (ax, g) staying where it is. Within a scene that's the only thing that may change how big people look.
 // S.res is the zoom to draw people sharply for.
@@ -32,12 +32,12 @@ function stills(w,h){const d=Math.min(devicePixelRatio||1,2)*S.res,pad=14,mk=()=
 function drawStill(P,K,fill,w,h,drop,t){const S0=P.still,a=P.a,g0=S0.seats.getContext('2d'),kx=w/P.w,ky=h/P.h,put=(m,dy=0)=>c.drawImage(m,(-P.w/2-S0.pad)*kx,(-P.h-S0.pad)*ky-drop-dy,(P.w+S0.pad*2)*kx,(P.h+S0.pad*2)*ky);
   if(!S0.painted){S0.painted=true;g0.fillStyle=K.seat;for(let i=0;i<P.N;i++)g0.fillRect(P.X[i]-a*.3,P.Y[i]-a*.42,a*.62,a*.34)}
   if(fill<S0.done||S0.pct!==S.pct&&S.pct!=null){if(fill<S0.done||S0.pct!=null||S0.done===0){for(const m of S0.who){const g=m.getContext('2d');g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,m.width,m.height);g.restore()}S0.done=0}S0.pct=S.pct}
-  if(fill>S0.done){const keepC=c,G=S0.who.map(m=>m.getContext('2d')),list=P.order.subarray(S0.done,fill);if(a<4.500){for(const i of list){const g=G[i&1],v=Math.floor(rnd(i*1.7+3)*24),sad=rnd(i*2.3+11)>(S.pct??1);g.globalAlpha=sad?.42:1;g.fillStyle=COATS[v%8];g.fillRect(P.X[i]-a*.45,P.Y[i]-a*.62,a*.9,a*.6);g.fillStyle=v%3?HAIR[(v*5+(v>>2))%4]:SKIN[v%4];g.fillRect(P.X[i]-a*.3,P.Y[i]-a*1.05,a*.6,a*.5)}}
-    else for(const i of list.slice().sort((p,q)=>q-p)){c=G[i&1];sit(P,P.X[i],P.Y[i],a*1.05,i,0)}c=keepC;S0.done=fill}
+  if(fill>S0.done){const G=S0.who.map(m=>m.getContext('2d')),list=P.order.subarray(S0.done,fill);if(a<4.500){for(const i of list){const g=G[i&1],v=Math.floor(rnd(i*1.7+3)*24),sad=rnd(i*2.3+11)>(S.pct??1);g.globalAlpha=sad?.42:1;g.fillStyle=COATS[v%8];g.fillRect(P.X[i]-a*.45,P.Y[i]-a*.62,a*.9,a*.6);g.fillStyle=v%3?HAIR[(v*5+(v>>2))%4]:SKIN[v%4];g.fillRect(P.X[i]-a*.3,P.Y[i]-a*1.05,a*.6,a*.5)}}
+    else for(const i of list.slice().sort((p,q)=>q-p))sit(G[i&1],P.X[i],P.Y[i],a*1.05,i,0);S0.done=fill}
   put(S0.seats);const b=S.party||S.moving?Math.max(1,a*.28):0;S0.who.forEach((m,q)=>put(m,b*Math.abs(Math.sin(t/(S.party?150:110)+q*1.57))))}
 const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
 // Guests who didn't like the game sit there, dimmed and still: as many as gave it a thumbs down.
-function sit(p,x,y,a,k,hop,squash){const sad=rnd(k*2.3+11)>(S.pct??1);if(sad){hop=0;c.globalAlpha=.42}const q=people(a,true),m=q[Math.floor(rnd(k*1.7+3)*24)];c.drawImage(m,0,0,m.width,m.height*.78,x-a/2,y-a*1.13-hop,a,a*1.17);c.globalAlpha=1}
+function sit(g,x,y,a,k,hop){const sad=rnd(k*2.3+11)>(S.pct??1);if(sad){hop=0;g.globalAlpha=.42}const q=people(a,true),m=q[Math.floor(rnd(k*1.7+3)*24)];g.drawImage(m,0,0,m.width,m.height*.78,x-a/2,y-a*1.13-hop,a,a*1.17);g.globalAlpha=1}
 function party(t){if(S.cap==null||C.vx>W*1.6)return;const n=S.cap,ty=typeOf(Math.max(1,n)),K=KINDS[ty],f=clampN(Math.log(Math.max(1,n)/K.lo)/Math.log(K.hi/K.lo),0,1),w=C.vw*(ty?.7+.3*f:.42+.5*f),h=C.vh*(ty?.74+.26*f:.62+.3*f),x=C.vx-w/2,over=Math.max(0,S.count-n),lift=S.burst?h*.02:0,jig=S.burst&&(S.moving||S.party)?Math.sin(t/40)*2.5:0,roof=h*[.26,.13,.2,.2,.08][ty];
   const wt=clampN(h*.045,4,14),bulge=over>0&&!S.burst?Math.min(8,over)*.5:0;box={x,w,h,top:C.g-h-lift};
   c.save();c.translate(C.vx,C.g-C.up);
@@ -53,7 +53,7 @@ function party(t){if(S.cap==null||C.vx>W*1.6)return;const n=S.cap,ty=typeOf(Math
   S.size=P.a*iw*.95/P.w;
   if(P.still)drawStill(P,K,fill,iw*.95,seatH,drop,t);
   else for(let i=P.N-1;i>=0;i--){const X=P.X[i],y=P.Y[i]-drop,k=P.rank[i],row=Math.floor(i/P.cols);
-    if(k<fill){const fresh=S.moving&&k>fill-1-Math.max(3,P.N*.03);sit(P,X,y,a,i,fresh?a*.22*Math.abs(Math.sin(t/60+i)):bob*Math.abs(Math.sin(t/150+i*2.1)))}
+    if(k<fill){const fresh=S.moving&&k>fill-1-Math.max(3,P.N*.03);sit(c,X,y,a,i,fresh?a*.22*Math.abs(Math.sin(t/60+i)):bob*Math.abs(Math.sin(t/150+i*2.1)))}
     if(ty===0||a>9){R(X-a*.36,y-a*.5,a*.72,a*.42,K.seat,a*.14);if(a>20){R(X-a*.3,y-a*.1,a*.07,a*.12,'#5e1a40');R(X+a*.23,y-a*.1,a*.07,a*.12,'#5e1a40')}}else R(X-a*.3,y-a*.42,a*.6,a*.3,K.seat);
     if(ty<2&&a>9&&i%P.cols===0){const m=(row===P.rows-1?P.N-row*P.cols:P.cols),half=(m-1)/2*P.px+a*.56,th=a*.13;R(-half,y-a*.3,half*2,th,ty?'#d99f5c':'#fff4ea',2);R(-half+a*.12,y-a*.3+th,a*.09,a*.3-th,ty?'#8a5a34':'#e8c9b8');R(half-a*.21,y-a*.3+th,a*.09,a*.3-th,ty?'#8a5a34':'#e8c9b8')}}
   if(S.balloon&&S.count<n){const bx=w*.41,by=-wall*.5+Math.sin(t/700)*4,z=clampN(h*.05,7,18);L([[bx,by+z],[bx-z*.3,by+z*3],[bx+z*.2,by+z*5]],'#fff4ea',1.2);O(bx,by,z,'#d92b3a');O(bx-z*.35,by-z*.35,z*.2,'#ffb5bd')}
@@ -120,25 +120,24 @@ function paint(t=performance.now()){if(from){const k=Math.min(1,(t-t0)/dur),e=k<
   const d=Math.min(devicePixelRatio||1,2);c.setTransform(d,0,0,d,0,0);c.save();if(S.shake>0){S.shake-=.4;c.translate((Math.random()-.5)*S.shake,(Math.random()-.5)*S.shake)}c.translate(C.ax,C.g);c.scale(C.z,C.z);c.translate(-C.ax,-C.g);sky();Crowd.begin(t,S.walk&&!S.ambient&&S.step<1);party(t);if(S.weed!=null){const x=S.weed,y=C.g+C.ps*.7-14-Math.abs(Math.sin(t/160))*14;c.save();c.translate(x,y);c.rotate(t/130);for(let i=0;i<7;i++){c.strokeStyle='#d99f5c';c.lineWidth=1.8;c.beginPath();c.ellipse(0,0,14,5+i*1.3,i*.52,0,7);c.stroke()}c.restore()}c.restore();api.onpaint?.();}
 function loop(t){paint(t);raf=live||from?requestAnimationFrame(loop):0}
 const wake=()=>{if(!raf)raf=requestAnimationFrame(loop)};
-const api={S,C,venue:()=>box,typeOf,size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;sheets.clear();Fx.fxSize();Crowd.size()},go(o,ms){if(ms){from={};to=o;for(const i in o)from[i]=C[i];t0=performance.now();dur=ms}else{from=null;Object.assign(C,o)}wake()},live(v){live=v;wake()},paint:wake,get moving(){return!!from}};
+const api={S,C,venue:()=>box,typeOf,size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;sheets.clear();Fx.fxSize();Crowd.size()},go(o,ms){if(ms){from={};to=o;for(const i in o)from[i]=C[i];t0=performance.now();dur=ms}else{from=null;Object.assign(C,o)}wake()},live(v){live=v;wake()},paint:wake};
 const Fx=(()=>{
-// Money, confetti and fireworks, on one canvas over everything. Runs only while something is in the air.
+// Confetti, fireworks and smoke, on one canvas over everything. Runs only while something is in the air.
 const fx=$('fx'),g=fx.getContext('2d');let bits=[],raf=0,last=0,FW=0,FHh=0;
 function fxSize(){const d=Math.min(devicePixelRatio||1,2);FW=innerWidth;FHh=innerHeight;fx.width=FW*d;fx.height=FHh*d;g.setTransform(d,0,0,d,0,0)}
 function run(t){const dt=Math.min(.04,(t-last)/1000||.016);last=t;g.clearRect(0,0,FW,FHh);
   bits=bits.filter(p=>p.life>0&&p.y<FHh+40);for(const p of bits){if(p.wait>0){p.wait-=dt;continue}p.life-=dt;p.vy+=p.g*dt;p.vx*=1-p.drag*dt;p.vy*=1-p.drag*dt;p.x+=p.vx*dt+(p.sway?Math.sin(p.a+=dt*p.sway)*46*dt:0);p.y+=p.vy*dt;p.r+=p.vr*dt;
     g.save();g.translate(p.x,p.y);g.rotate(p.r);g.globalAlpha=Math.min(1,p.life*2);const k=p.flip?Math.cos(p.r*2.3+p.a):1;
-    if(p.kind==='bill'){g.scale(1,Math.max(.18,Math.abs(k)));g.fillStyle='#a9dcae';g.fillRect(-17,-8,34,16);g.fillStyle='#2f7a52';g.fillRect(-14,-5.5,28,11);g.fillStyle='#a9dcae';g.beginPath();g.arc(0,0,4,0,7);g.fill()}
-    else if(p.kind==='spark'){g.fillStyle=p.c;g.beginPath();g.arc(0,0,p.s,0,7);g.fill()}
+    if(p.kind==='spark'){g.fillStyle=p.c;g.beginPath();g.arc(0,0,p.s,0,7);g.fill()}
     else{g.scale(1,Math.max(.15,Math.abs(k)));g.fillStyle=p.c;g.fillRect(-4,-6,8,12)}g.restore()}
   if(bits.length)raf=requestAnimationFrame(run);else{raf=0;g.clearRect(0,0,FW,FHh)}}
 const kick=()=>{if(!raf){last=performance.now();raf=requestAnimationFrame(run)}};
 const Q=Math.random;
-function money(n,x,y,wide){for(let i=0;i<n;i++)bits.push({kind:'paper',c:['#ffd968','#ff8fa3','#fff1e6','#8fe0ea'][i%4],x:x+(Q()-.5)*wide,y:y-Q()*40,vx:(Q()-.5)*60,vy:Q()*30,g:n===1?70:150,drag:1.1,r:(Q()-.5)*1.2,vr:(Q()-.5)*3,sway:2+Q()*2,a:Q()*6,flip:1,life:7,wait:n>20?Q()*2.2:Q()*.5});kick()}
-function works(x,y){const c=['#ffd968','#ff8fa3','#fff1e6','#ff5d5d'];for(let b=0;b<6;b++){const bx=x+(Q()-.5)*Math.min(FW*.8,620),by=y+Q()*170,w=.4+b*.38,col=c[b%4];for(let i=0;i<34;i++){const a=i/34*6.283,v=150+Q()*130;bits.push({kind:'spark',c:col,s:2.6,x:bx,y:by,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:90,drag:1.7,r:0,vr:0,a:0,life:1.25,wait:w})}}
+function confetti(n,x,y,wide){for(let i=0;i<n;i++)bits.push({kind:'paper',c:['#ffd968','#ff8fa3','#fff1e6','#8fe0ea'][i%4],x:x+(Q()-.5)*wide,y:y-Q()*40,vx:(Q()-.5)*60,vy:Q()*30,g:n===1?70:150,drag:1.1,r:(Q()-.5)*1.2,vr:(Q()-.5)*3,sway:2+Q()*2,a:Q()*6,flip:1,life:7,wait:n>20?Q()*2.2:Q()*.5});kick()}
+function fireworks(x,y){const c=['#ffd968','#ff8fa3','#fff1e6','#ff5d5d'];for(let b=0;b<6;b++){const bx=x+(Q()-.5)*Math.min(FW*.8,620),by=y+Q()*170,w=.4+b*.38,col=c[b%4];for(let i=0;i<34;i++){const a=i/34*6.283,v=150+Q()*130;bits.push({kind:'spark',c:col,s:2.6,x:bx,y:by,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:90,drag:1.7,r:0,vr:0,a:0,life:1.25,wait:w})}}
   for(let i=0;i<90;i++)bits.push({kind:'paper',c:c[i%4],x:Q()*FW,y:-20-Q()*60,vx:0,vy:40,g:90,drag:.9,r:Q()*6,vr:(Q()-.5)*6,sway:2+Q()*3,a:Q()*6,flip:1,life:6,wait:.3+Q()*2.4});kick()}
 function smoke(x,y,n){for(let i=0;i<n;i++)bits.push({kind:'spark',c:['#fff1e6','#f3c9cf','#ffd968'][i%3],s:7+Q()*16,x:x+(Q()-.5)*90,y,vx:(Q()-.5)*420,vy:-Q()*70,g:-30,drag:2,r:0,vr:0,a:0,life:.7+Q()*.9,wait:0});kick()}
 const clear=()=>{bits=[]};
-return{money,works,smoke,clear,fxSize}})();
+return{confetti,fireworks,smoke,clear,fxSize}})();
 return Object.assign(api,Fx);
 })();
