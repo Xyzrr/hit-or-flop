@@ -89,6 +89,8 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await a.getByPlaceholder('Group name').evaluate(e=>e===document.activeElement)).toBe(true);
     await a.getByRole('button',{name:'Cancel'}).click();
     await a.getByRole('button',{name:'Invite friends'}).waitFor();
+    await a.getByRole('button',{name:'Invite friends'}).click();
+    expect(await a.evaluate(()=>navigator.clipboard.readText())).toMatch(/^Add me on Flopcast and we can compare scores every day:\nhttp.*\/#friend-[a-f0-9]{32}$/);
     await a.getByText('+ Create group').click();
     await a.getByPlaceholder('Group name').fill('Cinema');
     await a.getByRole('button',{name:'Create group',exact:true}).click();
@@ -100,8 +102,9 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await addGroup.innerText()).toBe('+');
     await a.getByText('1 member',{exact:true}).waitFor();
     await a.getByText('Alice (you)').waitFor();
-    await a.getByText('Copy group link',{exact:true}).click();
-    const url=await a.evaluate(()=>navigator.clipboard.readText());
+    await a.getByText('Copy group invite',{exact:true}).click();
+    const [message,url]=(await a.evaluate(()=>navigator.clipboard.readText())).split('\n');
+    expect(message).toBe('Join my Flopcast group “Cinema” and see who wins each day:');
     expect(url).toMatch(/\/#group-[a-f0-9]{32}~[a-f0-9]{32}$/);
     // Links copied before they carried a sender still join the group, without a friendship.
     const b=await visit('Bobby',new URL(url).hash.split('~')[0]);
@@ -121,8 +124,8 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await groupName.press('Enter');
     await a.locator('.socialTabs .selected').filter({hasText:'Cinema club'}).waitFor();
     await a.getByText('Bobby',{exact:true}).waitFor();
-    await a.getByText('Copy group link',{exact:true}).click();
-    expect(await a.evaluate(()=>navigator.clipboard.readText())).toBe(url);
+    await a.getByText('Copy group invite',{exact:true}).click();
+    expect(await a.evaluate(()=>navigator.clipboard.readText())).toBe('Join my Flopcast group “Cinema club” and see who wins each day:\n'+url);
     const day = await b.evaluate(()=>JSON.parse(localStorage.flopcast).day);
     await t.run(async ctx=>{
       const alice=await ctx.db.query('profiles').filter(q=>q.eq(q.field('name'),'Alice')).unique();
@@ -250,12 +253,12 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await c.locator('.createChallengeGroup').click();
     await c.getByPlaceholder('Group name').fill('Indie club');
     await c.getByRole('button',{name:'Create group',exact:true}).click();
-    await c.getByText('Copy group link',{exact:true}).waitFor();
+    await c.getByText('Copy group invite',{exact:true}).waitFor();
     await c.locator('#closeSocial').click();
     await c.locator('.socialRecap').getByText('Indie club').click();
     await c.getByText('Only you so far').waitFor();
     expect(await c.locator('.fullBoard').isVisible()).toBe(false);
-    await c.getByRole('button',{name:'Copy invite link'}).click();
+    await c.getByRole('button',{name:'Copy invite'}).click();
     expect(await c.evaluate(()=>navigator.clipboard.readText())).toMatch(/#group-[0-9a-f]{32}~[0-9a-f]{32}$/);
     for (const name of ['Ella','Finn']) {
       const member=await visit(name,new URL(url).hash);

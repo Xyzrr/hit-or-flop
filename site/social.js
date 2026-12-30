@@ -164,10 +164,13 @@ function standings(data, compact = false) {
   }
   return list;
 }
-function share(kind, code, from) {
-  const url = location.origin + '/#' + kind + '-' + code + (from ? '~' + from : '');
-  return button(kind === 'group' ? 'Copy group link' : 'Invite friends', async b => {
-    try { await navigator.clipboard.writeText(url); b.textContent = 'Invite link copied!'; }
+// Copies a message to paste into a chat. Group invites also carry the code of whoever copied them.
+function share(data, group) {
+  const url = location.origin + '/#' + (group ? 'group-' + group.invite + '~' : 'friend-') + data.invite;
+  const message = group ? 'Join my Flopcast group “' + group.name + '” and see who wins each day:' :
+    'Add me on Flopcast and we can compare scores every day:';
+  return button(group ? 'Copy group invite' : 'Invite friends', async b => {
+    try { await navigator.clipboard.writeText(message + '\n' + url); b.textContent = 'Invite copied!'; }
     catch { prompt('Copy your invite link',url); }
   },'primary');
 }
@@ -305,8 +308,8 @@ function render(data, group) {
   const empty = !club && data.rows.length === 1 && !data.rows[0].done;
   panel.append(heading,empty ? el('p','emptyFriends','Invite friends to compare scores.') : standings(data));
   const actions = el('div','inviteActions');
-  actions.append(share(club ? 'group' : 'friend',club?.invite ?? data.invite,club && data.invite));
-  if (club) actions.append(el('p','socialNote','People who join with your link become your friends too.'));
+  actions.append(share(data,club));
+  if (club) actions.append(el('p','socialNote','People who join with your invite become your friends too.'));
   if (!data.groups.length) actions.append(create);
   panel.append(actions);
   if (creating && dialog.open) {
@@ -677,8 +680,8 @@ export function refreshRecap() {
           rows.replaceChildren(standings(result,true));
         } else {
           const empty = el('div','emptyBoard');
-          const invite = share(group.id ? 'group' : 'friend',group.invite ?? data.invite,group.id && data.invite);
-          if (group.id) invite.textContent = 'Copy invite link';
+          const invite = share(data,group.id && group);
+          if (group.id) invite.textContent = 'Copy invite';
           empty.append(el('span','',group.id ? 'Only you so far' : 'Compare Daily scores'),invite);
           rows.replaceChildren(empty);
         }
