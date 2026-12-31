@@ -1,4 +1,5 @@
 // Replay and gameplay analytics have independent preferences.
+import { arrival, safeNetwork, trimUrls } from './attribution.js';
 import { active } from './account.js';
 import { play, total } from './state.js';
 import { preferenceKey, blocked, readConsent } from './consent.js';
@@ -99,6 +100,7 @@ export function guestCreated() {
 async function start() {
   if (!allowed()) return;
   pending = [];
+  const entry = choice.analytics && arrival(location.search, document.referrer, location.hostname);
   const account = active();
   const { default: ph } = await import('./ph-sdk.js');
   if (choice.replay) await import('./ph-recorder.js');
@@ -112,33 +114,56 @@ async function start() {
     api_host: 'https://us.i.posthog.com',
     defaults: '2026-06-25',
     bootstrap: { distinctID: choice.analytics ? id : crypto.randomUUID(), isIdentifiedID: choice.analytics },
-    persistence: 'memory',
-    ip: false,
-    autocapture: false,
-    capture_pageview: false,
-    capture_pageleave: false,
-    capture_performance: { network_timing: true, web_vitals: false },
-    capture_exceptions: false,
-    save_referrer: false,
-    save_campaign_params: false,
-    disable_surveys: true,
-    disable_external_dependency_loading: true,
-    advanced_disable_feature_flags: true,
+    persistence: choice.analytics ? 'localStorage' : 'memory',
+    persistence_name: choice.analytics ? 'flopcast_' + choice.id : undefined,
+    ip: choice.analytics,
+    autocapture: choice.analytics,
+    capture_pageview: choice.analytics,
+    capture_pageleave: choice.analytics,
+    capture_performance: { network_timing: true, web_vitals: choice.analytics },
+    capture_exceptions: choice.analytics,
+    save_referrer: choice.analytics,
+    save_campaign_params: choice.analytics,
+    disable_surveys: !choice.analytics,
+    disable_external_dependency_loading: !choice.analytics,
+    advanced_disable_feature_flags: !choice.analytics,
+    // Flag evaluation bypasses before_send. Set its safe referrer before requesting flags.
+    advanced_disable_feature_flags_on_first_load: true,
+    mask_personal_data_properties: true,
+    custom_personal_data_properties: ['challenge', 'invite'],
+    mask_all_text: true,
+    mask_all_element_attributes: true,
     enable_recording_console_log: true,
     disable_session_recording: !choice.replay,
     session_recording: {
       maskAllInputs: false,
-      recordHeaders: false,
-      recordBody: false,
-      recordCrossOriginIframes: false,
+      recordHeaders: true,
+      recordBody: true,
+      maskCapturedNetworkRequestFn: safeNetwork,
+      recordCrossOriginIframes: true,
       captureCanvas: { recordCanvas: true, canvasFps: 2, canvasQuality: '0.35' },
       canvasCapture: { resolutionScale: 0.5 },
     },
     // Replay alone must not enable automatic analytics or person updates.
-    before_send: data => (allowed() && (choice.analytics || data.event === '$snapshot') ? data : null),
+    before_send: data => {
+      if (!allowed() || (!choice.analytics && data.event !== '$snapshot')) return null;
+      trimUrls(data.properties);
+      trimUrls(data.properties?.$set);
+      trimUrls(data.properties?.$set_once);
+      trimUrls(data.$set);
+      trimUrls(data.$set_once);
+      return data;
+    },
   });
   const profile = account ? 'account' : localStorage.flopcastGuest ? 'guest' : 'visitor';
-  if (choice.analytics) ph.identify(id, { profile_type: profile });
+  if (entry) {
+    ph.setPersonPropertiesForFlags({ $initial_referrer: entry.entry_domain || '$direct' }, false);
+    ph.reloadFeatureFlags();
+    ph.register_once({ first_source: entry.entry_source });
+    if (entry.entry_source !== 'direct') ph.register({ last_source: entry.entry_source });
+    ph.register_for_session(entry);
+    ph.identify(id, { profile_type: profile }, { first_source: entry.entry_source });
+  }
   client = ph;
   const queue = pending;
   pending = null;

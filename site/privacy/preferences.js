@@ -43,6 +43,11 @@ form.onsubmit = event => {
     if (analytics) saved.id = previous?.id || crypto.randomUUID();
     if (withdrawal || previous?.optedOut) saved.optedOut = true;
     localStorage.setItem(preferenceKey(), JSON.stringify(saved));
+    if (!analytics && previous?.id) {
+      const sdk = 'ph_flopcast_' + previous.id;
+      localStorage.removeItem(sdk);
+      sessionStorage.removeItem(sdk);
+    }
     refresh();
     status.textContent = 'Choices saved.';
   } catch {

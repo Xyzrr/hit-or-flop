@@ -6,6 +6,7 @@ import { start } from './server.mjs';
 
 const server = await start({ port: 0, exact: true });
 const config = {
+  autocapture_opt_out: false,
   analytics: { endpoint: '/i/v0/e/' },
   capturePerformance: { network_timing: true, web_vitals: false },
   sessionRecording: {
@@ -58,6 +59,11 @@ async function run(engine, mode) {
       const req = route.request(),
         path = new URL(req.url()).pathname;
       requests.push(path);
+      if (path.endsWith('.js')) {
+        const file = path.split('/').pop();
+        return route.fulfill({ path: 'node_modules/posthog-js/dist/' + file, contentType: 'application/javascript',
+          headers: { 'access-control-allow-origin': '*' } });
+      }
       const headers = {
         'access-control-allow-origin': server.url.slice(0, -1),
         'access-control-allow-credentials': 'true',
@@ -122,7 +128,9 @@ async function run(engine, mode) {
       await page.waitForSelector((source || '#legal') + ':visible');
     }
     if (signal || mode === 'funnel') {
-      await page.goto(server.url, { waitUntil: 'domcontentloaded' });
+      await page.goto(server.url + '?utm_source=creator&utm_campaign=launch&utm_medium=video', {
+        waitUntil: 'domcontentloaded', referer: 'https://example.org/private?token=testsecret',
+      });
       await page.waitForSelector('#start:visible');
       await page.waitForSelector('#opening', { state: 'detached' });
       if (signal) {
@@ -180,6 +188,15 @@ async function run(engine, mode) {
         assert.equal(matching(event).length, 1, event);
       assert.equal(matching('guess_submitted').length, 6);
       assert.equal(matching('guess_submitted')[0].properties.watched_trailer, true);
+      const completed = matching('round_completed')[0].properties;
+      assert.equal(completed.utm_campaign, 'launch');
+      assert.equal(completed.utm_source, 'creator');
+      assert.equal(completed.first_source, 'creator');
+      assert.equal(completed.entry_domain, 'example.org');
+      assert.equal(completed.$referring_domain, 'example.org');
+      assert.ok(matching('$pageview').length);
+      assert.ok(matching('$autocapture').length);
+      assert.ok(!JSON.stringify(events.filter(e => e.event && e.event !== '$snapshot')).includes('testsecret'));
       const recapTitle = await page.locator('#recap h1').innerText();
       const replayData = JSON.stringify(matching('$snapshot').flatMap(e => e.properties.$snapshot_data));
       assert.ok(replayData.includes('Challenge a friend'));
@@ -192,11 +209,13 @@ async function run(engine, mode) {
       const guestUpdates = () => matching('$set').filter(e => e.properties.$set?.profile_type === 'guest');
       assert.equal(guestUpdates().length, 1);
       assert.equal(guestUpdates()[0].properties.distinct_id, id);
-      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.goto(server.url, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#recap:visible');
       await page.waitForTimeout(3600);
       assert.ok(matching('game_opened').length >= 2);
       assert.equal(matching('game_opened').at(-1).properties.profile_type, 'guest');
+      assert.equal(matching('game_opened').at(-1).properties.first_source, 'creator');
+      assert.equal(matching('game_opened').at(-1).properties.last_source, 'creator');
       assert.equal(guestUpdates().length, 2);
       assert.equal(matching('guest_profile_created').length, 1);
       assert.ok(matching('game_opened').every(e => e.properties.distinct_id === id));
@@ -204,6 +223,7 @@ async function run(engine, mode) {
       await preferences('#recap', false, false);
       await page.waitForTimeout(500);
       assert.equal(matching('replay_opted_out').length, 1);
+      assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('ph_flopcast_'))), false);
       const before = requests.length;
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#recap:visible');
