@@ -93,7 +93,7 @@ One streamer's link can bring thousands of people in a few minutes, so avoid any
 
 - Every group and every person's friends have a leaderboard in `convex/groups.ts`. Finishing posts your score to each one you're on. Totals are split over 16 rows, so people joining or finishing together rarely wait for each other. A board lists 100 people and gives exact ranks for everyone. There's no limit on friends or group members. One person can be in 30 groups.
 - `guesses:tallyOpen` adds up new guesses for the open dailies every minute. A game's chart reads that total once it has 200 human guesses, and leaves the newest 10 seconds out.
-- New guest profiles are limited to about 1,600 a minute across the site. That's `SIGNUPS` in `convex/social.ts`.
+- New guest profiles are limited to about 9,600 a minute across the site. That's `SIGNUPS` in `convex/social.ts`.
 
 ## Keeping it going
 

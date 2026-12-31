@@ -335,7 +335,7 @@ test('a burst of guests cannot block Google sign-in, and repeated sign-ins are l
   vi.stubEnv('GOOGLE_SIGN_IN','public');
   await t.run(async ctx=>{
     for(const x of await ctx.db.query('signups').collect()) await ctx.db.delete(x._id);
-    for(let shard=0;shard<16;shard++) await ctx.db.insert('signups',{shard,start:Date.now(),count:100});
+    for(let shard=0;shard<16;shard++) await ctx.db.insert('signups',{shard,start:Date.now(),count:600});
   });
   await expect(t.mutation(social.register,{session:'f'.repeat(64),name:'Guest',invite})).rejects.toThrow(/Too many/);
   const connect=(n:number,expected:any)=>g.mutation(social.connect,{...link,session:undefined,invite,expected,

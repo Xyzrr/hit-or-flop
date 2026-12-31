@@ -34,8 +34,8 @@ async function user(ctx: QueryCtx, session: string) {
   check(!me.google || Date.now() - row._creationTime < 30 * 86400000, "Session expired. Please reconnect.");
   return me;
 }
-// About 1,600 a minute.
-const SIGNUP_SHARDS = 16, SIGNUPS = 100;
+// About 9,600 a minute.
+const SIGNUP_SHARDS = 16, SIGNUPS = 600;
 async function create(ctx: MutationCtx, name: string, invite: string, google?: string) {
   // Coarse circuit breaker for bursts of anonymous registrations. A Google account
   // gets only one profile, so a flood of guests can't lock out people signing in.
