@@ -85,7 +85,7 @@ export function revealed(skipped, reduced) {
   track('reveal_viewed', { ...lastResult, skipped, reduced_motion: reduced });
 }
 
-// Creating a guest profile keeps the same opted-in browser identity. Never
+// Creating a guest profile keeps the same browser identity when analytics is enabled. Never
 // use the guest session credential, invite code or display name as an ID.
 export function guestCreated() {
   if (!choice?.analytics || !allowed() || active()) return;
@@ -157,7 +157,7 @@ function stop() {
 
 export function initAnalytics() {
   if (!token) return;
-  choice = blocked() ? null : readConsent();
+  choice = blocked() ? null : readConsent({ initialize: true });
   addEventListener('storage', e => {
     if (e.key === key || e.key === null || e.key === 'flopcastAccount') {
       stop();

@@ -110,7 +110,7 @@ async function run(engine, mode) {
       else await page.goto(server.url + 'privacy');
       await page.waitForSelector('#preferences:visible');
       if (!source) {
-        assert.equal(await page.isChecked('#allowStats'), false);
+        assert.equal(await page.isChecked('#allowStats'), true);
         assert.equal(await page.isChecked('#allowReplay'), true);
       }
       await page.setChecked('#allowStats', stats);
@@ -121,7 +121,7 @@ async function run(engine, mode) {
       await page.waitForSelector('#opening', { state: 'detached' });
       await page.waitForSelector((source || '#legal') + ':visible');
     }
-    if (signal || mode === 'replay') {
+    if (signal || mode === 'funnel') {
       await page.goto(server.url, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#start:visible');
       await page.waitForSelector('#opening', { state: 'detached' });
@@ -130,9 +130,11 @@ async function run(engine, mode) {
         assert.equal(requests.length, 0);
         return;
       }
-      assert.equal(await page.evaluate(() => localStorage.getItem('flopcast.analytics.v1')), null);
+      const defaults = await page.evaluate(() => JSON.parse(localStorage.getItem('flopcast.analytics.v1')));
+      assert.deepEqual(defaults, { analytics: true, replay: true, id: defaults.id });
+      assert.ok(defaults.id);
     } else {
-      await preferences(null, mode === 'funnel' || mode.includes('stats'), mode === 'funnel' || mode.includes('replay'));
+      await preferences(null, mode.includes('stats'), mode.includes('replay'));
       if (mode === 'none') {
         await preferences('#legal', false, false);
         assert.equal(requests.length, 1);
@@ -248,7 +250,13 @@ async function run(engine, mode) {
     await page.waitForSelector('.landed #next');
     await page.click('#revisit');
     await page.evaluate(() => console.info('synthetic-console-check'));
+    // Console events can land in a later replay batch than the first frames.
     await page.waitForTimeout(4800);
+    if (mode.includes('replay')) {
+      for (let i = 0; i < 20 && !events.some(e => e.event === '$snapshot' &&
+        JSON.stringify(e.properties.$snapshot_data).includes('synthetic-console-check')); i++)
+        await page.waitForTimeout(300);
+    }
     const snapshots = events.filter(e => e.event === '$snapshot');
     const data = snapshots.flatMap(e => e.properties.$snapshot_data);
     const frames = data.filter(d => d?.data?.source === 9 && d.data.commands.some(c => c.property === 'drawImage'));
