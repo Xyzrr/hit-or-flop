@@ -21,7 +21,7 @@
 <p>We send your player ID, game IDs and guesses to Convex, our backend provider. We store the first guess for each game under that ID to count guesses once and show comparison charts. Chart requests include the ID so we can exclude your own guess. Public charts show totals and distributions.</p>
 <p>If you suggest a game, we store what you type and whether you said you worked on it, and we may look the game up on Steam. We don’t attach your name, profile or player ID, so please leave out personal details you don’t want us to keep.</p>
 <h2>Optional analytics and session replay</h2>
-<p>Both are off unless you opt in. Change either choice here at any time. Choices are saved separately for guest play and each signed-in account in this browser. We honor Global Privacy Control and Do Not Track.</p>
+<p>Session replay starts automatically when you open the game unless you turn it off here. Gameplay analytics is off until you turn it on. Change either setting and select Save choices. Choices are saved separately for guest play and each signed-in account in this browser. Global Privacy Control and Do Not Track keep both off without changing your saved choices.</p>
 <p>With gameplay analytics enabled, PostHog receives game IDs, guesses, outcomes, interactions, device information and timing so we can understand where players stop, share or return. A random guest ID or a pseudonymous ID derived from your Flopcast account connects visits. Your account ID works across devices where you opt in.</p>
 <p>With session replay enabled, PostHog records game screens including canvases, clicks, scrolling, console messages and request timings to help us debug gameplay. It does not record your microphone or other apps. Visible text, names, group activity, typed entries (even before submission), suggestion text, URLs and invite codes may appear in recordings. Avoid entering private details. Request headers, bodies and cross-origin iframe recording are off. PostHog receives network information such as your IP address when connecting to its US service. See <a href="https://posthog.com/privacy">PostHog’s privacy policy</a>.</p>
 <form id="preferences" hidden>
@@ -30,8 +30,9 @@
   <button>Save choices</button>
   <output role="status"></output>
 </form>
+<script src="/config.js"></script>
 <script type="module" src="/privacy/preferences.js"></script>
-<p>Turning a choice off stops future collection for that choice. It does not delete previous records. For deletion requests contact us before clearing your browser data.</p>
+<p>The first time you turn replay off for this profile in this browser, we send PostHog a tally even if gameplay analytics is off. It includes no player or session ID. Clearing site data resets your choices and this count marker. Turning a choice off stops future collection for that choice. It does not delete previous records. For deletion requests contact us before clearing your browser data.</p>
 <h2>Sharing and friends</h2>
 <p>A result link contains the round or game IDs and your guesses. Anyone with the link can read and forward them, even if you hide guesses on your profile. The standard result link omits your display name.</p>
 <p>When you create a profile, we store its display name, invitation codes, friends, group memberships, sharing choices, and completed Daily lineups, guesses and scores. Groups have names, members and organizers. We count recent actions to limit abuse. Your browser keeps a private session token. The server stores its hash.</p>

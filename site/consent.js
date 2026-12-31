@@ -5,7 +5,12 @@ export const blocked = () => navigator.globalPrivacyControl || navigator.doNotTr
 
 export function readConsent() {
   try {
-    return JSON.parse(localStorage.getItem(preferenceKey()));
+    const raw = localStorage.getItem(preferenceKey());
+    if (raw === null) return { analytics: false, replay: true };
+    const saved = JSON.parse(raw);
+    if (typeof saved?.analytics !== 'boolean' || typeof saved.replay !== 'boolean') return null;
+    if (saved.analytics && !saved.id) return null;
+    return saved;
   } catch {
     return null;
   }

@@ -89,26 +89,60 @@ async function run(engine, mode) {
         body: (await response.text()).replace('const d = new Date();', "const d = new Date('2026-12-29T15:00:00');"),
       });
     });
-    await page.goto(server.url, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#start:visible');
-    await page.waitForSelector('#opening', { state: 'detached' });
-    assert.equal(requests.length, 0);
-    async function preferences(source, stats, replay) {
-      assert.equal(await page.locator('#analyticsChoices, [aria-controls=analyticsChoices]').count(), 0);
-      await page.click(source + ' a[href="/privacy"]');
+    if (mode === 'funnel') await page.emulateMedia({ reducedMotion: 'reduce' });
+    const signal = mode === 'gpc' || mode === 'dnt';
+    if (signal || mode === 'legacy') {
+      await page.addInitScript(mode => {
+        if (mode === 'gpc') Object.defineProperty(navigator, 'globalPrivacyControl', { value: true });
+        if (mode === 'dnt') Object.defineProperty(navigator, 'doNotTrack', { value: '1' });
+        localStorage.setItem('flopcast.analytics.v1', JSON.stringify({ analytics: true, replay: mode !== 'legacy', id: 'old' }));
+      }, mode);
+      await page.goto(server.url + 'privacy');
       await page.waitForSelector('#preferences:visible');
-      if (source === '#legal') assert.ok(!(await page.isChecked('#allowStats')) && !(await page.isChecked('#allowReplay')));
+      assert.equal(await page.isChecked('#allowStats'), !signal);
+      assert.equal(await page.isChecked('#allowReplay'), false);
+      assert.equal(await page.isDisabled('#preferences button'), signal);
+      assert.equal(requests.length, 0);
+      if (!signal) return;
+    }
+    async function preferences(source, stats, replay) {
+      if (source) await page.click(source + ' a[href="/privacy"]');
+      else await page.goto(server.url + 'privacy');
+      await page.waitForSelector('#preferences:visible');
+      if (!source) {
+        assert.equal(await page.isChecked('#allowStats'), false);
+        assert.equal(await page.isChecked('#allowReplay'), true);
+      }
       await page.setChecked('#allowStats', stats);
       await page.setChecked('#allowReplay', replay);
       await page.click('#preferences button');
       await page.waitForSelector('#preferences output:visible');
       await page.click('nav a[href="/"]');
       await page.waitForSelector('#opening', { state: 'detached' });
-      await page.waitForSelector(source + ':visible');
+      await page.waitForSelector((source || '#legal') + ':visible');
+    }
+    if (signal || mode === 'replay') {
+      await page.goto(server.url, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#start:visible');
+      await page.waitForSelector('#opening', { state: 'detached' });
+      if (signal) {
+        await page.waitForTimeout(900);
+        assert.equal(requests.length, 0);
+        return;
+      }
+      assert.equal(await page.evaluate(() => localStorage.getItem('flopcast.analytics.v1')), null);
+    } else {
+      await preferences(null, mode === 'funnel' || mode.includes('stats'), mode === 'funnel' || mode.includes('replay'));
+      if (mode === 'none') {
+        await preferences('#legal', false, false);
+        assert.equal(requests.length, 1);
+        assert.equal(events.length, 1);
+        assert.equal(events[0].event, 'replay_opted_out');
+        assert.deepEqual(events[0].properties, { distinct_id: 'replay-opt-outs', $process_person_profile: false, $geoip_disable: true, $ip: null });
+        requests.length = events.length = 0;
+      }
     }
     if (mode === 'funnel') {
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await preferences('#legal', true, true);
       await page.click('#start');
       for (let i = 0; i < 6; i++) {
         await page.waitForSelector('.reading #sign');
@@ -149,6 +183,7 @@ async function run(engine, mode) {
       assert.equal(matching('round_completed').length, 1);
       await preferences('#recap', false, false);
       await page.waitForTimeout(500);
+      assert.equal(matching('replay_opted_out').length, 1);
       const before = requests.length;
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#recap:visible');
@@ -158,11 +193,14 @@ async function run(engine, mode) {
       await preferences('#recap', true, false);
       await page.waitForTimeout(3600);
       assert.notEqual(matching('game_opened').at(-1).properties.distinct_id, id);
+      await preferences('#recap', false, true);
+      await preferences('#recap', false, false);
+      assert.equal(matching('replay_opted_out').length, 1);
       console.log('Guest return, withdrawal and re-consent passed');
       return;
     }
     if (engine === webkit && mode === 'stats+replay') await page.screenshot({ path: '.preview/analytics-home.png' });
-    await preferences('#legal', mode.includes('stats'), mode.includes('replay'));
+    assert.equal(await page.locator('#analyticsChoices, [aria-controls=analyticsChoices]').count(), 0);
     await page.waitForTimeout(1200);
     await page.click('#start');
     await page.waitForSelector('.reading #sign');
@@ -227,7 +265,7 @@ async function run(engine, mode) {
   }
 }
 try {
-  await run(chromium, 'funnel');
+  for (const mode of ['gpc', 'dnt', 'legacy', 'funnel']) await run(chromium, mode);
   for (const mode of ['none', 'stats+replay']) {
     for (const engine of [chromium, webkit]) await run(engine, mode);
   }

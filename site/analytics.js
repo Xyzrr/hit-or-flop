@@ -1,4 +1,4 @@
-// Optional analytics. No SDK, requests, analytics IDs, or event backlog before consent.
+// Replay and gameplay analytics have independent preferences.
 import { active } from './account.js';
 import { play, total } from './state.js';
 import { preferenceKey, blocked, readConsent } from './consent.js';
@@ -11,7 +11,8 @@ function allowed() {
   return (
     !!(choice?.analytics || choice?.replay) &&
     !blocked() &&
-    stored?.id === choice.id &&
+    !!stored &&
+    stored.id === choice.id &&
     stored.analytics === choice.analytics &&
     stored.replay === choice.replay &&
     preferenceKey() === key
@@ -155,7 +156,8 @@ export function initAnalytics() {
   addEventListener('pageshow', event => {
     if (!event.persisted || allowed()) return;
     stop();
-    if (!blocked() && readConsent()) location.reload();
+    const saved = readConsent();
+    if (!blocked() && (saved?.analytics || saved?.replay)) location.reload();
   });
   document.addEventListener('visibilitychange', tick);
   addEventListener('pagehide', () => {
