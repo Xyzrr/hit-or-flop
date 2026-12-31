@@ -1,3 +1,4 @@
+import { linkCode, clearLink } from './links.js';
 import { modal, enterRound } from './navigation.js';
 import { decodeFree, num } from './rules.js';
 import { $, el } from './dom.js';
@@ -194,7 +195,7 @@ async function loadLineup(apps) {
 }
 
 function clearChallenge() {
-  if (play.challenge) history.replaceState(history.state, '', location.pathname + location.search);
+  if (play.challenge) clearLink('challenge');
   play.challenge = null;
 }
 
@@ -212,9 +213,10 @@ export function enterFree(games, challenge = null) {
 // Explicit challenges take precedence over this tab's ordinary Free play save.
 // Return a notice on failure so boot can still show the Daily.
 export async function restoreFree(screen) {
-  const linked = location.hash.startsWith('#free1-');
+  const code = linkCode('challenge');
+  const linked = code.startsWith('free1-');
   if (!linked && (!screen?.free || screen.apps !== saved.free?.apps.join(','))) return;
-  const challenge = linked ? decodeFree(location.hash) : null;
+  const challenge = linked ? decodeFree(code) : null;
   const apps = linked ? challenge?.apps : saved.free.apps;
   if (apps) {
     const [games] = await Promise.all([loadLineup(apps).catch(() => null), meet(challenge)]);

@@ -1,3 +1,4 @@
+import { linkCode, clearLink } from './links.js';
 import { guestCreated } from './analytics.js';
 import { knowsDemo } from './demoHint.js';
 import { modal, layer, dismissed } from './navigation.js';
@@ -21,7 +22,7 @@ const text = s => el('p', '', s);
 const title = s => el('h2', '', s);
 const invite = () => {
   // Group links end with the code of whoever copied them. Older ones don't.
-  const m = /^#(friend|group)-([a-f0-9]{32})(?:~([a-f0-9]{32}))?$/.exec(location.hash);
+  const m = /^(friend|group)-([a-f0-9]{32})(?:~([a-f0-9]{32}))?$/.exec(linkCode('invite'));
   return m && { kind: m[1], token: m[2], ...m[1] === 'group' && m[3] && { from: m[3] } };
 };
 function error(e) {
@@ -198,7 +199,7 @@ function befriendOption() {
 }
 // Copies a message to paste into a chat. Group invites can also carry the code of whoever copied them.
 function share(data, group) {
-  const link = () => location.origin + '/#' + (!group ? 'friend-' + data.invite : 'group-' + group.invite + (befriending() ? '~' + data.invite : ''));
+  const link = () => location.origin + '/?invite=' + (!group ? 'friend-' + data.invite : 'group-' + group.invite + (befriending() ? '~' + data.invite : ''));
   const message = group ? 'Join my Flopcast group “' + group.name + '” and see who wins each day:' :
     'Add me on Flopcast and we can compare scores every day:';
   return button(group ? 'Copy group invite' : 'Invite friends', async b => {
@@ -257,7 +258,7 @@ async function show(group) {
     if (turn !== view) return;
     const joined = mine && mine.groups.find(g => g.invite === link.token);
     if (joined && !sender) {
-      history.replaceState(history.state,'',location.pathname + location.search);
+      clearLink('invite');
       return show(joined.id);
     }
     if (link && !name) return panel.replaceChildren(title('Invitation expired'),text('Ask for a new link.'));
@@ -349,7 +350,7 @@ function welcome(link, name, sender) {
 const canPlay = () => play.mode === 'home' && !play.free && !completed(saved).some(r => r.day === Data.today());
 async function join(link) {
   const group = await persist(api.join,{ session:session(), ...link }) || undefined;
-  history.replaceState(history.state,'',location.pathname + location.search);
+  clearLink('invite');
   if (group) localStorage.flopcastGroup = group;
   return group;
 }
@@ -796,7 +797,7 @@ export function initSocial() {
     // The invite belongs to the dialog. Going back after joining must not
     // reopen it or leave its token on the home screen.
     const url = location.href;
-    history.replaceState(history.state, '', location.pathname + location.search);
+    clearLink('invite');
     modal(dialog, () => open());
     history.replaceState(history.state, '', url);
     open();

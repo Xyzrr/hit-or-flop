@@ -390,8 +390,11 @@ const stories = [
       const copied = await page.evaluate(() => window.copied);
       assert.equal(await page.evaluate(() => window.shared.text), copied);
       assert.match(copied, /^Flopcast Free play 🎟️\n600\/600 · Oracle/);
-      const hash = new URL(copied.split('\n').at(-1)).hash;
-      assert.deepEqual(decodeFree(hash), { apps: first, guesses: first.map(reviews) });
+      const link = new URL(copied.split('\n').at(-1));
+      assert.equal(link.hash, '');
+      const code = link.searchParams.get('challenge');
+      const challenge = name === 'free' ? link.search : '#' + code;
+      assert.deepEqual(decodeFree(code), { apps: first, guesses: first.map(reviews) });
       await page.click('#again');
       await page.waitForSelector('.reading');
       const state = await save();
@@ -423,7 +426,7 @@ const stories = [
         delete state.challenges;
         localStorage.flopcast = JSON.stringify(state);
       });
-      await page.goto(server.url + hash);
+      await page.goto(server.url + challenge);
       await page.waitForSelector('#home.dare #start');
       assert.equal(await text(page, 'start'), 'Take the dare');
       assert.match(await page.locator('.dareScore').innerText(), /600/);
@@ -455,7 +458,8 @@ const stories = [
       await page.click('#daily');
       assert.equal(await text(page, 'start'), 'Keep going');
       assert.equal(new URL(page.url()).hash, '');
-      await page.goto(server.url + hash.replace(first[0], '999999999'));
+      assert.equal(new URL(page.url()).searchParams.has('challenge'), false);
+      await page.goto(server.url + challenge.replace(first[0], '999999999'));
       await page.waitForSelector('#home [role=alert]');
       assert.equal(await text(page, 'start'), 'Keep going');
     },
@@ -606,12 +610,12 @@ const stories = [
       await page.click('#copyResult');
       const dare = await page.evaluate(() => window.copied);
       assert.ok(dare.startsWith(`Flopcast #1 🎟️\n${TOTAL}/600 · Trendspotter\n`));
-      assert.match(dare, /day=2026-12-29#dare-1-[a-z0-9]+$/);
+      assert.match(dare, /day=2026-12-29&challenge=dare-1-[a-z0-9]+$/);
       await page.click('#shareResult');
       await page.click('#closeChallenge');
       assert.equal(await page.evaluate(() => window.shared.text), dare);
       // Reading the link back gives the same guesses.
-      const read = await page.evaluate(async hash => (await import('/rules.js')).decode(hash), dare.match(/#dare-\S+/)[0]);
+      const read = await page.evaluate(async hash => (await import('/rules.js')).decode(hash), dare.match(/&challenge=(dare-\S+)/)[1]);
       assert.deepEqual(read, { day: 1, name: '', guesses: GUESSES });
       assert.deepEqual(
         server.saved.map(x => x.reviews),
@@ -636,7 +640,7 @@ const stories = [
       const saved = JSON.parse(await page.evaluate(() => localStorage.flopcast));
       assert.deepEqual([saved.day, saved.g, saved.streak, saved.unsent], ['2026-12-30', [], 1, []]);
       // Yesterday's link restores the duel without changing today's score.
-      await page.goto(server.url + '?day=2026-12-29' + dare.match(/#dare-\S+/)[0]);
+      await page.goto(server.url + new URL(dare.split('\n').at(-1)).search);
       await page.waitForSelector('.recapping #keepPlaying');
       assert.match(await text(page, 'recap'), /A dead heat/);
       await page.click('#keepPlaying');
@@ -702,7 +706,7 @@ const stories = [
       await page.click('#challengeFriend');
       await page.click('#shareResult');
       await page.click('#closeChallenge');
-      assert.match(await page.evaluate(() => window.copied), /#dare-1-/);
+      assert.match(await page.evaluate(() => window.copied), /&challenge=dare-1-/);
       // A legacy link without a date only works on its original day.
       await page.evaluate(() => {
         localStorage.clear();

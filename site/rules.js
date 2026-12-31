@@ -99,7 +99,7 @@ export function decode(hash) {
 }
 
 // Free play has no day identifier. Carry the ordered Steam app IDs in the
-// fragment so a challenge never depends on random draws or filter settings.
+// link so a challenge never depends on random draws or filter settings.
 export const encodeFree = (apps, guesses, name) => `free1-${apps.join('.')}-${packGuesses(guesses)}${packName(name)}`;
 const FREE = new RegExp(`^#?free1-([1-9]\\d{0,9}(?:\\.[1-9]\\d{0,9}){5})-([a-z0-9]{1,24})${NAME}((?:~g?[a-f0-9]{32}){0,2})$`);
 export function decodeFree(hash) {

@@ -165,8 +165,8 @@ function sharing(g, o, sum) {
   share.id = 'shareResult';
   const grid = o.map(x => x.jackpot ? '⭐' : TIERS[x.tier][3]).join('');
   const url = name => play.free
-    ? `${PAGE}#${encodeFree(play.games.map(game => game.id), g, name)}`
-    : `${PAGE}?day=${play.day.day}#${encode(play.day.number, g, name)}`;
+    ? `${PAGE}?challenge=${encodeURIComponent(encodeFree(play.games.map(game => game.id), g, name))}`
+    : `${PAGE}?day=${play.day.day}&challenge=${encodeURIComponent(encode(play.day.number, g, name))}`;
   const title = play.free ? 'Free play' : '#' + play.day.number;
   const text = `Flopcast ${title} 🎟️\n${sum}/600 · ${roundTitle(sum)}\n${grid}\n`;
   const preview = el('p', 'note');

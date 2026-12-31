@@ -1,3 +1,4 @@
+import { linkCode } from './links.js';
 import { initNavigation, enterRound, exitRound, dismissed } from './navigation.js';
 import { initAnalytics } from './analytics.js';
 import { recap } from './recap.js';
@@ -140,7 +141,7 @@ async function boot() {
   b.hidden = true;
   layout();
   fullHouse();
-  const dare = decode(location.hash);
+  const dare = decode(linkCode('challenge'));
   try {
     const [{ day, archived }] = await Promise.all([loadDaily(dare), meet(dare)]);
     setDaily(day, archived);
@@ -204,10 +205,10 @@ Promise.all([boot(), fonts]).then(() => {
 // different lineups. Never apply a rival to a previously loaded round.
 addEventListener('hashchange', async e => {
   if ([e.oldURL, e.newURL].some(url => new URL(url).hash.startsWith('#free1-'))) return location.reload();
-  const dare = decode(location.hash);
+  const dare = decode(linkCode('challenge'));
   if (play.day && dare) {
     await meet(dare);
-    if (decode(location.hash)?.guesses.join() !== dare.guesses.join()) return;
+    if (decode(linkCode('challenge'))?.guesses.join() !== dare.guesses.join()) return;
     leaveFree();
     play.dailyRival = dare.day === play.day.number ? dare : null;
     home();
