@@ -1693,3 +1693,44 @@ body:not(.recapping) #results { display: none; }
   box-shadow: 0 0 0 2px var(--cream);
 }
 .standing { color: var(--actual); font-weight: 800; margin-bottom: 16px; }
+
+/* A margin note beside the Steam button. The transparent ring leaves the link clickable. */
+.demoHint {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  transform: translateY(-50%);
+  color: var(--sun);
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.demoHint span, .demoHint svg {
+  position: absolute;
+  top: 50%;
+  filter: drop-shadow(0 1px 2px #142116);
+}
+.demoHint span {
+  right: calc(100% + 65px);
+  width: 164px;
+  font: 700 16px/1.13 Kalam, 'Segoe Print', 'Bradley Hand', cursive;
+  text-align: center;
+  transform: translateY(-50%) rotate(-4deg);
+}
+.demoHint svg {
+  right: calc(100% + 9px);
+  width: 55px;
+  transform: translateY(-48%);
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  fill: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .demoHint { animation: demoPulse .8s ease-out 2, demoFade 4.5s both; }
+  .demoHint path { animation: demoDraw .42s ease-out both; }
+}
+@keyframes demoPulse { 50% { outline-offset: 6px; box-shadow: 0 0 18px #ffd96899; } }
+@keyframes demoFade { 0%, 100% { opacity: 0; } 5%, 91% { opacity: 1; } }
+@keyframes demoDraw { from { stroke-dasharray: 0 120; } to { stroke-dasharray: 120 120; } }

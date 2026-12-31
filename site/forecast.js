@@ -1,4 +1,5 @@
 import { modal } from './navigation.js';
+import { suggestDemo } from './demoHint.js';
 import { viewGame } from './analytics.js';
 import { forecastDigits } from './format.js';
 import { World } from './world/world.js';
@@ -160,12 +161,15 @@ for (const [id, d] of [
   };
   g.onpointerup = () => {
     if (drag && !drag.moved && play.guess == null) aim(300);
+    if (drag?.moved) void suggestDemo();
     drag = null;
   };
   g.onpointercancel = () => (drag = null);
 }
 
 $('sign').onclick = exact;
+$('range').onchange = suggestDemo;
+$('range').onkeyup = e => { if (e.key.startsWith('Arrow')) void suggestDemo(); };
 $('range').oninput = e => aim(STOPS[+e.target.value]);
 
 export function exact() {

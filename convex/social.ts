@@ -365,10 +365,20 @@ export const account = query({
       friends: await friendCount(ctx, guest._id) - +await isFriend(ctx, guest._id, existing._id), groups: guest.groups.length } };
   },
 });
+// Claim once across all devices, including simultaneous slider gestures.
+export const claimDemoHint = mutation({
+  args: auth,
+  handler: async (ctx, { session }) => {
+    const me = await user(ctx, session);
+    if (me.demoKnown) return false;
+    await ctx.db.patch(me._id, { demoKnown: true });
+    return true;
+  },
+});
 export const connect = mutation({
   args: { session: v.optional(v.string()), next: v.string(), invite: v.string(), name: v.string(),
-    expected: v.union(v.id("profiles"), v.null()), choice: v.union(v.literal("link"), v.literal("separate"), v.literal("import"), v.literal("merge")) },
-  handler: async (ctx, { session, next, invite, name, expected, choice }) => {
+    demoKnown: v.optional(v.boolean()), expected: v.union(v.id("profiles"), v.null()), choice: v.union(v.literal("link"), v.literal("separate"), v.literal("import"), v.literal("merge")) },
+  handler: async (ctx, { session, next, invite, name, expected, choice, demoKnown }) => {
     const { google, existing } = await googleAccount(ctx);
     check((existing?._id ?? null) === expected, "Account changed. Review your choice again.");
     check(!await sessionRow(ctx, next), "Please sign in again.");
@@ -388,6 +398,7 @@ export const connect = mutation({
       await ctx.db.delete((await sessionRow(ctx, session!))!._id);
     }
     profile ??= await create(ctx, name, invite, google);
+    if (demoKnown && (!existing || choice !== "separate")) await ctx.db.patch(profile, { demoKnown: true });
     await limit(ctx, (await ctx.db.get(profile))!);
     await ctx.db.insert("sessions", { digest: await digest(next), profile });
     return profile;

@@ -6,7 +6,7 @@ const board = v.union(v.id("clubs"), v.id("profiles"));
 // Everything is keyed by Steam app id, so re-importing the games never breaks saved guesses.
 export default defineSchema({
   profiles: defineTable({
-    name: v.string(), invite: v.string(), google: v.optional(v.string()), share: v.boolean(),
+    name: v.string(), invite: v.string(), google: v.optional(v.string()), share: v.boolean(), demoKnown: v.optional(v.boolean()),
     burst: v.optional(v.object({ start: v.number(), count: v.number() })),
     groups: v.array(v.id("clubs")),
   }).index("invite", ["invite"]).index("google", ["google"]),

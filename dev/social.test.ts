@@ -373,3 +373,15 @@ test('Free play shares deal order across account sessions without reviving stale
   await t.mutation(social.logout, { session: phone });
   await expect(sync(phone)).rejects.toThrow(/Session expired/);
 });
+
+test('demo hint is claimed once per account and follows a linked guest', async () => {
+  const t = await fixture();
+  const signed = t.withIdentity(identity);
+  await signed.mutation(social.connect, link);
+  const session = link.next;
+  expect(await t.mutation(social.claimDemoHint,{session})).toBe(true);
+  expect(await t.mutation(social.claimDemoHint,{session})).toBe(false);
+  const other = await fixture();
+  await other.withIdentity(identity).mutation(social.connect,{...link,demoKnown:true});
+  expect(await other.mutation(social.claimDemoHint,{session})).toBe(false);
+});

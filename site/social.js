@@ -1,3 +1,4 @@
+import { knowsDemo } from './demoHint.js';
 import { modal, layer, dismissed } from './navigation.js';
 import { TIERS } from './rules.js';
 import { $, el } from './dom.js';
@@ -639,7 +640,7 @@ async function review(credential, field) {
     store();
     let id;
     try {
-      id = await verified.mutation(api.connect,{session:guest,next,invite:token(),name,expected:existing?.id ?? null,choice});
+      id = await verified.mutation(api.connect,{session:guest,next,invite:token(),name,expected:existing?.id ?? null,choice,demoKnown:knowsDemo()});
     } catch (e) {
       retrySignIn();
       throw e;
