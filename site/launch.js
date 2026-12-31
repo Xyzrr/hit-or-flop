@@ -1,5 +1,5 @@
 import { guessed } from './analytics.js';
-import { languageGroups } from './languages.js';
+import { arrivalGroups } from './languages.js';
 import { setMarquee, lightMarquee, showCount, showLiked } from './marquee.js';
 import { dayNumber, isDone, play, resultMood, roundIsCurrent, saveRound, saved, screenLight, sendGuesses, setMode, store } from './state.js';
 import { $, bodyClass, calm, view, wait } from './dom.js';
@@ -15,7 +15,7 @@ import { Effects } from './world/effects.js';
 function prepareResult() {
   play.page.stop();
   play.outcome = outcome(play.guess, play.game.count);
-  scene.groups = languageGroups(play.game.facts?.langs, play.outcome.count);
+  scene.groups = arrivalGroups(play.game.facts, beats(play.game, play.outcome.count));
   scene.arrivals = new Float64Array(play.outcome.count);
 }
 

@@ -116,7 +116,7 @@ export const Data = (() => {
         play: Number.isFinite(play) && play >= 0 ? play : null,
         week: percentage(week) ? week : null,
         now: count(now) ? now : null,
-        langs, languageSample, languageTotal, guesses: histogram, history: p.history,
+        langs, languageSample, languageTotal, languageWindow: p.answer.languageWindow, guesses: histogram, history: p.history,
       },
     };
   }

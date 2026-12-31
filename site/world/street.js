@@ -125,7 +125,7 @@ export function walkers(t, door, over, chairs) {
     }
   }
   if (gpu) Crowd.flush(w, ctx.getTransform());
-  for (const f of flags) flag(t, f.x, f.y, w, f.group, scene.groups.indexOf(f.group));
+  for (const f of flags) flag(t, f.x, f.y, w, f.group, f.group.lane ?? scene.groups.indexOf(f.group));
 }
 
 export function drawStreet(t, door, over) {

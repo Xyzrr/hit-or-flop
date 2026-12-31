@@ -1,6 +1,11 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+export const languageWindow = v.object({
+  from: v.string(), by: v.union(v.literal("week"), v.literal("month")),
+  first: v.array(v.object({ name: v.string(), count: v.number() })),
+});
+
 const board = v.union(v.id("clubs"), v.id("profiles"));
 
 // Everything is keyed by Steam app id, so re-importing the games never breaks saved guesses.
@@ -94,6 +99,7 @@ export default defineSchema({
   // Sent with the page. The site shows it once you've guessed.
   answers: defineTable({
     app: v.string(), n: v.number(), pct: v.union(v.null(), v.number()), after: v.string(),
+    languageWindow: v.optional(languageWindow),
     languageTotal: v.optional(v.number()), lifetimeDue: v.optional(v.number()),
     languageSample: v.optional(v.number()), languageDue: v.optional(v.number()),
     langs: v.array(v.object({ name: v.string(), share: v.number() })),
