@@ -1,11 +1,11 @@
 import { $, el } from './dom.js';
-import { firstWeekShare, MONTHS, periodDate } from './history.js';
+import { MONTHS, periodDate } from './history.js';
 import { languageGroups } from './languages.js';
 import { num } from './rules.js';
 
 // Shared by the live result and the six-game recap.
 export function showFacts(game, history, target = $) {
-  showStats(game, history, target('stats'));
+  showStats(game, target('stats'));
   showLanguages(game.facts ?? {}, target('languages'));
   showHistory(history, target('past'));
 }
@@ -48,17 +48,15 @@ function short(value) {
 const range = (low, high, unit = '') => `~${unit}${short(low)}–${unit}${short(high)}`;
 
 // Estimate 30–50 sales per review at 60% of full price, before Steam's cut.
-function showStats(game, history, container) {
+function showStats(game, container) {
   const { count, priceUSD } = game;
   const { play, now, playSample, playersAt } = game.facts ?? {};
-  const week = firstWeekShare(game, history);
   const estimates = [], activity = [];
   if (count) {
     estimates.push([range(count * 30, count * 50), 'copies sold']);
     if (priceUSD) estimates.push([range(count * 18 * priceUSD, count * 30 * priceUSD, '$'), 'revenue']);
   }
-  if (week != null) activity.push([week + '%', 'in week one']);
-  if (play != null && playSample >= 3) activity.push([play < 1 ? Math.round(play * 60) + ' min' : play + ' hrs', 'median playtime · ' + playSample + ' reviewers']);
+  if (play != null && playSample >= 3) activity.push([play < 1 ? Math.round(play * 60) + ' min' : play + ' hrs', 'median playtime (' + playSample + ' reviewers)']);
   const age = Date.now() - playersAt;
   if (now != null && age >= 0 && age < 36 * 3600000) {
     const when = age < 60000 ? 'just now' : age < 3600000 ? Math.floor(age / 60000) + 'm ago' : Math.floor(age / 3600000) + 'h ago';

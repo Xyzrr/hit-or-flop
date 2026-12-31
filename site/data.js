@@ -80,7 +80,7 @@ export const Data = (() => {
       server.query(api.guesses.histogram, { app: g.app, player: me }).catch(() => null), // the game works without the chart
     ]);
     if (!p?.answer) throw new Error('No page or answer for ' + g.app);
-    const { n, pct, play, week, now, languageSample, languageTotal } = p.answer;
+    const { n, pct, play, now, languageSample, languageTotal } = p.answer;
     const langs = Array.isArray(p.answer.langs) ? p.answer.langs.filter(row =>
       typeof row?.name === 'string' && percentage(row.share) && row.share > 0) : [];
     const histogram = Array.isArray(guesses?.bars) && guesses.bars.every(count) &&
@@ -115,7 +115,6 @@ export const Data = (() => {
         pct: percentage(pct) ? pct : null,
         play: p.answer.playSample >= 3 && Number.isFinite(play) && play >= 0 ? play : null,
         playSample: p.answer.playSample, playersAt: p.answer.playersAt,
-        week: percentage(week) ? week : null,
         now: count(now) ? now : null,
         langs, languageSample, languageTotal, languageWindow: p.answer.languageWindow, guesses: histogram, history: p.history,
       },

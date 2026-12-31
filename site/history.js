@@ -33,15 +33,6 @@ export function recentReviews(history, count) {
   return { n, pct, from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
 }
 
-// Only infer a first-week share if the weekly series begins on release day.
-export function firstWeekShare(game, history) {
-  if (game.facts?.week != null) return game.facts.week;
-  if (history?.by !== 'week' || !game.out) return null;
-  const release = Date.parse(game.out + ' UTC');
-  if (!Number.isFinite(release) || history.from !== new Date(release).toISOString().slice(0, 10)) return null;
-  return Math.round(100 * history.n[0] / history.sum);
-}
-
 // Show the opening period when available, then the total. Steam's history starts when the game could first be played:
 // on release day or a day or two after, or earlier when it began in early access.
 export function beats(g, count) {

@@ -279,7 +279,7 @@ const stories = [
             out: out(i), dev: 'Studio', pub: 'Studio', shots: [], features: [],
             pitch: 'Test', about: 'Test',
             history: { by: 'week', from: '2026-11-29', end: '2026-12-29', up: [6, 6, 6, 6, 1], down: [1, 0, 0, 0, 1] },
-            answer: { n: reviews(args.app), pct: 80, ...(useLifetime ? { languageTotal: 400 } : { languageSample: 4 }), langs: [{ name: 'Korean', share: 75 }, { name: 'English', share: 25 }] } });
+            answer: { n: reviews(args.app), pct: 80, week: 16, ...(useLifetime ? { languageTotal: 400, play: 4.2, playSample: 18, now: 0, playersAt: TODAY.getTime() - 7200000 } : { languageSample: 4 }), langs: [{ name: 'Korean', share: 75 }, { name: 'English', share: 25 }] } });
         }
         await route.continue();
       });
@@ -344,6 +344,13 @@ const stories = [
         if (await text(page, 'count') === '20') assert.ok(await page.isHidden('#recent'));
         else assert.equal(await text(page, 'recent'), 'RECENT: Very Positive (96% of 25)');
         assert.match(await text(page, 'languages'), name === 'free' ? /Lifetime/ : /Latest 4 reviews/);
+        assert.doesNotMatch(await text(page, 'stats'), /week one/i);
+        assert.equal(await page.locator('#stats .activity > div').count(), useLifetime ? 2 : 0);
+        if (useLifetime) {
+          assert.deepEqual(await page.locator('#stats .activity b').allTextContents(), ['4.2 hrs', '0']);
+          assert.equal(await page.locator('#stats .estimates > div').count(), 2);
+        }
+        assert.equal(await page.locator('#verdict .links').evaluate(row => row.scrollWidth <= row.clientWidth), true);
         assert.deepEqual(await page.locator('#past .review-key span').allTextContents(), ['Positive', 'Negative']);
         if (!i) {
           await page.locator('#languages').scrollIntoViewIfNeeded();
@@ -831,7 +838,7 @@ const crowds = [
     await page.waitForFunction(n => document.getElementById('signNum').textContent === n, guess.toLocaleString('en-US'));
     if (guess === 800) await page.evaluate(async () => {
       const { play } = await import('/state.js');
-      Object.assign(play.game.facts, { pct: 97, week: 40, play: 16.7, now: 8 });
+      Object.assign(play.game.facts, { pct: 97, play: 16.7, playSample: 20, now: 8, playersAt: Date.now() });
     });
     await shot('miniature');
     const launch = await page.locator('#go').boundingBox();

@@ -1418,7 +1418,7 @@ body:not(.recapping) #results { display: none; }
 :is(#stats, .detail-stats) {
   container-type: inline-size;
   display: grid;
-  gap: 16px;
+  gap: 12px;
   margin-top: 18px;
   text-align: center;
 }
@@ -1441,10 +1441,7 @@ body:not(.recapping) #results { display: none; }
 :is(#stats, .detail-stats) b {
   display: block;
   align-self: center;
-  font: 400 clamp(13.5px, 4.5cqi, 17px)/1.15 var(--disp);
-}
-:is(#stats, .detail-stats) .estimates b {
-  font-size: clamp(15px, 5cqi, 20px);
+  font: 400 clamp(15px, 5cqi, 20px)/1.15 var(--disp);
 }
 :is(#stats, .detail-stats) span {
   display: block;
@@ -1519,12 +1516,20 @@ body:not(.recapping) #results { display: none; }
 #stats:empty + #past:not(:empty),
 #stats:empty + #past:empty + #languages:not(:empty) {
   border-top: 1px solid #32102a25;
-  padding-top: 18px;
-  margin-top: 12px;
+  padding-top: 14px;
+  margin-top: 20px;
 }
 #stats:empty, .detail-stats:empty, #past:empty { display: none; }
-#past, #languages:not(:empty) { margin-top: 22px; }
-#panel .links { margin-top: 6px; }
+#past, #languages:not(:empty) { margin-top: 16px; }
+#verdict .links {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: clamp(13px, 3.5cqi, 16px);
+  border-top: 1px solid #32102a25;
+  margin-top: 16px;
+  padding-top: 4px;
+}
 @media (max-width: 699px) {
   .landed #panel {
     max-height: min(56vh, max(160px, 100dvh - 284px));
@@ -1685,7 +1690,7 @@ body:not(.recapping) #results { display: none; }
 }
 
 .launching #total { display: none; }
-#comparison { margin-bottom: 18px; line-height: 1.35; text-wrap: balance; font-size: 15px; color: var(--actual); text-align: center; }
+#comparison { margin-bottom: 18px; line-height: 1.35; text-wrap: balance; font-size: 16px; font-weight: 800; color: var(--actual); text-align: center; }
 #comparison span { display: block; margin-top: 4px; font-weight: 800; color: var(--ink); }
 .dailySummary { font-weight: 700; margin: 0 0 12px; }
 

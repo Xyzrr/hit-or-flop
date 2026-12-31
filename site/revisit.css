@@ -1,21 +1,9 @@
 #revisit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  width: fit-content;
-  min-height: 44px;
-  margin: 12px auto 0;
-  padding: 6px 17px;
-  border-radius: 24px;
-  background: #32102a0d;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 700;
-  text-decoration: none;
+  gap: 5px;
+  padding: 0;
+  font-size: inherit;
 }
-#revisit:hover { background: #32102a18; }
-#revisit:active { background: #32102a24; }
+#verdict .links :is(button, a):hover { color: var(--actual); }
 #revisit::before {
   content: '';
   flex: none;
@@ -43,9 +31,10 @@
 }
 @media (max-width: 699px) {
   .revisiting #panel { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
-  .revisiting #panel > :not(#verdict), .revisiting #verdict > :not(#next, #revisit) { display: none; }
+  .revisiting #panel > :not(#verdict), .revisiting #verdict > :not(#next, .links), .revisiting #steam { display: none; }
+  .revisiting #verdict .links { display: contents; }
   .revisiting #verdict { display: flex; align-items: center; gap: 8px; }
-  .revisiting #revisit { order: -1; margin: 0; flex: 1; font-size: 15px; gap: 4px; padding-inline: 5px; }
+  .revisiting #revisit { order: -1; justify-content: center; flex: 1; font-size: 15px; gap: 4px; padding-inline: 5px; }
   .revisiting #next { width: 52%; padding: 0 8px; font-size: 17px; }
 }
 @media (max-width: 359px) {
