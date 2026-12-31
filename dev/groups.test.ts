@@ -143,33 +143,6 @@ test('merging an account moves its place and standing, and an empty group goes a
   });
 });
 
-test('groups and friends from before move over once and keep their order', async () => {
-  const { t, audit } = await world();
-  for (const n of [2, 3, 4]) await t.mutation(social.register, person(n));
-  await t.mutation(social.sync, { session: person(3).session, rounds: [round(100)] });
-  const old = await t.run(async ctx => {
-    const ids = [];
-    for (const n of [3, 2]) ids.push((await ctx.db.query('profiles').withIndex('invite', q => q.eq('invite', person(n).invite)).unique())!._id);
-    const id = await ctx.db.insert('clubs', { name: 'Old', invite: 'd'.repeat(32), owner: ids[0], members: ids });
-    for (const [i, p] of ids.entries()) await ctx.db.patch(p, { groups: [id], friends: [ids[1 - i]] });
-    return id;
-  });
-  // Someone who joins between deploying and moving isn't added twice.
-  await t.mutation(social.join, { session: person(4).session, kind: 'group', token: 'd'.repeat(32) });
-  expect(await t.mutation(internal.groups.migrate, {})).toBe(4);
-  expect(await t.mutation(internal.groups.migrate, {})).toBe(0);
-  await audit();
-  const names = async (group?: typeof old) => (await t.query(social.board, { session: person(2).session, day, group })).rows.map(r => [r.name, r.rank]);
-  expect(await names(old)).toEqual([['Player 3', 1], ['Player 4', null], ['Player 2', null]]);
-  expect(await names()).toEqual([['Player 3', 1], ['Player 2', null]]);
-  await t.mutation(social.manage, { session: person(3).session, change: { leave: old } });
-  await t.run(async ctx => {
-    expect(await ctx.db.query('clubs').filter(q => q.neq(q.field('members'), undefined)).collect()).toEqual([]);
-    expect(await ctx.db.query('profiles').filter(q => q.neq(q.field('friends'), undefined)).collect()).toEqual([]);
-  });
-  await audit();
-});
-
 test('old standings are cleared and today’s are kept', async () => {
   const { t, group, finish, audit } = await world();
   await finish(1, 100);

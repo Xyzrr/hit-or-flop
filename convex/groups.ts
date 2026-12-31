@@ -193,24 +193,3 @@ export const clear = internalMutation({
     return old.length + totals.length;
   },
 });
-
-// Groups and people used to keep these lists in their own row. Run once after deploying this, then remove the old fields.
-export const migrate = internalMutation({
-  args: {},
-  handler: async ctx => {
-    let moved = 0;
-    const move = async (board: BoardId, old: User[]) => {
-      for (const profile of old) if (!await member(ctx, board, profile)) { await enter(ctx, board, profile); moved++; }
-    };
-    for (const x of await ctx.db.query("clubs").collect()) if (x.members) {
-      await move(x._id, x.members);
-      await ctx.db.patch("clubs", x._id, { members: undefined });
-    }
-    for (const x of await ctx.db.query("profiles").collect()) if (x.friends) {
-      await move(x._id, x.friends);
-      await post(ctx, [x._id], x._id);
-      await ctx.db.patch("profiles", x._id, { friends: undefined });
-    }
-    return moved;
-  },
-});

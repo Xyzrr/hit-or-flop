@@ -9,14 +9,12 @@ export default defineSchema({
     name: v.string(), invite: v.string(), google: v.optional(v.string()), share: v.boolean(),
     burst: v.optional(v.object({ start: v.number(), count: v.number() })),
     groups: v.array(v.id("clubs")),
-    friends: v.optional(v.array(v.id("profiles"))), // from before members had it
   }).index("invite", ["invite"]).index("google", ["google"]),
   sessions: defineTable({ digest: v.string(), profile: v.id("profiles") }).index("digest", ["digest"]),
   // Steam IDs in deal order. Keep this out of profiles read by leaderboards.
   freeHistory: defineTable({ profile: v.id("profiles"), seen: v.string() }).index("by_profile", ["profile"]),
   clubs: defineTable({
     name: v.string(), invite: v.string(), owner: v.id("profiles"),
-    members: v.optional(v.array(v.id("profiles"))), // from before members had their own table
   }).index("invite", ["invite"]),
   // groups.ts keeps these three, for groups and for each person's friends. board is the group or the person.
   members: defineTable({ board, profile: v.id("profiles") })
