@@ -160,8 +160,7 @@
 .groupInvite { border-top:1px solid #32102a30; padding-top:8px }
 .groupInvite .withInvite { min-height:44px; font-weight:700; line-height:1.25; overflow-wrap:anywhere }
 .groupInvite .withInvite span { min-width:0 }
-/* What depends on inviting them to the group sits under it. */
-.groupInvite .withInvite:has(.withFriends) { min-height:36px; margin-left:26px; font-weight:500 }
+.groupInvite .withInvite:has(.withFriends) { font-weight:500 }
 .groupInvite select { width:calc(100% - 26px); min-height:44px; margin:0 0 4px 26px; padding:0 10px; border:2px solid #32102a33; border-radius:14px; background:#fffdfa; color:inherit; font:700 16px "Albert Sans",sans-serif }
 
 .createChallengeGroup {
