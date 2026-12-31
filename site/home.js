@@ -55,7 +55,7 @@ export function home(showStart = false) {
   $('hTitle').translate = !!d;
   $('hTitle').textContent = d ? `Can you beat ${nm}?` : 'Flopcast';
   $('hText').textContent = d
-    ? 'Same six Steam games. Can you get closer to their real review counts?'
+    ? 'Same six Steam games. Prove you can spot a hit.'
     : 'Can you tell the Steam hits from the flops?';
   $('start').textContent = isDone() ? 'View results' : guesses.length ? 'Keep going' : d ? 'Take the dare' : 'Start the daily six';
   if (d) {
@@ -66,7 +66,8 @@ export function home(showStart = false) {
     turns.role = 'img';
     turns.ariaLabel = 'Points for each game: ' + d.map(o => o.pts).join(', ');
     turns.append(...d.map(o => {
-      const turn = el('b', '', o.pts);
+      const turn = el('span');
+      turn.title = o.pts + ' / 100';
       turn.dataset.tier = o.tier;
       return turn;
     }));

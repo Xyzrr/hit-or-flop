@@ -407,26 +407,22 @@ details summary {
   color: var(--cream);
 }
 .dareTag {
-  width: max-content;
   margin: 0 0 14px;
-  padding: 5px 14px;
-  border-radius: 20px;
-  background: var(--sun);
-  color: var(--ink);
-  font-weight: 800;
+  color: #f6cbdc;
+  font-size: 15px;
+  font-weight: 700;
+  text-wrap: balance;
 }
 .dareTurns {
   display: flex;
-  gap: 6px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 12px;
 }
-.dareTurns b {
-  width: 46px;
-  line-height: 38px;
-  border-radius: 8px;
+.dareTurns span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
   background: var(--award);
-  color: var(--ink);
-  text-align: center;
 }
 #hText {
   font-size: clamp(18px, 1.6vw, 21px);
@@ -1762,6 +1758,7 @@ body:not(.recapping) #results { display: none; }
 
 /* The challenge replaces the mode picker with a way back to Flopcast. */
 #brand, #you, #opponent, #theirSum,
+#home.dare #legal,
 .home:has(#home.dare) #modes,
 #total[data-duel] #maxScore,
 :is(.reading,.landed):has(#total[data-duel]) #modes { display:none }
@@ -1776,10 +1773,8 @@ body:not(.recapping) #results { display: none; }
   overflow:auto;
   overflow-wrap:anywhere;
 }
-.dareTag { max-width:100%; text-wrap:balance }
 .dareScore { margin-top:14px; font-size:20px; font-weight:700; color:#f6cbdc }
 .dareScore strong { font:40px/1 var(--disp); color:var(--cream) }
-.dareScore + .dareTurns { margin-top:9px }
 #total[data-duel] { white-space:nowrap; max-width:calc(100vw - 80px) }
 #total[data-duel] :is(#you,#theirSum) { display:inline }
 #total[data-duel] #opponent { display:inline-block; max-width:20vw; overflow:hidden; text-overflow:ellipsis; vertical-align:-0.1em; margin-right:4px }
