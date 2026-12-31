@@ -1,3 +1,4 @@
+import { copyPreview } from './copyPreview.js';
 import { modal } from './navigation.js';
 import { suggestGame } from './suggest.js';
 import { track } from './analytics.js';
@@ -126,16 +127,18 @@ export function recap(finished = false) {
   $('sr').textContent = `${sum} points out of 600. ${roundTitle(sum)}.`;
 }
 
-async function copyAndShow(message, preview, sum) {
+async function copyMessage(message, preview, sum) {
   let copied = false;
   try {
     await navigator.clipboard.writeText(message);
     copied = true;
   } catch {} // Show selectable text when clipboard access is unavailable.
-  preview.textContent = message;
-  preview.hidden = false;
+  preview.hidden = copied;
   if (copied) track('result_shared', { method: 'copy', score: sum });
-  else getSelection().selectAllChildren(preview);
+  else {
+    preview.textContent = message;
+    getSelection().selectAllChildren(preview);
+  }
   return copied;
 }
 
@@ -174,6 +177,7 @@ function sharing(g, o, sum) {
     const result = sum === other ? 'We tied' : sum > other ? 'I won' : 'I lost';
     // Reply without forwarding anyone's invitation or display name.
     const message = `Flopcast ${title} 🎟️\n${result}! ${sum}–${other}\n${grid}\n${url()}`;
+    if (!native) copyPreview(reply, () => message);
     let reset;
     reply.onclick = async () => {
       if (native) {
@@ -185,7 +189,7 @@ function sharing(g, o, sum) {
           if (e.name === 'AbortError') return;
         }
       }
-      const copied = await copyAndShow(message, preview, sum);
+      const copied = await copyMessage(message, preview, sum);
       reply.textContent = copied ? 'Copied!' : 'Copy selected text';
       clearTimeout(reset);
       reset = setTimeout(() => { reply.textContent = label; }, 2000);
@@ -197,14 +201,19 @@ function sharing(g, o, sum) {
   }
   const preview = el('p', 'note');
   const create = groupChallenge(box, launch);
-  const option = inviteOption(copy, share, create);
+  const option = inviteOption(copy, share, create, () => refreshPreview());
   const message = () => text + option.line() + url(option.sender()) + option.suffix();
+  const refreshPreview = copyPreview(copy, message);
   preview.hidden = true;
   const status = el('span', 'shareStatus');
   status.role = 'status';
+  let resetCopy;
   copy.onclick = async () => {
-    const copied = await copyAndShow(message(), preview, sum);
-    status.textContent = copied ? 'Challenge copied!' : 'Copy the selected result';
+    const copied = await copyMessage(message(), preview, sum);
+    status.textContent = copied ? '' : 'Copy the selected result';
+    clearTimeout(resetCopy);
+    copy.textContent = copied ? 'Copied!' : 'Copy challenge';
+    resetCopy = setTimeout(() => { copy.textContent = 'Copy challenge'; }, 2000);
   };
   share.onclick = async () => {
     if (navigator.share) {
@@ -218,14 +227,20 @@ function sharing(g, o, sum) {
     }
     copy.click();
   };
-  const resetMessage = () => { preview.hidden = true; status.textContent = ''; };
+  const resetMessage = () => {
+    clearTimeout(resetCopy);
+    copy.textContent = 'Copy challenge';
+    preview.hidden = true;
+    status.textContent = '';
+  };
   launch.onclick = () => {
     track('share_opened', { score: sum });
     resetMessage();
     option.reset();
     actions.append(box);
     modal(box, () => $('challengeFriend').click());
-    if (!copy.disabled) copy.focus();
+    heading.tabIndex = -1;
+    heading.focus();
     option.refresh();
   };
   const header = el('div', 'challengeHead');

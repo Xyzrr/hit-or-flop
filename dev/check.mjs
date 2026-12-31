@@ -700,6 +700,18 @@ const stories = [
       await shot('recap');
       const phone = page.viewportSize().width === 390;
       assert.equal(await page.locator('.shareDuel').innerText(), phone ? 'Share result' : 'Copy result');
+      let before;
+      if (!phone) {
+        await page.hover('.shareDuel');
+        before = await page.locator('#copyPreview').innerText();
+        await shot('preview');
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#copyPreview').count(), 0);
+        await page.mouse.move(0, 0);
+        await page.locator('#keepPlaying').focus();
+        await page.keyboard.press('Shift+Tab');
+        assert.equal(await page.locator('#copyPreview').innerText(), before);
+      }
       await page.click('.shareDuel');
       const reply = await page.evaluate(phone => phone ? window.shared : window.copied, phone);
       assert.ok(reply.includes(`I won! ${FRIEND_TOTAL}–${TOTAL}`));
@@ -717,13 +729,21 @@ const stories = [
         });
         await page.click('.shareDuel');
       } else assert.equal(await page.evaluate(() => window.shared), undefined);
-      assert.equal(await page.locator('.duelFeedback').textContent(), reply);
+      if (!phone) assert.equal(before, reply);
+      assert.equal(await page.locator('#copyPreview').count(), 0);
+      assert.ok(await page.locator('.duelFeedback').isHidden());
       assert.equal(await page.locator('.shareDuel').innerText(), 'Copied!');
       await shot('copied');
       assert.equal(await text(page, 'challengeFriend'), 'Challenge someone else');
       await page.click('#challengeFriend');
+      if (!phone) {
+        await page.hover('#copyResult');
+        before = await page.locator('#copyPreview').innerText();
+        await shot('challenge-preview');
+      }
       await page.click('#copyResult');
-      assert.equal(await page.locator('.dareBox .note').textContent(), await page.evaluate(() => window.copied));
+      if (!phone) assert.equal(before, await page.evaluate(() => window.copied));
+      assert.ok(await page.locator('.dareBox .note').isHidden());
       await page.click('#closeChallenge');
       assert.match(await page.evaluate(() => window.copied), /&challenge=dare-1-/);
       // A legacy link without a date only works on its original day.

@@ -118,7 +118,10 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await a.getByPlaceholder('Group name').evaluate(e=>e===document.activeElement)).toBe(true);
     await a.getByRole('button',{name:'Cancel'}).click();
     await a.getByRole('button',{name:'Invite friends'}).waitFor();
+    await a.getByRole('button',{name:'Invite friends'}).hover();
+    const friendPreview = await a.locator('#copyPreview').innerText();
     await a.getByRole('button',{name:'Invite friends'}).click();
+    expect(await a.evaluate(()=>navigator.clipboard.readText())).toBe(friendPreview);
     const friendMessage = await a.evaluate(()=>navigator.clipboard.readText());
     expect(friendMessage).toMatch(/^Add me on Flopcast and we can compare scores every day:\nhttp.*\/\?invite=friend-[a-f0-9]{32}$/);
     const friendUrl = new URL(friendMessage.split('\n').at(-1)!);
@@ -138,7 +141,10 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await addGroup.innerText()).toBe('+');
     await a.getByText('1 member',{exact:true}).waitFor();
     await a.getByText('Alice (you)').waitFor();
+    await a.getByText('Copy group invite',{exact:true}).hover();
+    const groupPreview = await a.locator('#copyPreview').innerText();
     await a.getByText('Copy group invite',{exact:true}).click();
+    expect(await a.evaluate(()=>navigator.clipboard.readText())).toBe(groupPreview);
     const [message,url]=(await a.evaluate(()=>navigator.clipboard.readText())).split('\n');
     expect(message).toBe('Join my Flopcast group “Cinema” and see who wins each day:');
     expect(url).toMatch(/\/\?invite=group-[a-f0-9]{32}~[a-f0-9]{32}$/);
@@ -272,7 +278,10 @@ test('guest group invite across browsers, promotion and returning to a separate 
     const withGroup=b.getByRole('checkbox',{name:'Invite them to Cinema club'});
     expect(await withGroup.isChecked()).toBe(true);
     expect(await b.locator('.createChallengeGroup,.groupInvite select').evaluateAll(all=>all.filter(e=>e.checkVisibility()).length)).toBe(0);
+    await b.locator('#copyResult').hover();
+    const challengePreview = await b.locator('#copyPreview').innerText();
     await b.locator('#copyResult').click();
+    expect(await b.evaluate(()=>navigator.clipboard.readText())).toBe(challengePreview);
     const copied=()=>b.evaluate(()=>navigator.clipboard.readText());
     const groupMessage=(await copied()).split('\n'), groupChallenge=groupMessage.at(-1)!;
     expect(groupMessage.at(-2)).toBe('Beat me and join “Cinema club”');

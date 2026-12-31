@@ -1,3 +1,4 @@
+import { copyPreview } from './copyPreview.js';
 import { linkCode, clearLink } from './links.js';
 import { guestCreated } from './analytics.js';
 import { knowsDemo } from './demoHint.js';
@@ -202,11 +203,20 @@ function share(data, group) {
   const link = () => location.origin + '/?invite=' + (!group ? 'friend-' + data.invite : 'group-' + group.invite + (befriending() ? '~' + data.invite : ''));
   const message = group ? 'Join my Flopcast group “' + group.name + '” and see who wins each day:' :
     'Add me on Flopcast and we can compare scores every day:';
-  return button(group ? 'Copy group invite' : 'Invite friends', async b => {
-    const url = link();
-    try { await navigator.clipboard.writeText(message + '\n' + url); b.textContent = 'Invite copied!'; }
-    catch { prompt('Copy your invite link',url); }
-  },'primary');
+  const contents = () => message + '\n' + link();
+  let reset, label;
+  const invite = button(group ? 'Copy group invite' : 'Invite friends', async b => {
+    const text = contents();
+    try {
+      await navigator.clipboard.writeText(text);
+      label ??= b.textContent;
+      b.textContent = 'Invite copied!';
+      clearTimeout(reset);
+      reset = setTimeout(() => { b.textContent = label; }, 2000);
+    } catch { prompt('Copy your invitation', text); }
+  }, 'primary');
+  copyPreview(invite, contents);
+  return invite;
 }
 function icon(label, path, action) {
   const b = button('',action,'socialIcon');
@@ -816,7 +826,7 @@ function showActivity(data) {
 }
 
 // A challenge can include a group invite, a friend invite, both, or neither.
-export function inviteOption(copy, share, create) {
+export function inviteOption(copy, share, create, refreshPreview) {
   const label = el('div','inviteOption'), friendRow = el('label','withInvite'), includeFriend = el('input');
   includeFriend.type = 'checkbox';
   includeFriend.id = 'withInvite';
@@ -849,6 +859,7 @@ export function inviteOption(copy, share, create) {
                       : 'Anyone with this link can join and see members’ names and scores.'
       : 'Anyone with this link can see your display name and add you as a friend.';
     if (!form.hidden) field.focus();
+    refreshPreview();
   }
   function reset() {
     const data = boards.get(boardKey());

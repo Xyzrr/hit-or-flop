@@ -1796,6 +1796,24 @@ body:not(.recapping) #results { display: none; }
 #comparison span { overflow-wrap:anywhere }
 .anotherChallenge { grid-column:1/-1; justify-self:center; padding:10px; font-weight:700; text-decoration:underline; text-underline-offset:3px }
 .roundActions .note { white-space:pre-wrap; user-select:text; text-align:left; margin:0 !important }
+.copyPreview {
+  position:fixed;
+  inset:auto;
+  z-index:1000;
+  margin:0;
+  width:min(332px, 100vw - 20px);
+  border:0;
+  border-radius:14px;
+  padding:14px 16px;
+  background:var(--ink);
+  color:var(--cream);
+  box-shadow:0 6px 22px #32102a33;
+  font:500 15px/1.45 "Albert Sans",sans-serif;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  text-align:left;
+  pointer-events:none;
+}
 .duelFeedback { grid-column:1/-1; min-width:0 }
 @media (max-width:699px) {
   .dareTag { margin-bottom:10px }
