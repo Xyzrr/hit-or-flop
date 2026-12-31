@@ -19,7 +19,7 @@ $('start').onclick = async () => {
   if (!play.day) return boot();
   if (newDay()) return;
   Sound.wake();
-  if (play.rival?.club && !isDone()) {
+  if ((play.rival?.club || play.rival?.friend) && !isDone()) {
     const { token } = play;
     $('start').disabled = true;
     const ready = await takeDare(play.rival);
@@ -160,8 +160,13 @@ async function boot() {
   const notice = await restoreFree(screen);
   $('freeplay').disabled = false;
   play.dailyRival = dare?.day === play.day.number ? dare : null;
+  // initNavigation consumes the one-shot continuation from the Google popup.
+  const accepted = history.state?.acceptedDare;
   initNavigation(rememberRound, navigate);
   restoreScreen(screen);
+  // A delayed lookup may reveal another invitation. Only accept what was shown.
+  if (accepted?.url === location.href && play.rival && play.mode === 'home' && !isDone()
+      && (!play.rival.club || accepted.group) && (!play.rival.friend || accepted.friend)) b.click();
   if (notice) {
     const message = el('p', 'note', notice);
     message.role = 'alert';

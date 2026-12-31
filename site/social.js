@@ -280,18 +280,19 @@ async function show(group) {
   if (turn === view) render(data,group);
 }
 
-// Opening Friends without a profile, or taking a dare that joins a group.
-// Signing in reloads the same link, so the dare is still waiting.
+// Opening Friends without a profile, or taking a dare with a social invitation.
+// Carry acceptance through the sign-in reload for this invitation only.
 function start(dare) {
   const field = input('Your display name');
   const signIn = el('div','saveProfile'), guest = el('form','guestProfile');
-  const note = el('p','socialNote',(dare ? 'Group members' : 'Friends') + ' can see your scores.');
+  const note = el('p','socialNote',dare ? dareTerms(dare).textContent : 'Friends can see your scores.');
   const proceed = el('button','primary',dare ? 'Take the dare' : 'Create guest profile');
   const submit = actionHandler(proceed, async () => {
     try { if (!session()) await registerGuest(field.value); }
     catch (e) {
       if (!dare || e.data !== undefined) throw e;
-      delete dare.club; // couldn't connect, so just play
+      delete dare.club;
+      delete dare.friend; // couldn't connect, so just play
     }
     if (!dare) return show();
     dialog.close();
@@ -311,7 +312,7 @@ function start(dare) {
   fallback.type = 'button';
   guest.append(fallback);
   panel.replaceChildren(title(dare ? 'Who’s taking the dare?' : creating ? 'Create a group' : 'Friends'),signIn,guest,note);
-  google(signIn,field).catch(()=>false).then(available=>{
+  google(signIn,field,undefined,dare).catch(()=>false).then(available=>{
     if (!available && fallback.isConnected) fallback.click();
   });
 }
@@ -601,16 +602,16 @@ function openPlayer(id, group, known) {
   }
 }
 
-async function google(container,field,intro = [el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.')]) {
+async function google(container,field,intro = [el('h3','','Save your progress'),text('Keep your friends, groups and Daily scores across devices.')],dare) {
   // Lay everything out first. Only the button itself arrives late, into space kept for it.
   const host = el('div','googleButton');
   container.append(...intro,host);
   try {
-    if (await googleButton(container,host,field)) return true;
+    if (await googleButton(container,host,field,dare)) return true;
     container.remove();
   } catch (e) { container.remove(); throw e; }
 }
-async function googleButton(container,host,field) {
+async function googleButton(container,host,field,dare) {
   const id = await client.query(api.googleClient,{});
   if (!id || !dialog.open) return;
   if (!window.google?.accounts) await new Promise((resolve,reject) => {
@@ -622,14 +623,14 @@ async function googleButton(container,host,field) {
   });
   if (!container.isConnected || !dialog.open) return false;
   window.google.accounts.id.initialize({ client_id:id, ux_mode:'popup', auto_select:false,
-    callback: ({credential}) => review(credential,field).catch(error) });
+    callback: ({credential}) => review(credential,field,dare).catch(error) });
   window.google.accounts.id.renderButton(host,{theme:'outline',size:'large',width:Math.min(380,host.clientWidth)});
   return true;
 }
 
 // Signs straight in unless there's something only the player can answer: a name for a brand new
 // profile, or whether this device's progress belongs in an account that already has its own.
-async function review(credential, field) {
+async function review(credential, field, dare) {
   const turn = ++view;
   panel.replaceChildren(title('Signing in…'));
   $('socialError').textContent = '';
@@ -660,14 +661,19 @@ async function review(credential, field) {
         for (let i=0;i<rounds.length;i+=25)
           skipped.push(...await verified.mutation(api.sync,{session:next,rounds:rounds.slice(i,i+25),importing:true}));
       }
-      const history = await verified.query(api.history,{session:next});
+      const roundsByDay = await verified.query(api.history,{session:next});
       const base = existing ? readSave(localStorage[key]) : saved;
       const local = remember(base.free);
       if (existing && choice !== 'separate') local.push(...remember(saved.free));
       if (local.length) await Data.syncFree(next, { seen: local });
-      localStorage[key] = JSON.stringify(restore(base,history,Data.today()));
+      localStorage[key] = JSON.stringify(restore(base,roundsByDay,Data.today()));
       localStorage.flopcastAccount = JSON.stringify({id,session:next});
       if (skipped.length) alert('These Dailies could not be verified and remain in the guest save: ' + skipped.join(', '));
+      if (dare && dialog.open && play.rival === dare && turn === view) {
+        history.replaceState({...history.state, acceptedDare: {
+          url: location.href, group: !!dare.club, friend: !!dare.friend,
+        }}, '');
+      }
       location.reload();
     }
     async function retry() {
@@ -857,11 +863,18 @@ export async function meetRival(rival) {
   const [name, club, stranger] = await Promise.all([ask('friend',from), ask('group',group,session()), ask('friend',from,session())]);
   // Their current name, over the one in the link.
   if (name) rival.name = name;
-  if (club) rival.club = { name: club, stranger };
+  if (club) rival.club = { name: club };
+  if (stranger) rival.friend = stranger;
 }
-// Taking the dare joins the group.
-export const dareTerms = ({ club }) => el('small','dareTerms',
-  `You’ll join ${club.name}${club.stranger ? ` and be friends with ${club.stranger}` : ''}. Members can see your scores.`);
+export function dareTerms({ club, friend }) {
+  const note = el('small','dareTerms');
+  if (club) {
+    note.append('You’ll join ', el('strong','',club.name), friend ? ` and become friends with ${friend}` : '', '. Members can see your scores.');
+  } else {
+    note.append(`You’ll become friends with ${friend} and compare scores every day.`);
+  }
+  return note;
+}
 // False when someone without a profile first has to sign in or pick a guest name.
 // Trouble connecting never holds up the game: the results offer the group again.
 export async function takeDare(rival) {
@@ -872,8 +885,14 @@ export async function takeDare(rival) {
     start(rival);
     return false;
   }
-  const joining = persist(api.join,{session:session(),kind:'group',token:rival.group,from:rival.invite})
-    .then(joined => { localStorage.flopcastGroup = joined; delete rival.club; }).catch(()=>{});
+  const link = rival.club
+    ? {kind:'group',token:rival.group,from:rival.friend ? rival.invite : undefined}
+    : {kind:'friend',token:rival.invite};
+  const joining = persist(api.join,{session:session(),...link}).then(joined => {
+    if (joined && link.kind === 'group') localStorage.flopcastGroup = joined;
+    delete rival.club;
+    delete rival.friend;
+  }).catch(()=>{});
   await Promise.race([joining, new Promise(done => setTimeout(done, 2500))]);
   return true;
 }

@@ -128,7 +128,7 @@ export function recap(finished = false) {
 
 function sharing(g, o, sum) {
   const actions = el('div', 'roundActions');
-  const launch = el('button', 'go', 'Challenge a friend');
+  const launch = el('button', 'go', play.rival ? 'Challenge someone else' : 'Challenge a friend');
   launch.id = 'challengeFriend';
   launch.setAttribute('aria-haspopup', 'dialog');
   const box = el('dialog', 'dareBox');
@@ -140,6 +140,24 @@ function sharing(g, o, sum) {
   box.setAttribute('aria-labelledby', heading.id);
   close.onclick = () => box.close();
   actions.append(launch, keepPlaying());
+  if (play.rival) {
+    const reply = el('button', 'shareDuel', 'Share head-to-head result');
+    const feedback = el('small', 'duelFeedback');
+    feedback.role = 'status';
+    const other = points(outcomes(play.rival.guesses));
+    const result = sum === other ? 'We tied' : sum > other ? 'I won' : 'I lost';
+    reply.onclick = async () => {
+      // Reply to the chat without forwarding anyone’s invitation or name.
+      const text = `Flopcast ${title} 🎟️\n${result}! ${sum}–${other}\n${grid}\nCan you beat me? ${url()}`;
+      if (navigator.share) {
+        try { await navigator.share({ text }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+      }
+      try { await navigator.clipboard.writeText(text); feedback.textContent = 'Result copied'; }
+      catch { feedback.textContent = text; getSelection().selectAllChildren(feedback); }
+    };
+    actions.append(reply, feedback);
+  }
   box.onclose = () => box.remove();
   const copy = el('button', 'go', 'Copy result');
   copy.id = 'copyResult';

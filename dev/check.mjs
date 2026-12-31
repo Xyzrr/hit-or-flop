@@ -130,7 +130,13 @@ async function checkSize(size, [type, options]) {
     }
   };
   try {
-    await Promise.all([...stories, ...(quick ? [] : crowds)].map(args => story(...args)));
+    // Keep animation timing meaningful as more crowd sizes are added.
+    // Running every scene at once can starve the jackpot of animation frames.
+    const queue = [...stories, ...(quick ? [] : crowds)];
+    async function worker() {
+      while (queue.length) await story(...queue.shift());
+    }
+    await Promise.all(Array.from({ length: 8 }, worker));
   } finally {
     await browser.close();
   }
@@ -420,7 +426,7 @@ const stories = [
       await page.goto(server.url + hash);
       await page.waitForSelector('#home.dare #start');
       assert.equal(await text(page, 'start'), 'Take the dare');
-      assert.match(await text(page, 'hTitle'), /600/);
+      assert.match(await page.locator('.dareScore').innerText(), /600/);
       await page.click('#start');
       await page.goBack();
       await page.waitForSelector('.home #home.dare #start');
@@ -658,13 +664,21 @@ const stories = [
       const hash = await page.evaluate(async g => '#' + (await import('/rules.js')).encode(1, g, 'Ana'), GUESSES);
       await page.goto(server.url + '?' + hash);
       await ready(page);
-      assert.match(await text(page, 'home'), new RegExp(`Ana scored ${TOTAL}`));
+      assert.equal(await text(page, 'hTitle'), 'Can you beat Ana?');
+      assert.equal(await page.locator('.dareScore').innerText(), `${TOTAL} / 600`);
+      assert.equal(await page.locator('#modes').isVisible(), false);
       await shot('start');
       await page.click('#start');
+      let running = 0;
       for (const [i, guess] of FRIEND.entries()) {
+        await page.waitForSelector('body.reading');
+        assert.equal(await text(page, 'theirSum'), String(running));
+        running += POINTS[i];
         await forecast(page, guess);
         await page.click('#go');
         await landed(page);
+        assert.equal(await text(page, 'theirSum'), String(running));
+        assert.ok((await text(page, 'comparison')).includes('Ana +' + POINTS[i]));
         if (!i) await shot('result');
         if (!i) assert.equal(await page.locator('#comparison b').innerText(), 'You were closer than 75% of players');
         assert.match(await text(page, 'comparison'), /lead|trail|Tied overall/);
@@ -677,6 +691,11 @@ const stories = [
         Object.defineProperty(navigator, 'share', { value: undefined });
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
       });
+      await page.click('.shareDuel');
+      const reply = await page.evaluate(() => window.copied);
+      assert.ok(reply.includes(`I won! ${FRIEND_TOTAL}–${TOTAL}`));
+      assert.doesNotMatch(reply, /Ana|~/);
+      assert.equal(await text(page, 'challengeFriend'), 'Challenge someone else');
       await page.click('#challengeFriend');
       await page.click('#shareResult');
       await page.click('#closeChallenge');

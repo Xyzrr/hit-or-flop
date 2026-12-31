@@ -1,5 +1,5 @@
 import { $, calm, clamp, view } from './dom.js';
-import { play, total } from './state.js';
+import { outcomes, play, points, total } from './state.js';
 import { camera, scene } from './world/canvas.js';
 import { World } from './world/world.js';
 import { height } from './rules.js';
@@ -25,8 +25,8 @@ function cameraFor(mode = play.mode) {
   if (mode === 'home') {
     const n = play.rival ? 1 : 0;
     if (view.phone) {
-      const g = view.height - $('home').offsetHeight - 62,
-        vh = Math.min(g - 96, view.width * 0.95);
+      const g = view.height - $('home').offsetHeight - (n ? 16 : 62),
+        vh = Math.min(g - (n ? 72 : 96), view.width * (n ? 0.62 : 0.95));
       return {
         g,
         lx: view.width + 60,
@@ -241,6 +241,14 @@ World.onpaint = signs;
 
 export function showTotal(v = total(play.mode === 'launch' || play.mode === 'result' ? 1 : 0)) {
   $('sum').textContent = v;
+  const rival = play.rival;
+  $('total').toggleAttribute('data-duel', !!rival);
+  if (rival) {
+    const completed = play.run.i + (play.mode === 'result' ? 1 : 0);
+    const theirScore = points(outcomes(rival.guesses.slice(0, completed)));
+    $('opponent').textContent = rival.name || 'Friend';
+    $('theirSum').textContent = theirScore;
+  }
 }
 
 export const showMuted = () => {

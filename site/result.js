@@ -40,7 +40,8 @@ export function drawChart(o, rv, game = play.game, target = $) {
   if (rank) comparison.append(el('b', '', rank));
   if (rv && play.mode !== 'recap') {
     const lead = total() - points(outcomes(play.rival.guesses.slice(0, play.run.i + 1)));
-    comparison.append(el('span', '', lead === 0 ? 'Tied overall' : `You ${lead > 0 ? 'lead' : 'trail'} by ${Math.abs(lead)}`));
+    const standing = lead === 0 ? 'Tied overall' : `You ${lead > 0 ? 'lead' : 'trail'} by ${Math.abs(lead)}`;
+    comparison.prepend(el('span', '', `You +${o.pts} · ${play.rival.name || 'Friend'} +${rv.pts}`), el('span', '', standing));
   }
   comparison.hidden = !comparison.childElementCount;
   add('u', '', { left: Math.min(a, b) + '%', width: Math.abs(a - b) + '%' });

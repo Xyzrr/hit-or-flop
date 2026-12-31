@@ -47,19 +47,21 @@ export function home(showStart = false) {
   play.outcome = null;
   reset();
   const d = play.rival && outcomes(play.rival.guesses),
-    nm = play.rival?.name || 'A friend';
+    nm = play.rival?.name || 'your friend';
   $('home').classList.toggle('dare', !!d);
   // A challenge opens at night, so it never passes for the ordinary start screen.
   bodyClass.toggle('night', !!d);
-  for (const old of $('home').querySelectorAll('.dareTag,.dareTurns,.dareTerms')) old.remove();
+  for (const old of $('home').querySelectorAll('.dareTag,.dareScore,.dareTurns,.dareTerms')) old.remove();
   $('hTitle').translate = !!d;
-  $('hTitle').textContent = d ? `${nm} scored ${points(d)}.` : 'Flopcast';
+  $('hTitle').textContent = d ? `Can you beat ${nm}?` : 'Flopcast';
   $('hText').textContent = d
-    ? 'Think you’re better at spotting Steam hits? Same six games. Prove it.'
+    ? 'Same six Steam games. Can you get closer to their real review counts?'
     : 'Can you tell the Steam hits from the flops?';
   $('start').textContent = isDone() ? 'View results' : guesses.length ? 'Keep going' : d ? 'Take the dare' : 'Start the daily six';
   if (d) {
     // Their points for each game are the target. Their guesses stay hidden until the results.
+    const score = el('div', 'dareScore');
+    score.append(el('strong', '', points(d)), el('span', '', ' / 600'));
     const turns = el('div', 'dareTurns');
     turns.role = 'img';
     turns.ariaLabel = 'Points for each game: ' + d.map(o => o.pts).join(', ');
@@ -68,9 +70,9 @@ export function home(showStart = false) {
       turn.dataset.tier = o.tier;
       return turn;
     }));
-    $('hTitle').before(el('p', 'dareTag', 'Challenge · ' + (play.free ? 'Free play' : 'Daily #' + play.day.number)));
-    $('hTitle').after(turns);
-    if (play.rival.club && !isDone()) $('start').after(dareTerms(play.rival));
+    $('hTitle').before(el('p', 'dareTag', (play.rival.club?.name || 'Challenge') + ' · ' + (play.free ? 'Free play' : 'Daily #' + play.day.number)));
+    $('hTitle').after(score, turns);
+    if ((play.rival.club || play.rival.friend) && !isDone()) $('start').after(dareTerms(play.rival));
   }
   fullHouse(play.games);
 }

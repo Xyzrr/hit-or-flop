@@ -1759,3 +1759,43 @@ body:not(.recapping) #results { display: none; }
 @keyframes demoPulse { 50% { outline-offset: 6px; box-shadow: 0 0 18px #ffd96899; } }
 @keyframes demoFade { 0%, 100% { opacity: 0; } 5%, 91% { opacity: 1; } }
 @keyframes demoDraw { from { stroke-dasharray: 0 120; } to { stroke-dasharray: 120 120; } }
+
+/* The challenge replaces the mode picker with a way back to Flopcast. */
+#brand, #you, #opponent, #theirSum,
+.home:has(#home.dare) #modes,
+#total[data-duel] #maxScore,
+:is(.reading,.landed):has(#total[data-duel]) #modes { display:none }
+.home:has(#home.dare) #brand {
+  display:block;
+  color:inherit;
+  font:26px/1 var(--disp);
+  text-decoration:none;
+}
+#home.dare {
+  max-height:calc(100dvh - 64px - env(safe-area-inset-top));
+  overflow:auto;
+  overflow-wrap:anywhere;
+}
+.dareTag { max-width:100%; text-wrap:balance }
+.dareScore { margin-top:14px; font-size:20px; font-weight:700; color:#f6cbdc }
+.dareScore strong { font:40px/1 var(--disp); color:var(--cream) }
+.dareScore + .dareTurns { margin-top:9px }
+#total[data-duel] { white-space:nowrap; max-width:calc(100vw - 80px) }
+#total[data-duel] :is(#you,#theirSum) { display:inline }
+#total[data-duel] #opponent { display:inline-block; max-width:20vw; overflow:hidden; text-overflow:ellipsis; vertical-align:-0.1em; margin-right:4px }
+#total[data-duel] #opponent::before { content:' · '; white-space:pre }
+@media (max-width:375px) {
+  #home.dare h1 { font-size:30px }
+}
+#comparison span { overflow-wrap:anywhere }
+.shareDuel,.duelFeedback { grid-column:1/-1; overflow-wrap:anywhere }
+.shareDuel { padding:10px; font-weight:700; text-decoration:underline; text-underline-offset:3px }
+.duelFeedback { white-space:pre-wrap }
+.duelFeedback:empty { display:none }
+@media (max-width:699px) {
+  .dareTag { margin-bottom:10px }
+  .dareScore { margin-top:10px }
+  .dareScore strong { font-size:34px }
+  #total[data-duel] { font-size:15px; line-height:1.2 }
+  #total[data-duel] b { font-size:20px }
+}

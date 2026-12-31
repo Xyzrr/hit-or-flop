@@ -3,7 +3,7 @@ import { suggestDemo } from './demoHint.js';
 import { viewGame } from './analytics.js';
 import { forecastDigits } from './format.js';
 import { World } from './world/world.js';
-import { play, setMode } from './state.js';
+import { outcomes, play, points, setMode } from './state.js';
 import { layout, reset, showTotal } from './layout.js';
 import { SteamPage } from './steam.js';
 import { $, calm, clamp, el } from './dom.js';
@@ -50,6 +50,11 @@ export function readPage() {
   $('revisit').textContent = 'Revisit game info';
   $('revisit').setAttribute('aria-expanded', 'false');
   $('tab').textContent = `${i + 1} of 6`;
+  if (play.rival && i === 5) {
+    const needed = points(outcomes(play.rival.guesses)) - points(outcomes(play.run.g.slice(0, i))) + 1;
+    if (needed > 0 && needed <= 100) $('tab').textContent += ` · ${needed} to win`;
+    if (needed === 101) $('tab').textContent += ' · 100 to tie';
+  }
   $('commit').className = '';
   $('sign').className = 'ask';
   $('signNum').textContent = 'How many';

@@ -17,6 +17,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
   const t = convexTest(schema,modules);
   const signed = t.withIdentity({issuer:'https://accounts.google.com',subject:'test-user',email:'player@example.com',emailVerified:true});
   const second = t.withIdentity({issuer:'https://accounts.google.com',subject:'second-user',email:'second@example.com',emailVerified:true});
+  const third = t.withIdentity({issuer:'https://accounts.google.com',subject:'third-user',email:'third@example.com',emailVerified:true});
   const browser = await chromium.launch();
   const server = await start({port:0,exact:true});
   try {
@@ -42,7 +43,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
           return route.fulfill({json:{status:'success',value,logLines:[]}});
         }
         const fn=path.split(':')[1];
-        const db=({'Bearer fixture':signed,'Bearer second':second} as any)[req.headers().authorization] ?? t;
+        const db=({'Bearer fixture':signed,'Bearer second':second,'Bearer third':third} as any)[req.headers().authorization] ?? t;
         const value=await db[req.url().endsWith('/mutation')?'mutation':'query'](api.social[fn],args[0]);
         return route.fulfill({json:{status:'success',value:value??null,logLines:[]}});
       });
@@ -459,8 +460,8 @@ test('guest group invite across browsers, promotion and returning to a separate 
     // Someone new taking the dare signs in or picks a guest name, joins its group and plays straight away.
     const dare=new URL(groupChallenge).search+new URL(groupChallenge).hash;
     const mia=await visit('', dare, false);
-    await mia.getByText(/^You’ll join Cinema club and be friends with .+\. Members can see your scores\.$/).waitFor();
-    expect(await mia.locator('#hTitle').innerText()).toMatch(/^Robin scored/);
+    await mia.locator('.dareTerms').filter({hasText:'You’ll join Cinema club and become friends with Robin'}).waitFor();
+    expect(await mia.locator('#hTitle').innerText()).toBe('Can you beat Robin?');
     await mia.locator('#start').click();
     await mia.getByRole('heading',{name:'Who’s taking the dare?'}).waitFor();
     // Signing in with an account comes back to the same dare. This one has already played today, so it gets the head-to-head.
@@ -480,6 +481,22 @@ test('guest group invite across browsers, promotion and returning to a separate 
       expect(mine.groups).toHaveLength(1);
     });
     await mia.close();
+    // Accepting just a friend invite through Google resumes the same six without another Start.
+    const friendDare = dare.replace(/~g[0-9a-f]{32}/, '');
+    const pat = await visit('', friendDare, false);
+    await pat.evaluate(()=>{ (window as any).credential='third'; });
+    await pat.locator('.dareTerms').filter({hasText:'become friends with Robin'}).waitFor();
+    await pat.locator('#start').click();
+    await pat.getByText('Mock Google').click();
+    await pat.getByPlaceholder('Your display name').fill('Pat');
+    await pat.getByRole('button',{name:'Continue',exact:true}).click();
+    await pat.locator('body.reading').waitFor();
+    expect(new URL(pat.url()).hash).toBe(new URL(groupChallenge).hash.replace(/~g[0-9a-f]{32}/, ''));
+    const session = await pat.evaluate(()=>JSON.parse(localStorage.flopcastAccount).session);
+    const board = await t.query(api.social.board,{session,day});
+    expect(board.groups).toHaveLength(0);
+    expect(board.rows.some(row=>row.name==='Robin')).toBe(true);
+    await pat.close();
     // Joining from an invitation without the friend part makes no friends.
     const lou=await visit('', '', false);
     await lou.locator('#start').waitFor();
