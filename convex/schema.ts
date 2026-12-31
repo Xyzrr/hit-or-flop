@@ -103,8 +103,10 @@ export default defineSchema({
     languageTotal: v.optional(v.number()), lifetimeDue: v.optional(v.number()),
     languageSample: v.optional(v.number()), languageDue: v.optional(v.number()),
     langs: v.array(v.object({ name: v.string(), share: v.number() })),
+    activityDue: v.optional(v.number()), playersAt: v.optional(v.number()),
+    playAt: v.optional(v.number()), playSample: v.optional(v.number()),
     play: v.union(v.null(), v.number()), week: v.union(v.null(), v.number()), now: v.union(v.null(), v.number()),
-  }).index("by_app", ["app"]).index("by_lifetimeDue", ["lifetimeDue"]),
+  }).index("by_app", ["app"]).index("by_lifetimeDue", ["lifetimeDue"]).index("by_activityDue", ["activityDue"]),
 
   // Steam's own review history: new reviews, positive and negative, for each week or month since the first one.
   // Not every game has one yet. The totals can be a few reviews off answers.n, which is the count that's scored.

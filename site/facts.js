@@ -50,7 +50,7 @@ const range = (low, high, unit = '') => `~${unit}${short(low)}–${unit}${short(
 // Estimate 30–50 sales per review at 60% of full price, before Steam's cut.
 function showStats(game, history, container) {
   const { count, priceUSD } = game;
-  const { play, now } = game.facts ?? {};
+  const { play, now, playSample, playersAt } = game.facts ?? {};
   const week = firstWeekShare(game, history);
   const estimates = [], activity = [];
   if (count) {
@@ -58,8 +58,12 @@ function showStats(game, history, container) {
     if (priceUSD) estimates.push([range(count * 18 * priceUSD, count * 30 * priceUSD, '$'), 'revenue']);
   }
   if (week != null) activity.push([week + '%', 'in week one']);
-  if (play != null) activity.push([play < 1 ? Math.round(play * 60) + ' min' : play + ' hrs', 'typical playtime']);
-  if (now != null) activity.push([num(now), 'playing now']);
+  if (play != null && playSample >= 3) activity.push([play < 1 ? Math.round(play * 60) + ' min' : play + ' hrs', 'median playtime · ' + playSample + ' reviewers']);
+  const age = Date.now() - playersAt;
+  if (now != null && age >= 0 && age < 36 * 3600000) {
+    const when = age < 60000 ? 'just now' : age < 3600000 ? Math.floor(age / 60000) + 'm ago' : Math.floor(age / 3600000) + 'h ago';
+    activity.push([num(now), 'playing · ' + when]);
+  }
 
   container.replaceChildren();
   for (const [items, name] of [[estimates, 'estimates'], [activity, 'activity']]) {

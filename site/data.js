@@ -113,7 +113,8 @@ export const Data = (() => {
       poster: p.poster,
       facts: {
         pct: percentage(pct) ? pct : null,
-        play: Number.isFinite(play) && play >= 0 ? play : null,
+        play: p.answer.playSample >= 3 && Number.isFinite(play) && play >= 0 ? play : null,
+        playSample: p.answer.playSample, playersAt: p.answer.playersAt,
         week: percentage(week) ? week : null,
         now: count(now) ? now : null,
         langs, languageSample, languageTotal, languageWindow: p.answer.languageWindow, guesses: histogram, history: p.history,

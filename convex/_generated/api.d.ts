@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as activity from "../activity.js";
 import type * as catalog from "../catalog.js";
 import type * as crons from "../crons.js";
 import type * as daily from "../daily.js";
@@ -29,6 +30,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  activity: typeof activity;
   catalog: typeof catalog;
   crons: typeof crons;
   daily: typeof daily;

@@ -244,3 +244,11 @@ The build copies the pinned PostHog JS SDK, replay extension and license from th
 The page loads the fonts Yeseva One and Albert Sans from Google Fonts.
 
 Not affiliated with Valve or Steam.
+
+### Steam player counts and playtime
+
+The activity job checks up to 45 due games per minute. A missing due date puts newly imported games and older unprocessed rows first. Player counts are snapshots updated daily. Results show the age of the snapshot and hide counts older than 36 hours. A successful zero is distinct from Steam returning no count.
+
+Every two weeks the job reads up to 100 recent Steam reviews across languages and computes median lifetime playtime among reviewers with reported minutes. It requires three usable observations. Only the median, sample size and check time are saved. Failed requests keep previous measurements and retry in an hour. These updates leave scores, review counts and Daily lineups untouched.
+
+Run `CONVEX_DEPLOYMENT=prod:<deployment> node dev/activity-coverage.mjs` to see aggregate coverage. The attempted count includes games with unavailable data. Incomplete counts attempted games still missing a successful response for one or both endpoints.

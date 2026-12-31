@@ -182,8 +182,16 @@ test('plans days after the last one only when the plan runs short', async () => 
 
 test('leaves out unsafe, skipped and hinting games, and follows the demo rule', async () => {
   const t = open();
-  // Every third game has no demo.
-  await load(t, catalog(12, i => ({ ...i % 3 === 0 && { game: { demo: null } }, ...i % 5 === 0 && { page: { about: LONG + ' Now with free updates!' } } })));
+  // Rotate genres across batches. Otherwise the demo filter leaves all
+  // eligible flops in just two genres, which can both hit the daily cap.
+  const genres = ['Action', 'RPG', 'Puzzle', 'Racing'];
+  await load(t, catalog(12, i => ({
+    ...i % 3 === 0 && { game: { demo: null } },
+    page: {
+      genres: [genres[(i + Math.floor(i / sized.length)) % genres.length]],
+      ...i % 5 === 0 && { about: LONG + ' Now with free updates!' },
+    },
+  })));
   await t.run(async ctx => { await ctx.db.insert('unsafe', { app: '2', why: 'label' }); await ctx.db.insert('skipped', { app: '3', why: 'famous' }); });
   const out = await t.mutation(internal.plan.extend, { ahead: 3 });
   expect(out.added[0]).toBe(iso(NOW)); // nothing was planned, so from today
