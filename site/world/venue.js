@@ -23,7 +23,7 @@ export let venueBox = { x: 0, w: 0, h: 0, top: 0 };
 
 export function drawVenue(t) {
   if (scene.seats == null || camera.vx > view.width * 1.6) return;
-  if (scene.seats === 0) {
+  if (scene.seats < 5) {
     venueBox = drawLot(t);
     return;
   }

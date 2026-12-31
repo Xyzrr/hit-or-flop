@@ -732,6 +732,11 @@ const crowds = [
   [0, 0],
   [0, 1],
   [0, 5000],
+  [1, 1],
+  [2, 1],
+  [3, 6],
+  [4, 2],
+  [5, 4],
 ].map(([guess, count]) => [
   count === 87 ? 'in-area' : guess ? `crowd${guess}` : `lot${count}`,
   async ({ page, server, shot }) => {

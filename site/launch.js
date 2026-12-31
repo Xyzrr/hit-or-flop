@@ -246,7 +246,7 @@ function burst() {
   scene.burstAt = performance.now();
   Sound.burst();
   const b = World.venue();
-  if (scene.seats) {
+  if (scene.seats >= 5) {
     Effects.smoke(b.x + b.w, camera.g - b.h * 0.27, 12, 1);
     Effects.smoke(b.x, camera.g - b.h * 0.27, 12, -1);
   }

@@ -6,17 +6,19 @@ import { height } from '../rules.js';
 
 // The street grid stays attached to the door as the camera pans to the score.
 // Fill outwards from the entrance. A slot belongs to one guest for the whole launch.
-function floor(door, w) {
+function floor(door, w, chairs) {
   const key = [view.width, view.height, w].join('/');
   if (scene.street?.key === key) return scene.street.slots;
   const pitch = w * 0.64, depth = w * 0.5;
-  const slots = [];
+  // With no seats, the first guest stands alone under the billboard.
+  const slots = chairs?.length === 0 ? [{ x: 0, y: 0, order: -1 }] : [];
+  const clearance = chairs ? (chairs[0] ?? 0) + w : 0;
   const rows = Math.max(1, Math.ceil((view.height - camera.g) / depth));
   for (let r = 0; r < rows; r++) {
     const y = r * depth;
     for (let c = -Math.ceil(door / pitch); c <= Math.ceil((view.width - door) / pitch); c++) {
       const x = (c + (r % 2) * 0.5) * pitch;
-      if (scene.seats === 0 && r < 3 && Math.abs(x) < w) continue;
+      if (r < 3 && Math.abs(x) < clearance) continue;
       const jitter = noise(slots.length + 3);
       slots.push({ x: x + (jitter - 0.5) * pitch * 0.3, y: y + jitter * w * 0.08,
         order: Math.hypot(x, y * 2.6) + jitter * w * 0.8 });
@@ -64,7 +66,7 @@ function flag(t, x, y, w, group, lane) {
   ctx.restore();
 }
 
-export function walkers(t, door, over) {
+export function walkers(t, door, over, chairs) {
   const w = scene.size * camera.venueScale, k = scene.walk;
   const gpu = w < 10 && Crowd.on;
   const flags = [], sheets = new Map();
@@ -104,12 +106,13 @@ export function walkers(t, door, over) {
       const d = (u - scene.step) * span;
       if (d <= 0 || d > path) continue;
       const taper = Math.min(1, d / (path * 0.55));
-      person(id, door - d, lane * band * taper * (2 - taper), 0.15, leader);
+      const offset = chairs?.[id] ?? 0;
+      person(id, door - d + offset * (1 - d / path), lane * band * taper * (2 - taper), 0.15, leader);
     }
   }
 
   if (over) {
-    const slots = floor(door, w), first = scene.count - over;
+    const slots = floor(door, w, chairs), first = scene.count - over;
     const ratio = Math.max(1, ((scene.arrivals?.length ?? scene.count) - first) / slots.length);
     const hop = scene.moving || scene.party ? 0.13 : 0;
     for (const slot of slots) {

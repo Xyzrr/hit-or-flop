@@ -19,7 +19,7 @@ const letters = {
 const strokes = Object.fromEntries(Object.entries(letters).map(([c, path]) => [c, new Path2D(path)]));
 
 function placard(scale) {
-  // Keep the chair at street scale. On short screens shrink only the poster above it.
+  // Keep the chairs at street scale. On short screens shrink only the poster above it.
   const w = 150, h = w / SCREEN_RATIO;
   for (const side of [-1, 1]) {
     const x = side * 50 * scale;
@@ -65,8 +65,8 @@ function placard(scale) {
   ctx.restore();
 }
 
-// The only seat in the lot. Match the sprite of the first person walking in.
-function chair() {
+// Keep the same face and shirt as the walker who reached this chair.
+function chair(id, t) {
   const steel = '#c0ccd0';
   for (const x of [-8, 6]) {
     line([[x, 0], [x + 5, -11], [x + 2, -23]], steel, 1.6);
@@ -76,9 +76,16 @@ function chair() {
   rect(-8, -24, 19, 8, '#318797', 2);
   rect(-8, -24, 19, 2, '#8fe0ea', 1);
   rect(-10, -13, 22, 3, '#5fb0bf', 1);
-  if (!scene.count) return;
-  const person = peopleSprites(scene.size, false, groupOf(0)?.color)[look(0)];
-  ctx.drawImage(person, 0, 0, person.width, person.height * 0.83, -10, -35, 20, 25);
+  // The counter pauses just before an exact sellout. Keep the last guest
+  // standing by their chair for that beat instead of making them disappear.
+  const waiting = id === scene.count && scene.lastSeat && t < scene.wave;
+  if (id >= scene.count && !waiting) return;
+  const person = peopleSprites(scene.size, false, groupOf(id)?.color)[look(id)];
+  if (waiting) {
+    ctx.drawImage(person, -10, -25, 20, 30);
+    return;
+  }
+  ctx.drawImage(person, 0, 0, person.width, person.height * 0.83, -10, -31, 20, 25);
   for (const x of [-4, 3]) line([[x, -11], [x - 1, -4], [x - 3, -4]], '#32102a', 3);
 }
 
@@ -94,10 +101,20 @@ export function drawLot(t) {
   const scale = Math.max(0.4, Math.min(1, camera.vw * camera.venueScale / (166 * unit),
     (camera.vh * camera.venueScale / unit - 36) / 101));
   placard(scale);
-  chair();
+  // Fill from right to left so later guests never walk through someone seated.
+  const chairs = [];
+  for (let id = 0; id < scene.seats; id++) {
+    const x = (scene.seats - 1 - 2 * id) * 13;
+    chairs.push(x * unit);
+    ctx.save();
+    ctx.translate(x, 0);
+    chair(id, t);
+    ctx.restore();
+  }
   ctx.restore();
 
-  if (scene.walk || scene.count > 1) walkers(t, camera.vx, Math.max(0, scene.count - 1));
+  const over = Math.max(0, scene.count - chairs.length);
+  if (scene.walk || over) walkers(t, camera.vx, over, chairs);
   const w = 166 * scale * unit, h = (36 + 101 * scale) * unit;
   return { x: camera.vx - w / 2, w, h, top: camera.g - h };
 }
