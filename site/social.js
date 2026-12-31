@@ -190,7 +190,7 @@ function befriendOption() {
   check.className = 'withFriends';
   check.checked = befriending();
   check.onchange = () => { localStorage.flopcastInviteFriends = check.checked ? 'on' : 'off'; };
-  label.append(check,'Friend everyone who joins');
+  label.append(check,'Friend people you invite');
   return label;
 }
 // Copies a message to paste into a chat. Group invites can also carry the code of whoever copied them.
