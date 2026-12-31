@@ -85,10 +85,10 @@
 #social .googleButton + p { text-align:center }
 #socialBody .socialSettings button { display:block; background:none; padding:12px 0; text-align:left; margin:0; width:100%; border-radius:0; border-top:1px solid #32102a22; font-size:16px }
 #socialBody .socialSettings button:hover { text-decoration:underline }
-#social .guessSharing { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; cursor:pointer }
-#social .guessSharing input { appearance:none; flex:none; width:46px; height:26px; margin:0; padding:3px; border:0; border-radius:20px; background:#836f7b; cursor:pointer }
+:is(#social,.groupInvite) .guessSharing { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; cursor:pointer }
+:is(#social,.groupInvite) .guessSharing input { appearance:none; flex:none; width:46px; height:26px; margin:0; padding:3px; border:0; border-radius:20px; background:#836f7b; cursor:pointer }
 .guessSharing input::before { content:""; display:block; width:20px; height:20px; border-radius:50%; background:white }
-#social .guessSharing input:checked { background:var(--actual) }
+:is(#social,.groupInvite) .guessSharing input:checked { background:var(--actual) }
 .guessSharing input:checked::before { transform:translateX(20px) }
 .guessSharing input:disabled { opacity:.65 }
 #social .settingsSection { padding-top:16px; border-top:1px solid #32102a26; margin-top:18px }
@@ -105,7 +105,7 @@
 #socialBody .socialSettings button + button { border-top:1px solid #32102a19 }
 #socialBody .socialSettings .remove { color:#a52539 }
 #socialBody .socialSettings button:last-child { padding-bottom:4px }
-@media (forced-colors:active) { #social .guessSharing input { appearance:auto } }
+@media (forced-colors:active) { :is(#social,.groupInvite) .guessSharing input { appearance:auto } }
 
 :is(.home,.recapping) #friends { display:inline-flex; align-items:center; gap:6px }
 #activity { display:block; max-width:100%; margin:12px 0 0; padding:4px 0; color:inherit; font-size:15px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -126,6 +126,11 @@
   #friends svg { display:none }
   .socialRecap .squares i { width:9px; height:12px }
 }
+
+.groupInvite { border-top:1px solid #32102a30; padding-top:8px }
+.groupInvite .guessSharing { font-weight:700; line-height:1.25; overflow-wrap:anywhere }
+.groupInvite .guessSharing span { min-width:0 }
+.groupInvite select { width:100%; min-height:44px; margin:4px 0; padding:0 10px; border:2px solid #32102a33; border-radius:14px; background:#fffdfa; color:inherit; font:700 16px "Albert Sans",sans-serif }
 
 .createChallengeGroup {
   display:grid; grid-template-columns:1fr auto; gap:3px 12px;

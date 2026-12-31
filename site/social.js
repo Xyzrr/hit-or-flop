@@ -78,7 +78,7 @@ async function fetchBoard(group) {
   if (!group && key === boardKey()) {
     showActivity(data);
     const check = $('withInvite');
-    if (check) { check.value = data.invite; check.parentElement.hidden = false; }
+    if (check) check.value = data.invite;
   }
   return data;
 }
@@ -368,7 +368,12 @@ function render(data, group) {
     const form = el('form','groupForm'), field = personal ? input('Your display name') : input('Group name',40);
     field.value = initial;
     const previous = [...panel.children];
+    const goBack = !initial && backToChallenge;
     const cancel = button('Cancel',()=>{
+      if (goBack) {
+        dialog.close();
+        return goBack();
+      }
       panel.replaceChildren(...previous);
       trigger.focus();
     },'quiet');
@@ -384,7 +389,13 @@ function render(data, group) {
           boards.clear(); // All boards include our name and the group tabs.
           await show(group);
         } else {
-          await show(await client.mutation(api.makeGroup,{session:who,invite:token(),name:field.value}));
+          const made = await client.mutation(api.makeGroup,{session:who,invite:token(),name:field.value});
+          if (!goBack) return await show(made);
+          localStorage.flopcastGroup = made;
+          localStorage.flopcastGroupInvite = 'on';
+          await fetchBoard();
+          dialog.close();
+          goBack();
         }
       }
       catch (err) { error(err); submit.disabled = cancel.disabled = false; }
@@ -441,6 +452,9 @@ function render(data, group) {
       text(club ? 'Anyone with the group link can join and invite others.' : 'Anyone who accepts your link becomes your friend.'));
     if (club?.owner) settings.append(button('Rename group',b=>nameForm(b,'Rename group',club.name)));
     if (!club || club.owner) settings.append(button('Reset invite link',()=>confirm('Invalidate the previous link?') && manage({rotate:token(),group})));
+    if (club?.owner) for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,() =>
+      confirm('Remove ' + r.name + ' from ' + club.name + '? The current invite link will stop working too.') &&
+        manage({group,expel:r.id,rotate:token()}),'remove'));
     if (club) settings.append(button('Leave group',()=>confirm('Leave this group?') && manage({leave:group},null),'remove'));
     else for (const r of data.rows) if (!r.self) settings.append(button('Remove ' + r.name,()=>manage({remove:r.id}),'remove'));
     if (data.linked) account.append(button('Sign out',async () => {
@@ -572,7 +586,8 @@ async function refreshSave() {
   if (localStorage['flopcast.' + active().id] === JSON.stringify(saved)) location.reload();
 }
 
-let creating = false;
+// Set while making a group from a challenge, which is where you return with the group's invite included.
+let creating = false, backToChallenge = null;
 function open(group) {
   dialog.showModal();
   $('socialError').textContent = '';
@@ -585,6 +600,7 @@ export function initSocial() {
   $('activity').onclick = () => open();
   dialog.onclose = () => {
     creating = playNext = false;
+    backToChallenge = null;
     view++;
     if (play.mode === 'recap' && session()) refreshRecap();
   };
@@ -605,8 +621,9 @@ function showActivity(data) {
   if (play.mode === 'home') layout();
 }
 
-// Public result links stay anonymous. Only an explicit opt-in attaches the reusable invite.
-export function inviteOption(copy, share) {
+// Outside a group, result links stay anonymous unless you opt in. In one, the group comes along by
+// default, and the message says so. Turning that off is remembered.
+export function inviteOption(copy, share, create) {
   const label = el('div','inviteOption'), toggle = el('label','withInvite'), check = el('input');
   check.type = 'checkbox';
   check.id = 'withInvite';
@@ -618,14 +635,48 @@ export function inviteOption(copy, share) {
   const error = el('small');
   error.role = 'alert';
   form.append(field,submit,error);
-  label.append(toggle,note,form);
+  const club = el('div','groupInvite'), row = el('label','guessSharing'), into = el('input'), pick = el('select');
+  into.type = 'checkbox';
+  into.id = 'withGroup';
+  into.setAttribute('role','switch');
+  pick.ariaLabel = 'Group to invite them to';
+  const warning = el('small','','Anyone with this link can join and see members’ names and scores.');
+  club.append(row,pick,warning);
+  label.append(toggle,note,form,club);
+  let groups = [], touched = false;
+  const chosen = () => into.checked && groups[pick.selectedIndex];
   function update() {
-    note.hidden = !check.checked;
-    form.hidden = !check.checked || !!session();
-    copy.disabled = share.disabled = check.checked && !check.value;
+    const grouped = groups.length > 0;
+    club.hidden = !grouped;
+    create.hidden = grouped;
+    warning.hidden = !into.checked;
+    pick.hidden = groups.length < 2 || !into.checked;
+    toggle.hidden = grouped || !!session() && !check.value;
+    note.hidden = grouped || !check.checked;
+    form.hidden = grouped || !check.checked || !!session();
+    copy.disabled = share.disabled = !grouped && check.checked && !check.value;
     if (!form.hidden) field.focus();
   }
+  function reset() {
+    const data = session() && boards.get(boardKey());
+    groups = data ? data.groups : [];
+    check.checked = false;
+    if (data) check.value = data.invite;
+    into.checked = localStorage.flopcastGroupInvite !== 'off';
+    const last = Math.max(0,groups.findIndex(g => g.id === localStorage.flopcastGroup));
+    pick.replaceChildren(...groups.map(g => el('option','',g.name)));
+    pick.selectedIndex = groups.length ? last : -1;
+    row.replaceChildren(el('span','',groups.length === 1 ? 'Also invite them to ' + groups[0].name : 'Also invite them to a group'),into);
+    update();
+  }
   check.onchange = update;
+  into.onchange = () => {
+    localStorage.flopcastGroupInvite = into.checked ? 'on' : 'off';
+    update();
+  };
+  pick.onchange = () => { localStorage.flopcastGroup = groups[pick.selectedIndex].id; };
+  label.addEventListener('input',() => { touched = true; });
+  for (const b of [copy,share]) b.addEventListener('click',() => { touched = true; });
   form.onsubmit = async e => {
     e.preventDefault();
     if (submit.disabled) return;
@@ -639,30 +690,49 @@ export function inviteOption(copy, share) {
       error.textContent = typeof e.data === 'string' ? e.data : 'Couldn’t create your profile. Try again.';
     } finally { submit.disabled = check.disabled = false; }
   };
-  return { label, suffix: () => check.checked ? '~' + check.value : '', reset() {
-    check.checked = false;
-    if (session()) check.value = boards.get(boardKey())?.invite ?? check.value;
-    toggle.hidden = !!session() && !check.value;
-    update();
-  } };
+  return { label, reset() { touched = false; reset(); },
+    // Links can be reset and groups joined elsewhere. Never change what's already been chosen or copied.
+    refresh() {
+      const before = JSON.stringify(groups), unknown = !check.value;
+      if (session()) fetchBoard().then(data => {
+        if (!touched && label.isConnected && (unknown || JSON.stringify(data.groups) !== before)) reset();
+      }).catch(()=>{});
+    },
+    line: () => chosen() ? 'Beat me and join “' + chosen().name + '”\n' : '',
+    suffix: () => chosen() ? '~' + chosen().invite + '~' + check.value : !groups.length && check.checked ? '~' + check.value : '',
+  };
 }
 
-export function addChallenger(code) {
+// After a challenge: join the sender's group, or add the sender if that's all there is to accept.
+export function addChallenger({ invite: from, group }) {
   const box = el('div','challenger');
-  const link = { kind:'friend', token:code };
-  client.query(api.preview,{...link,session:session()}).then(name => {
+  const ask = link => client.query(api.preview,{kind:link.kind,token:link.token,session:session()});
+  async function offer() {
+    let link = group && { kind:'group', token:group, from };
+    let name = link && await ask(link);
+    if (!name) {
+      link = { kind:'friend', token:from };
+      name = await ask(link);
+    }
     if (!name || !box.isConnected) return;
-    const add = el('button','', '+ Add ' + name + ' as a friend');
-    const note = el('small','','Compare your scores every day.');
+    const joining = link.kind === 'group';
+    const add = el('button','',joining ? 'Join ' + name : '+ Add ' + name + ' as a friend');
+    const note = el('small','',joining ? 'You’ll also be friends with the sender. Members can see your scores.' : 'Compare your scores every day.');
     note.role = 'status';
     box.append(add,note);
+    const accept = async () => {
+      const joined = await client.mutation(api.join,{session:session(),...link});
+      if (joined) localStorage.flopcastGroup = joined;
+      box.replaceChildren(text(joining ? 'You’re in ' + name + '.' : 'You and ' + name + ' are friends.'));
+    };
     add.onclick = async () => {
       if (!session()) {
         // Keep the challenge URL intact while creating a guest profile.
         const form = el('form','guestProfile'), field = input('Your display name');
-        const submit = el('button','primary','Add friend');
+        const submit = el('button','primary',joining ? 'Join group' : 'Add friend');
         form.append(field,submit);
-        panel.replaceChildren(title('Add ' + name + '?'),text('Choose a guest name to compare daily scores.'),form);
+        panel.replaceChildren(title((joining ? 'Join ' : 'Add ') + name + '?'),
+          text(joining ? 'Choose a guest name. You’ll also be friends with the sender, and members can see your scores.' : 'Choose a guest name to compare daily scores.'),form);
         $('socialError').textContent = '';
         dialog.showModal();
         field.focus();
@@ -671,8 +741,7 @@ export function addChallenger(code) {
           if (submit.disabled) return;
           actionHandler(submit,async () => {
             if (!session()) await registerGuest(field.value);
-            await client.mutation(api.join,{session:session(),...link});
-            box.replaceChildren(text('You and ' + name + ' are friends.'));
+            await accept();
             dialog.close();
           })();
         };
@@ -680,15 +749,15 @@ export function addChallenger(code) {
       }
       add.disabled = true;
       try {
-        await client.mutation(api.join,{session:session(),...link});
-        box.replaceChildren(text('You and ' + name + ' are friends.'));
+        await accept();
         refreshRecap();
       } catch (e) {
         add.disabled = false;
         note.textContent = typeof e.data === 'string' ? e.data : 'Couldn’t connect. Try again.';
       }
     };
-  }).catch(()=>{});
+  }
+  offer().catch(()=>{});
   return box;
 }
 
@@ -717,13 +786,14 @@ export function socialRecap() {
   box.hidden = true;
   return box;
 }
-export function groupChallenge(sheet) {
+export function groupChallenge(sheet, launch) {
   const create = el('button','createChallengeGroup');
   create.setAttribute('aria-haspopup','dialog');
   create.append(el('b','','Create a group'),el('small','','See who wins each day.'));
   create.onclick = () => {
     sheet.close();
     creating = true;
+    backToChallenge = () => launch.click();
     open();
   };
   return create;

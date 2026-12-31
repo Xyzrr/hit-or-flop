@@ -247,18 +247,27 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await recapBoard.locator('.socialTabs button').first().innerText()).toBe('Friends');
     expect(await recapBoard.locator('.groupNav .fullBoard').isVisible()).toBe(false);
     await b.locator('#challengeFriend').click();
+    // In a group, the challenge invites them to it by default. The friend option and a second group stay out of the way.
+    const withGroup=b.getByRole('switch',{name:'Also invite them to Cinema club'});
+    expect(await withGroup.isChecked()).toBe(true);
+    expect(await b.locator('.withInvite,.createChallengeGroup,.groupInvite select').evaluateAll(all=>all.filter(e=>e.checkVisibility()).length)).toBe(0);
     await b.locator('#copyResult').click();
     const copied=()=>b.evaluate(()=>navigator.clipboard.readText());
-    expect(await copied()).not.toContain('~');
-    await b.locator('#withInvite').check();
+    const groupMessage=(await copied()).split('\n'), groupChallenge=groupMessage.at(-1)!;
+    expect(groupMessage.at(-2)).toBe('Beat me and join “Cinema club”');
+    expect(groupChallenge).toMatch(/~[0-9a-f]{32}~[0-9a-f]{32}$/);
+    expect(groupMessage.join()).not.toContain('Robin');
+    // Turning it off gives a plain challenge, and is remembered.
+    await withGroup.click();
     await b.locator('#copyResult').click();
-    const challenge=(await copied()).split('\n').at(-1)!;
-    expect(challenge).toMatch(/~[0-9a-f]{32}$/);
-    expect(challenge).not.toContain('Robin');
+    expect(await copied()).not.toMatch(/~|Cinema/);
     await b.locator('#closeChallenge').click();
     await b.locator('#challengeFriend').click();
-    expect(await b.locator('#withInvite').isChecked()).toBe(false);
+    expect(await withGroup.isChecked()).toBe(false);
+    await withGroup.click();
     await b.locator('#closeChallenge').click();
+    // Links from before groups carry just the sender.
+    const challenge=groupChallenge.replace(/~[0-9a-f]{32}(?=~)/,'');
     const c=await visit('Chris');
     await c.locator('#closeSocial').click();
     expect(await c.locator('#activity').isVisible()).toBe(false);
@@ -276,9 +285,18 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await c.locator('#challengeFriend').click();
     await c.locator('.createChallengeGroup').click();
     await c.getByPlaceholder('Group name').fill('Indie club');
+    // Cancel goes back to the challenge. So does creating the group, now with its invite included.
+    await c.getByRole('button',{name:'Cancel'}).click();
+    await c.locator('.dareBox .createChallengeGroup').click();
+    await c.getByPlaceholder('Group name').fill('Indie club');
     await c.getByRole('button',{name:'Create group',exact:true}).click();
-    await c.getByText('Copy group invite',{exact:true}).waitFor();
-    await c.locator('#closeSocial').click();
+    const indie=c.getByRole('switch',{name:'Also invite them to Indie club'});
+    await indie.waitFor();
+    expect(await indie.isChecked()).toBe(true);
+    expect(await c.locator('#social').isVisible()).toBe(false);
+    await c.locator('#copyResult').click();
+    expect(await c.evaluate(()=>navigator.clipboard.readText())).toMatch(/\nBeat me and join “Indie club”\nhttp\S+~[0-9a-f]{32}~[0-9a-f]{32}$/);
+    await c.locator('#closeChallenge').click();
     await c.locator('.socialRecap').getByText('Indie club').click();
     await c.getByText('Only you so far').waitFor();
     expect(await c.locator('.groupNav .fullBoard').isVisible()).toBe(false);
@@ -381,6 +399,38 @@ test('guest group invite across browsers, promotion and returning to a separate 
       expect((await ctx.db.query('finishes').collect()).filter(f=>f.profile===nina._id)).toHaveLength(1);
     });
     await fresh.close();
+
+    // A stranger who takes a group challenge plays first, then can join from the results.
+    const kim=await visit('', '', false);
+    await kim.locator('#start').waitFor();
+    await finish(kim);
+    const target=server.url+new URL(groupChallenge).search+new URL(groupChallenge).hash;
+    await kim.goto(target);
+    await kim.getByRole('button',{name:'Join Cinema club'}).click();
+    await kim.getByPlaceholder('Your display name').fill('Kim');
+    await kim.getByRole('button',{name:'Join group',exact:true}).click();
+    await kim.getByText('You’re in Cinema club.').waitFor();
+    await kim.locator('.socialRecap .player.self').waitFor();
+    expect(await kim.locator('.socialRecap .socialTabs [aria-pressed=true]').innerText()).toBe('Cinema club');
+    await kim.reload();
+    await kim.locator('.socialRecap .player.self').waitFor();
+    expect(await kim.locator('.challenger button').count()).toBe(0);
+    // With two groups, the challenge names the one you choose.
+    await kim.locator('#friends').click();
+    await kim.locator('#social .groupNav').getByRole('button',{name:'Create group'}).click();
+    await kim.getByPlaceholder('Group name').fill('Second club');
+    await kim.getByRole('button',{name:'Create group',exact:true}).click();
+    await kim.getByText('Copy group invite',{exact:true}).waitFor();
+    await kim.locator('#closeSocial').click();
+    await kim.locator('#challengeFriend').click();
+    const pick=kim.getByLabel('Group to invite them to');
+    await pick.waitFor();
+    expect(await pick.evaluate((s:HTMLSelectElement)=>s.selectedOptions[0].text)).toBe('Cinema club');
+    await pick.selectOption('Second club');
+    await kim.locator('#copyResult').click();
+    expect(await kim.evaluate(()=>navigator.clipboard.readText())).toContain('Beat me and join “Second club”');
+    expect(await kim.locator('.dareBox').evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
+    await kim.close();
 
     const narrow=await visit('LongDisplayNameForMobile');
     expect(await narrow.locator('#friends .navName').evaluate(e=>e.scrollWidth>e.clientWidth)).toBe(true);

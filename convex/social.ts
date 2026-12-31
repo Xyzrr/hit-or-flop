@@ -68,6 +68,8 @@ export const preview = query({
       return other && other._id !== me._id && !me.friends.includes(other._id) ? other.name : null;
     }
     const target = kind === "friend" ? await friend(ctx, token) : await club(ctx, token);
+    // Nothing to offer someone who's already in the group.
+    if (session && target && (await user(ctx, session)).groups.some(id => id === target._id)) return null;
     return target?.name ?? null;
   },
 });
@@ -131,6 +133,7 @@ export const manage = mutation({
     v.object({ share: v.boolean() }), v.object({ remove: v.id("profiles") }), v.object({ add: v.id("profiles") }),
     v.object({ leave: v.id("clubs") }), v.object({ rotate: v.string(), group: v.optional(v.id("clubs")) }),
     v.object({ group: v.id("clubs"), name: v.string() }),
+    v.object({ group: v.id("clubs"), expel: v.id("profiles"), rotate: v.string() }),
   ) },
   handler: async (ctx, { session, change }) => {
     const me = await user(ctx, session);
@@ -167,6 +170,13 @@ export const manage = mutation({
     check(group && group.owner === me._id, "Only the organizer can change this group.");
     if ("name" in change) return ctx.db.patch(group._id, { name: label(change.name, 40) });
     check(!await club(ctx, change.rotate), "Please try again.");
+    // Removing someone also replaces the link, or they could walk straight back in.
+    if ("expel" in change) {
+      const other = await ctx.db.get(change.expel);
+      check(other && other._id !== me._id && group.members.includes(other._id), "Already removed.");
+      await ctx.db.patch(other._id, { groups: other.groups.filter(id => id !== group._id) });
+      return ctx.db.patch(group._id, { invite: change.rotate, members: group.members.filter(id => id !== other._id) });
+    }
     return ctx.db.patch(group._id, { invite: change.rotate });
   },
 });

@@ -79,23 +79,28 @@ function packGuesses(g) {
 export const encode = (day, g, name) => {
   return `dare-${day}-${packGuesses(g)}${name ? '-' + name : ''}`;
 };
+// A challenge can end with the sender's invite code, or a group's and then the sender's, like a group link.
+function invites(codes) {
+  const [invite, group] = codes.split('~').slice(1).reverse();
+  return { ...(invite && { invite }), ...(group && { group }) };
+}
 export function decode(hash) {
-  const m = /^#?dare-(\d{1,4})-([a-z0-9]{1,24})(?:-([A-Za-z0-9]{1,14}))?(?:~([a-f0-9]{32}))?$/.exec(hash);
+  const m = /^#?dare-(\d{1,4})-([a-z0-9]{1,24})(?:-([A-Za-z0-9]{1,14}))?((?:~[a-f0-9]{32}){0,2})$/.exec(hash);
   if (!m) return null;
   const guesses = unpackGuesses(m[2]);
-  return guesses && { day: +m[1], name: m[3] || '', guesses, ...(m[4] && { invite: m[4] }) };
+  return guesses && { day: +m[1], name: m[3] || '', guesses, ...invites(m[4]) };
 }
 
 // Free play has no day identifier. Carry the ordered Steam app IDs in the
 // fragment so a challenge never depends on random draws or filter settings.
 export const encodeFree = (apps, guesses) => `free1-${apps.join('.')}-${packGuesses(guesses)}`;
 export function decodeFree(hash) {
-  const m = /^#?free1-([1-9]\d{0,9}(?:\.[1-9]\d{0,9}){5})-([a-z0-9]{1,24})(?:~([a-f0-9]{32}))?$/.exec(hash);
+  const m = /^#?free1-([1-9]\d{0,9}(?:\.[1-9]\d{0,9}){5})-([a-z0-9]{1,24})((?:~[a-f0-9]{32}){0,2})$/.exec(hash);
   if (!m) return null;
   const apps = m[1].split('.');
   if (new Set(apps).size !== 6) return null;
   const guesses = unpackGuesses(m[2]);
-  return guesses && { apps, guesses, ...(m[3] && { invite: m[3] }) };
+  return guesses && { apps, guesses, ...invites(m[3]) };
 }
 
 function unpackGuesses(code) {

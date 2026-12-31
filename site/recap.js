@@ -59,7 +59,7 @@ export function recap(finished = false) {
       d.append(c);
     }
     score.append(d);
-    if (play.rival.invite) score.append(addChallenger(play.rival.invite));
+    if (play.rival.invite) score.append(addChallenger(play.rival));
   } else {
     const t = el('h1', 'sum', num(sum));
     t.append(el('small', '', ' / 600'));
@@ -146,10 +146,11 @@ function sharing(g, o, sum) {
     ? `${PAGE}#${encodeFree(play.games.map(game => game.id), g)}`
     : `${PAGE}?day=${play.day.day}#${encode(play.day.number, g)}`;
   const title = play.free ? 'Free play' : '#' + play.day.number;
-  const text = `Flopcast ${title} 🎟️\n${sum}/600 · ${roundTitle(sum)}\n${grid}\n${url}`;
+  const text = `Flopcast ${title} 🎟️\n${sum}/600 · ${roundTitle(sum)}\n${grid}\n`;
   const preview = el('p', 'note');
-  const option = inviteOption(copy, share);
-  const message = () => text + option.suffix();
+  const create = groupChallenge(box, launch);
+  const option = inviteOption(copy, share, create);
+  const message = () => text + option.line() + url + option.suffix();
   preview.hidden = true;
   const status = el('span', 'shareStatus');
   status.role = 'status';
@@ -185,11 +186,13 @@ function sharing(g, o, sum) {
     option.reset();
     actions.append(box);
     box.showModal();
+    if (!copy.disabled) copy.focus();
+    option.refresh();
   };
   const header = el('div', 'challengeHead');
   header.append(heading, close);
   box.append(header, el('p', 'shareIntro', 'Send your score and a link to play the same six games.'),
-    option.label, copy, share, status, preview, groupChallenge(box));
+    option.label, copy, share, status, preview, create);
   option.label.onchange = resetMessage;
   return actions;
 }

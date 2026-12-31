@@ -140,6 +140,38 @@ test('membership, invite rotation, early scores and guess visibility',async()=>{
   await t.mutation(social.manage,{session:alice.session,change:{group,rotate:bob.invite}});
   expect(await t.query(social.preview,{kind:'group',token:invite})).toBeNull();
 });
+test('only the organizer can remove a member, which also resets the group link',async()=>{
+  const t=await fixture(), cara={session:'c'.repeat(64),name:'Cara',invite:'4'.repeat(32)};
+  await t.mutation(social.register,cara);
+  const link='7'.repeat(32), group=await t.mutation(social.makeGroup,{session:alice.session,name:'Club',invite:link});
+  expect(await t.query(social.preview,{kind:'group',token:link,session:bob.session})).toBe('Club');
+  for (const p of [bob,cara]) await t.mutation(social.join,{session:p.session,kind:'group',token:link});
+  expect(await t.query(social.preview,{kind:'group',token:link,session:bob.session})).toBeNull();
+  const ids=await t.run(async ctx=>Object.fromEntries((await ctx.db.query('profiles').collect()).map(p=>[p.name,p._id])));
+  const expel=(session:string,id:any,rotate='8'.repeat(32))=>t.mutation(social.manage,{session,change:{group,expel:id,rotate}});
+  await expect(expel(bob.session,ids.Cara)).rejects.toThrow(/organizer/);
+  await expect(expel(alice.session,ids.Alice)).rejects.toThrow(/Already removed/);
+  await expel(alice.session,ids.Bob);
+  await expect(expel(alice.session,ids.Bob,'9'.repeat(32))).rejects.toThrow(/Already removed/);
+  await expect(t.query(social.board,{session:bob.session,day:'2026-12-30',group})).rejects.toThrow(/Join this group/);
+  expect((await t.query(social.board,{session:bob.session,day:'2026-12-30'})).groups).toEqual([]);
+  await expect(t.mutation(social.join,{session:bob.session,kind:'group',token:link})).rejects.toThrow(/expired/);
+  const board=await t.query(social.board,{session:cara.session,day:'2026-12-30',group});
+  expect(board.rows.map(r=>r.name).sort()).toEqual(['Alice','Cara']);
+  expect(board.groups[0].invite).toBe('8'.repeat(32));
+});
+test('challenge links carry nobody, the sender, or a group and the sender',async()=>{
+  const { encode, decode, encodeFree, decodeFree }=await import('../site/rules.js');
+  const g=[1,2,3,4,5,6], from='a'.repeat(32), group='b'.repeat(32);
+  for (const [make,read] of [[encode(1,g),decode],[encodeFree(['1','2','3','4','5','6'],g),decodeFree]] as const) {
+    const plain=read('#'+make);
+    expect(plain!.guesses).toEqual(g);
+    expect(plain).not.toHaveProperty('invite');
+    expect(read('#'+make+'~'+from)).toEqual({...plain,invite:from});
+    expect(read('#'+make+'~'+group+'~'+from)).toEqual({...plain,invite:from,group});
+    expect(read('#'+make+'~'+group+'~'+from+'~'+from)).toBeNull();
+  }
+});
 test('verified promotion retains profile, friendships, ownership and history, revoking the previous session',async()=>{
   const t=await fixture(), g=t.withIdentity(identity), session=alice.session;
   await t.mutation(social.makeGroup,{session,invite,name:'Club'});
