@@ -374,8 +374,19 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await e.locator('#social .player').getByText('Ella').click();
     await e.locator('#social h2').getByText('Ella').waitFor();
     await e.getByText('No Dailies finished yet').waitFor();
-    await e.getByRole('button',{name:'Cinema club'}).click();
-    expect(await e.locator('.chipMenu button').allTextContents()).toEqual(['See leaderboard']);
+    const cinema=e.getByRole('button',{name:'Cinema club'});
+    const menu=e.locator('.chipMenu:visible');
+    const dailyTop=await e.locator('.playerTop').first().boundingBox();
+    await cinema.click();
+    await menu.waitFor();
+    expect(await menu.locator('button').allTextContents()).toEqual(['See leaderboard']);
+    const anchor=await cinema.boundingBox();
+    expect((await menu.boundingBox()).y).toBeCloseTo(anchor.y+anchor.height+6,0);
+    expect((await e.locator('.playerTop').first().boundingBox()).y).toBe(dailyTop.y);
+    await e.keyboard.press('Escape');
+    expect(await menu.count()).toBe(0);
+    expect(await cinema.evaluate(button=>button===document.activeElement)).toBe(true);
+    await cinema.click();
     await e.getByRole('button',{name:'+ Add friend'}).click();
     await e.locator('.chip').getByText('Friends').waitFor();
     // The browser's Back returns to the group, on the row they came from. Forward opens the page again.

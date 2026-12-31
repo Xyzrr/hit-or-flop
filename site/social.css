@@ -39,16 +39,23 @@
 #social :is(td,th) { padding:0 0 0 10px; white-space:nowrap; overflow-wrap:normal; font-variant-numeric:tabular-nums }
 #social :is(td,th):first-child { padding:0; text-align:left; white-space:normal; overflow-wrap:anywhere }
 @media (max-width:359px) { #social .settingsSection table { font-size:13px } #social :is(td,th):not(:first-child) { padding-left:6px } }
-.relationship { margin-top:-4px }
-.chips { display:flex; flex-wrap:wrap; gap:6px }
-#socialBody .chips button { margin:0; padding:7px 13px; font-size:14px }
+.chips { margin-top:-4px; display:flex; flex-wrap:wrap; gap:6px }
+#socialBody .chips > button { margin:0; padding:7px 13px; font-size:14px }
 #socialBody .chip { background:none; box-shadow:inset 0 0 0 1.5px #32102a38 }
 #socialBody .chip::after { content:''; display:inline-block; width:6px; height:6px; margin:0 1px 3px 8px; border:solid; border-width:0 2px 2px 0; rotate:45deg }
 #socialBody .chip[aria-expanded=true] { background:var(--ink); color:var(--cream) }
 #socialBody .addFriend { background:var(--ink); color:var(--cream) }
-.chipMenu:not(:empty) { margin-top:8px }
-#socialBody .chipMenu button { margin:0 18px 0 0; padding:9px 0; border-radius:0; background:none; font-size:15px; color:var(--actual) }
-#socialBody .chipMenu button:hover { text-decoration:underline }
+#socialBody .chip[aria-expanded=true]::after { rotate:225deg; margin-bottom:0 }
+.chipMenu {
+  position:fixed; inset:auto; margin:0; width:max-content; max-width:calc(100vw - 48px);
+  padding:4px; border:1px solid #32102a26; border-radius:14px; background:var(--cream);
+  box-shadow:0 5px 18px #32102a26,0 1px 3px #32102a14;
+}
+#socialBody .chipMenu button {
+  display:block; margin:0; width:100%; min-height:44px; padding:9px 12px;
+  border-radius:10px; text-align:left; background:none; font-size:15px; color:var(--actual);
+}
+#socialBody .chipMenu button:is(:hover,:focus-visible) { background:#32102a0d }
 #socialBody .chipMenu .remove { color:#a52539 }
 .legend:not(:empty)::before,.historyBars u { content:''; width:9px; height:9px; border-radius:50%; background:var(--ink) }
 .legend:not(:empty)::before { display:inline-block; margin-right:6px }

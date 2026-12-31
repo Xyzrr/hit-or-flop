@@ -561,16 +561,32 @@ function openPlayer(id, group, known) {
   }
   // How you know each other. What you can do about each is behind it.
   function relationship(p) {
-    const box = el('div','relationship'), chips = el('div','chips'), menu = el('div','chipMenu');
+    const chips = el('div','chips');
     const chip = (label, actions) => {
-      const b = el('button','chip',label);
+      const b = el('button','chip',label), menu = el('div','chipMenu');
+      menu.popover = 'auto';
+      menu.role = 'group';
+      menu.ariaLabel = label;
+      b.popoverTargetElement = menu;
       b.ariaExpanded = 'false';
-      b.onclick = () => {
-        const opening = b.ariaExpanded === 'false';
-        for (const x of chips.querySelectorAll('.chip')) x.ariaExpanded = String(opening && x === b);
-        menu.replaceChildren(...opening ? actions() : []);
+      menu.onbeforetoggle = event => {
+        const opening = event.newState === 'open';
+        b.ariaExpanded = String(opening);
+        if (!opening) return;
+        menu.style.visibility = 'hidden';
+        menu.replaceChildren(...actions());
+        // Measure after the popover enters the top layer, before the next paint.
+        requestAnimationFrame(() => {
+          if (!menu.matches(':popover-open')) return;
+          const anchor = b.getBoundingClientRect(), bounds = dialog.getBoundingClientRect();
+          menu.style.left = Math.min(anchor.left, bounds.right - menu.offsetWidth - 10) + 'px';
+          const below = anchor.bottom + 6;
+          menu.style.top = (below + menu.offsetHeight <= innerHeight - 8
+            ? below : Math.max(8, anchor.top - menu.offsetHeight - 6)) + 'px';
+          menu.style.visibility = '';
+        });
       };
-      chips.append(b);
+      chips.append(b,menu);
     };
     if (p.friend) chip('Friends',() => [button('Remove friend',() =>
       confirm('Remove ' + p.name + ' as a friend? You won’t see each other’s scores unless you share a group.') &&
@@ -582,8 +598,7 @@ function openPlayer(id, group, known) {
         confirm('Remove ' + p.name + ' from ' + g.name + '? They can’t rejoin unless you reset the invite link.') &&
           change({group:g.id,expel:id},p.friend || p.groups.length > 1),'remove')] : [],
     ]);
-    box.append(chips,menu);
-    return box;
+    return chips;
   }
   function record(p) {
     const legend = el('span','legend',p.recent.length > 1 && p.recent.some(r => r.mine !== null) ? 'You' : '');
@@ -735,6 +750,20 @@ function open(group, player) {
   if (player) playerRow(player)?.click();
 }
 export function initSocial() {
+  // A top-layer menu can't follow its trigger when the dialog scrolls.
+  const openChip = () => dialog.querySelector('.chip[aria-expanded=true]');
+  const closeChip = () => openChip()?.popoverTargetElement.hidePopover();
+  // WebKit can otherwise dismiss the parent dialog on the same Escape.
+  dialog.addEventListener('keydown',event => {
+    if (event.key !== 'Escape') return;
+    const chip = openChip();
+    if (!chip) return;
+    event.preventDefault();
+    closeChip();
+    chip.focus({preventScroll:true});
+  });
+  dialog.addEventListener('scroll',closeChip);
+  addEventListener('resize',closeChip);
   $('friends').onclick = () => open();
   $('activity').onclick = () => open();
   dialog.onclose = () => {
