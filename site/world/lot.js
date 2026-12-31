@@ -32,7 +32,10 @@ function placard(scale) {
   ctx.rotate(scene.burst ? 0.065 : -0.042);
   rect(-80, -94, 160, 83, '#74392b', 2);
   rect(-80, -94, 160, 80, '#e9ad6b', 2);
-  drawArt(scene.art, scene.art?.alt, -w / 2, -89, w, h);
+  const lit = scene.lit || 0;
+  if (lit) drawArt(scene.art, scene.art?.alt, -w / 2, -89, w, h);
+  if (lit < 1) rect(-w / 2, -89, w, h, `rgba(42,26,50,${1 - lit})`);
+  if (!lit) disc(w / 2 - 5, -89 + h - 3, 1.2, '#ee7d92');
   for (const x of [-77.5, 77.5]) {
     for (const y of [-91, -17]) disc(x, y, 1.15, '#764634');
   }
