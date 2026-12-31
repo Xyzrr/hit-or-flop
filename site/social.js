@@ -773,10 +773,9 @@ export function inviteOption(copy, share, create) {
   const error = el('small');
   error.role = 'alert';
   form.append(field,submit,error);
-  const club = el('div','groupInvite'), row = el('label','guessSharing'), into = el('input'), pick = el('select');
+  const club = el('div','groupInvite'), row = el('label','withInvite'), into = el('input'), pick = el('select');
   into.type = 'checkbox';
   into.id = 'withGroup';
-  into.setAttribute('role','switch');
   pick.ariaLabel = 'Group to invite them to';
   const warning = el('small','','Anyone with this link can join and see members’ names and scores.');
   const friends = befriendOption(), alsoFriends = friends.querySelector('input');
@@ -806,7 +805,7 @@ export function inviteOption(copy, share, create) {
     const last = Math.max(0,groups.findIndex(g => g.id === localStorage.flopcastGroup));
     pick.replaceChildren(...groups.map(g => el('option','',g.name)));
     pick.selectedIndex = groups.length ? last : -1;
-    row.replaceChildren(el('span','',groups.length === 1 ? 'Also invite them to ' + groups[0].name : 'Also invite them to a group'),into);
+    row.replaceChildren(into,el('span','',groups.length === 1 ? 'Also invite them to ' + groups[0].name : 'Also invite them to a group'));
     update();
   }
   check.onchange = update;

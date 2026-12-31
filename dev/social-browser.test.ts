@@ -259,9 +259,9 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await recapBoard.locator('.groupNav .fullBoard').isVisible()).toBe(false);
     await b.locator('#challengeFriend').click();
     // In a group, the challenge invites them to it by default. The friend option and a second group stay out of the way.
-    const withGroup=b.getByRole('switch',{name:'Also invite them to Cinema club'});
+    const withGroup=b.getByRole('checkbox',{name:'Also invite them to Cinema club'});
     expect(await withGroup.isChecked()).toBe(true);
-    expect(await b.locator('.withInvite:not(:has(.withFriends)),.createChallengeGroup,.groupInvite select').evaluateAll(all=>all.filter(e=>e.checkVisibility()).length)).toBe(0);
+    expect(await b.locator('#withInvite,.createChallengeGroup,.groupInvite select').evaluateAll(all=>all.filter(e=>e.checkVisibility()).length)).toBe(0);
     await b.locator('#copyResult').click();
     const copied=()=>b.evaluate(()=>navigator.clipboard.readText());
     const groupMessage=(await copied()).split('\n'), groupChallenge=groupMessage.at(-1)!;
@@ -311,7 +311,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await c.locator('.dareBox .createChallengeGroup').click();
     await c.getByPlaceholder('Group name').fill('Indie club');
     await c.getByRole('button',{name:'Create group',exact:true}).click();
-    const indie=c.getByRole('switch',{name:'Also invite them to Indie club'});
+    const indie=c.getByRole('checkbox',{name:'Also invite them to Indie club'});
     await indie.waitFor();
     expect(await indie.isChecked()).toBe(true);
     expect(await c.locator('#social').isVisible()).toBe(false);
