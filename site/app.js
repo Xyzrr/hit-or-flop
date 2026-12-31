@@ -41,7 +41,7 @@ $('next').onclick = () => {
 };
 
 addEventListener('keydown', e => {
-  if ($('analyticsChoices').open || $('social').open || $('exact').open || $('filters').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('social').open || $('exact').open || $('filters').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
   if (play.mode === 'launch') {
     if ([' ', 'Enter', 'Escape'].includes(k) && !e.repeat) {

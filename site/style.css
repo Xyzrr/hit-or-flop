@@ -399,26 +399,6 @@ details summary {
 #suggestBox .small a { color: inherit; }
 #suggestBox .go { margin-top: 10px; }
 #suggestBox [role=alert]:empty { display: none; }
-#analyticsChoices {
-  margin: auto;
-  max-height: 92dvh;
-  width: min(92vw, 420px);
-  border: none;
-  border-radius: 18px;
-  padding: 22px;
-  background: var(--cream);
-  color: var(--ink);
-  font-size: 15px;
-}
-#analyticsChoices::backdrop { background: #190c23a8; }
-#analyticsChoices :is(form,label,form > div) { display: flex; gap: 12px; }
-#analyticsChoices form { flex-direction: column; }
-#analyticsChoices label { font-weight: 500; align-items: flex-start; cursor: pointer; }
-#analyticsChoices input { padding: 0; flex: none; width: 20px; height: 20px; margin: 1px 0; accent-color: var(--actual); }
-#analyticsChoices b { display: block; font-size: 17px; }
-#analyticsChoices button { flex: 1; font-weight: 700; border: 1px solid; border-radius: 24px; min-height: 44px; }
-#analyticsChoices a { color: var(--actual); }
-#legal button { color: inherit; font: inherit; text-decoration: underline; }
 #home.dare h1 {
   font-size: clamp(36px, 4.6vw, 60px);
   line-height: 1.03;

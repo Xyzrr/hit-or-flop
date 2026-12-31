@@ -93,14 +93,22 @@ async function run(engine, mode) {
     await page.waitForSelector('#start:visible');
     await page.waitForSelector('#opening', { state: 'detached' });
     assert.equal(requests.length, 0);
+    async function preferences(source, stats, replay) {
+      assert.equal(await page.locator('#analyticsChoices, [aria-controls=analyticsChoices]').count(), 0);
+      await page.click(source + ' a[href="/privacy"]');
+      await page.waitForSelector('#preferences:visible');
+      if (source === '#legal') assert.ok(!(await page.isChecked('#allowStats')) && !(await page.isChecked('#allowReplay')));
+      await page.setChecked('#allowStats', stats);
+      await page.setChecked('#allowReplay', replay);
+      await page.click('#preferences button');
+      await page.waitForSelector('#preferences output:visible');
+      await page.click('nav a[href="/"]');
+      await page.waitForSelector('#opening', { state: 'detached' });
+      await page.waitForSelector(source + ':visible');
+    }
     if (mode === 'funnel') {
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.click('#legal [aria-controls=analyticsChoices]');
-      await page.check('#allowStats');
-      await page.check('#allowReplay');
-      await page.click('#analyticsChoices button[value=save]');
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForSelector('#opening', { state: 'detached' });
+      await preferences('#legal', true, true);
       await page.click('#start');
       for (let i = 0; i < 6; i++) {
         await page.waitForSelector('.reading #sign');
@@ -139,9 +147,7 @@ async function run(engine, mode) {
       assert.ok(matching('game_opened').length >= 2);
       assert.ok(matching('game_opened').every(e => e.properties.distinct_id === id));
       assert.equal(matching('round_completed').length, 1);
-      await page.click('#recap [aria-controls=analyticsChoices]');
-      await page.click('#analyticsChoices button[value=no]');
-      await page.waitForSelector('#recap:visible');
+      await preferences('#recap', false, false);
       await page.waitForTimeout(500);
       const before = requests.length;
       await page.reload({ waitUntil: 'domcontentloaded' });
@@ -149,21 +155,14 @@ async function run(engine, mode) {
       await page.waitForTimeout(3500);
       assert.equal(requests.length, before);
       assert.deepEqual(errors, []);
-      await page.click('#recap [aria-controls=analyticsChoices]');
-      await page.check('#allowStats');
-      await page.click('#analyticsChoices button[value=save]');
+      await preferences('#recap', true, false);
       await page.waitForTimeout(3600);
       assert.notEqual(matching('game_opened').at(-1).properties.distinct_id, id);
       console.log('Guest return, withdrawal and re-consent passed');
       return;
     }
     if (engine === webkit && mode === 'stats+replay') await page.screenshot({ path: '.preview/analytics-home.png' });
-    await page.click('#legal [aria-controls=analyticsChoices]');
-    assert.ok(!(await page.isChecked('#allowStats')) && !(await page.isChecked('#allowReplay')));
-    if (engine === webkit && mode === 'stats+replay') await page.screenshot({ path: '.preview/analytics-options.png' });
-    if (mode.includes('stats')) await page.check('#allowStats');
-    if (mode.includes('replay')) await page.check('#allowReplay');
-    await page.click('#analyticsChoices button[value=save]');
+    await preferences('#legal', mode.includes('stats'), mode.includes('replay'));
     await page.waitForTimeout(1200);
     await page.click('#start');
     await page.waitForSelector('.reading #sign');

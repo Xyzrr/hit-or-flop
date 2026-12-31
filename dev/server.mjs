@@ -139,7 +139,7 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
       ? current('guesses:histogram', { app, player: 'preview' }, copy.guesses[app] ?? null)
       : null;
   }
-  const files = { '/convex.js': 'node_modules/convex/dist/browser.bundle.js', '/dev/states.js': 'dev/states.js', '/dev': 'dev/states.html' };
+  const files = { '/privacy': 'site/privacy/index.html', '/convex.js': 'node_modules/convex/dist/browser.bundle.js', '/dev/states.js': 'dev/states.js', '/dev': 'dev/states.html' };
   const server = createServer(async (req, res) => {
     const send = (code, type, body) => res.writeHead(code, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store' }).end(body);
     try {

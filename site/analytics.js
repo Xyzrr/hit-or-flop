@@ -1,28 +1,20 @@
 // Optional analytics. No SDK, requests, analytics IDs, or event backlog before consent.
-import { active, saveKey } from './account.js';
+import { active } from './account.js';
 import { play, total } from './state.js';
-import { $, el } from './dom.js';
+import { preferenceKey, blocked, readConsent } from './consent.js';
 
 const token = typeof FLOPCAST_ANALYTICS === 'string' && FLOPCAST_ANALYTICS;
-const key = saveKey() + '.analytics.v1';
-const blocked = () => navigator.globalPrivacyControl || navigator.doNotTrack === '1';
+const key = preferenceKey();
 let client, pending, choice, reading, submitted, lastResult;
-const read = () => {
-  try {
-    return JSON.parse(localStorage.getItem(key));
-  } catch {
-    return null;
-  }
-};
 function allowed() {
-  const stored = read();
+  const stored = readConsent();
   return (
     !!(choice?.analytics || choice?.replay) &&
     !blocked() &&
     stored?.id === choice.id &&
     stored.analytics === choice.analytics &&
     stored.replay === choice.replay &&
-    saveKey() + '.analytics.v1' === key
+    preferenceKey() === key
   );
 }
 
@@ -150,59 +142,20 @@ function stop() {
   client = null;
 }
 
-export function analyticsButton() {
-  const button = el('button', 'link', 'Analytics & replay');
-  button.setAttribute('aria-haspopup', 'dialog');
-  button.setAttribute('aria-controls', 'analyticsChoices');
-  button.hidden = !token;
-  button.onclick = () => {
-    $('allowStats').checked = !!choice?.analytics && !blocked();
-    $('allowReplay').checked = !!choice?.replay && !blocked();
-    $('analyticsChoices').showModal();
-  };
-  return button;
-}
-
 export function initAnalytics() {
   if (!token) return;
-  const dialog = $('analyticsChoices'),
-    analytics = $('allowStats'),
-    replay = $('allowReplay');
-  choice = blocked() ? null : read();
-  $('legal').append(analyticsButton());
-  analytics.disabled = replay.disabled = Boolean(blocked());
-  $('privacySignal').hidden = !blocked();
-  dialog.onkeydown = e => e.stopPropagation();
-  dialog.querySelector('form').onsubmit = e => {
-    e.preventDefault();
-    const on = e.submitter?.value === 'save' && (analytics.checked || replay.checked) && !blocked();
-    const next = on ? { analytics: analytics.checked, replay: replay.checked, id: choice?.id || crypto.randomUUID() } : null;
-    try {
-      if (on) localStorage.setItem(key, JSON.stringify(next));
-      else localStorage.removeItem(key);
-    } catch {
-      stop();
-      $('storageError').hidden = false;
-      return;
-    }
-    dialog.close();
-    if (choice && next && next.analytics === choice.analytics && next.replay === choice.replay) return;
-    if (choice) {
-      stop();
-      location.reload();
-    } else if (on) {
-      choice = next;
-      start().catch(stop);
-    }
-  };
+  choice = blocked() ? null : readConsent();
   addEventListener('storage', e => {
     if (e.key === key || e.key === null || e.key === 'flopcastAccount') {
       stop();
       if (e.key === key) location.reload();
     }
   });
-  addEventListener('pageshow', () => {
-    if (!allowed()) stop();
+  // Back navigation can restore the game from before the privacy page was opened.
+  addEventListener('pageshow', event => {
+    if (!event.persisted || allowed()) return;
+    stop();
+    if (!blocked() && readConsent()) location.reload();
   });
   document.addEventListener('visibilitychange', tick);
   addEventListener('pagehide', () => {

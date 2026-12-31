@@ -5,6 +5,11 @@
   body { margin: 0 auto; max-width: 42em; padding: 24px 20px 64px; background: #fff4ea; color: #32102a; font: 17px/1.6 system-ui, sans-serif }
   h1, h2 { line-height: 1.2 } h2 { margin-top: 1.8em; font-size: 21px } a { color: #126462 }
   nav { display: flex; gap: 20px }
+  form:not([hidden]) { display: grid; gap: 10px; padding: 18px; background: #fff; border-radius: 14px }
+  label { display: flex; align-items: center; gap: 10px; cursor: pointer }
+  input { width: 20px; height: 20px; accent-color: #126462 }
+  button { justify-self: start; border: 0; border-radius: 24px; padding: 10px 20px; background: #126462; color: white; font: inherit; cursor: pointer }
+  output:empty { display: none }
 </style></head><body>
 <nav><a href="/">Flopcast</a><a href="/terms">Terms</a></nav>
 <main>
@@ -16,9 +21,16 @@
 <p>We send your player ID, game IDs and guesses to Convex, our backend provider. We store the first guess for each game under that ID to count guesses once and show comparison charts. Chart requests include the ID so we can exclude your own guess. Public charts show totals and distributions.</p>
 <p>If you suggest a game, we store what you type and whether you said you worked on it, and we may look the game up on Steam. We don’t attach your name, profile or player ID, so please leave out personal details you don’t want us to keep.</p>
 <h2>Optional analytics and session replay</h2>
-<p>Both are off unless you opt in. Use Analytics &amp; replay on the home screen or recap to change either choice at any time. Choices are saved separately for guest play and each signed-in account in this browser. We honor Global Privacy Control and Do Not Track.</p>
+<p>Both are off unless you opt in. Change either choice here at any time. Choices are saved separately for guest play and each signed-in account in this browser. We honor Global Privacy Control and Do Not Track.</p>
 <p>With gameplay analytics enabled, PostHog receives game IDs, guesses, outcomes, interactions, device information and timing so we can understand where players stop, share or return. A random guest ID or a pseudonymous ID derived from your Flopcast account connects visits. Your account ID works across devices where you opt in.</p>
 <p>With session replay enabled, PostHog records game screens including canvases, clicks, scrolling, console messages and request timings to help us debug gameplay. It does not record your microphone or other apps. Visible text, names, group activity, typed entries (even before submission), suggestion text, URLs and invite codes may appear in recordings. Avoid entering private details. Request headers, bodies and cross-origin iframe recording are off. PostHog receives network information such as your IP address when connecting to its US service. See <a href="https://posthog.com/privacy">PostHog’s privacy policy</a>.</p>
+<form id="preferences" hidden>
+  <label><input type="checkbox" id="allowStats">Allow gameplay analytics</label>
+  <label><input type="checkbox" id="allowReplay">Allow session replay</label>
+  <button>Save choices</button>
+  <output role="status"></output>
+</form>
+<script type="module" src="/privacy/preferences.js"></script>
 <p>Turning a choice off stops future collection for that choice. It does not delete previous records. For deletion requests contact us before clearing your browser data.</p>
 <h2>Sharing and friends</h2>
 <p>A result link contains the round or game IDs and your guesses. Anyone with the link can read and forward them, even if you hide guesses on your profile. The standard result link omits your display name.</p>

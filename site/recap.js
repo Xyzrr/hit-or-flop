@@ -1,5 +1,5 @@
 import { suggestGame } from './suggest.js';
-import { track, analyticsButton } from './analytics.js';
+import { track } from './analytics.js';
 import { celebrate } from './ceremony.js';
 import { socialRecap, refreshRecap, addChallenger, inviteOption, groupChallenge } from './social.js';
 import { openDetails } from './details.js';
@@ -111,7 +111,9 @@ export function recap(finished = false) {
     f.append(suggest);
     list.append(f);
   }
-  list.append(analyticsButton());
+  const privacy = el('a', 'link', 'Privacy');
+  privacy.href = '/privacy';
+  list.append(privacy);
   R0.append(list);
   refreshRecap();
   layout();
