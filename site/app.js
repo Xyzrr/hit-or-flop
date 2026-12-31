@@ -201,20 +201,6 @@ Promise.all([boot(), fonts]).then(() => {
   initSocial();
 });
 
-// Re-enter through boot for new links, including back/forward between two
-// different lineups. Never apply a rival to a previously loaded round.
-addEventListener('hashchange', async e => {
-  if ([e.oldURL, e.newURL].some(url => new URL(url).hash.startsWith('#free1-'))) return location.reload();
-  const dare = decode(linkCode('challenge'));
-  if (play.day && dare) {
-    await meet(dare);
-    if (decode(linkCode('challenge'))?.guesses.join() !== dare.guesses.join()) return;
-    leaveFree();
-    play.dailyRival = dare.day === play.day.number ? dare : null;
-    home();
-  }
-});
-
 let rz;
 
 addEventListener('resize', () => {

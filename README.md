@@ -67,7 +67,7 @@ Run it after `seed` too. Until it has run, the site falls back to loading every 
 
 Daily links use the date and Daily number. Dated links reopen past lineups with separate progress and no streak credit. Older links without a date still work on their original day.
 
-Free play links carry six ordered Steam app IDs and the sender’s guesses in the challenge query parameter. Daily challenges also use this parameter, and friend and group links use invite. Older fragment links still work. Both players are scored against the same current review counts, so scores can change if the data is refreshed. If a game leaves the catalog, the challenge is unavailable. The browser keeps up to 20 shared lineups, including completed Free play rounds, separately from the current filters, regular round and Daily. Opening a friend’s reply for a completed lineup goes straight to the comparison.
+Free play links carry six ordered Steam app IDs and the sender’s guesses in the challenge query parameter. Daily challenges also use this parameter, and friend and group links use invite. Both players are scored against the same current review counts, so scores can change if the data is refreshed. If a game leaves the catalog, the challenge is unavailable. The browser keeps up to 20 shared lineups, including completed Free play rounds, separately from the current filters, regular round and Daily. Opening a friend’s reply for a completed lineup goes straight to the comparison.
 
 The per-game comparison counts guesses in strictly lower scoring tiers. Ties don't count as wins. The chart and comparison use the same sample, excluding the current player.
 

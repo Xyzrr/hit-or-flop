@@ -19,8 +19,8 @@ for (const [i, title] of ['Out of Touch', 'Armchair Critic', 'In the Loop', 'Tre
 const apps = ['7', '20', '19', '400', '5', '6'];
 const guesses = [0, 5, 100000, 22001, 42, 17];
 const freeCode = encodeFree(apps, guesses);
-assert.deepEqual(decodeFree('#' + freeCode), { apps, guesses });
-for (const bad of ['#free1-', freeCode.replace('7.', '20.'), freeCode.replace('7.', ''), freeCode + '-ex-tra', '#dare-1-x'])
+assert.deepEqual(decodeFree(freeCode), { apps, guesses });
+for (const bad of ['free1-', freeCode.replace('7.', '20.'), freeCode.replace('7.', ''), freeCode + '-ex-tra', 'dare-1-x'])
   assert.equal(decodeFree(bad), null);
 
 const certain = estimate(Array(6).fill({ tiers: [0, 0, 0, 1, 0, 0] }));
@@ -393,7 +393,7 @@ const stories = [
       const link = new URL(copied.split('\n').at(-1));
       assert.equal(link.hash, '');
       const code = link.searchParams.get('challenge');
-      const challenge = name === 'free' ? link.search : '#' + code;
+      const challenge = link.search;
       assert.deepEqual(decodeFree(code), { apps: first, guesses: first.map(reviews) });
       await page.click('#again');
       await page.waitForSelector('.reading');
@@ -417,7 +417,7 @@ const stories = [
       assert.ok(await page.isEnabled('#deal'));
       // Returning a score to the original sender compares against their
       // finished six, even if they have already started their next round.
-      await page.goto(server.url + '#' + encodeFree(first, Array(6).fill(0)));
+      await page.goto(server.url + '?challenge=' + encodeFree(first, Array(6).fill(0)));
       await page.waitForSelector('.recapping .duel');
       assert.match(await text(page, 'recap'), /You win/);
       // Simulate a recipient who has no history for these six games.
@@ -615,7 +615,7 @@ const stories = [
       await page.click('#closeChallenge');
       assert.equal(await page.evaluate(() => window.shared.text), dare);
       // Reading the link back gives the same guesses.
-      const read = await page.evaluate(async hash => (await import('/rules.js')).decode(hash), dare.match(/&challenge=(dare-\S+)/)[1]);
+      const read = await page.evaluate(async code => (await import('/rules.js')).decode(code), dare.match(/&challenge=(dare-\S+)/)[1]);
       assert.deepEqual(read, { day: 1, name: '', guesses: GUESSES });
       assert.deepEqual(
         server.saved.map(x => x.reviews),
@@ -665,12 +665,12 @@ const stories = [
       await page.route('**/api/query', route => route.request().postDataJSON().path === 'guesses:histogram'
         ? route.fulfill({ json: { status: 'success', value: { bars: [1, 2, 1], tiers: [1, 1, 0, 1, 0, 1], human: 1, ai: 3 }, logLines: [] } })
         : route.continue());
-      const hash = await page.evaluate(async g => '#' + (await import('/rules.js')).encode(1, g, 'Ana'), GUESSES);
+      const challenge = await page.evaluate(async g => (await import('/rules.js')).encode(1, g, 'Ana'), GUESSES);
       await page.addInitScript(() => {
         Object.defineProperty(navigator, 'share', { configurable: true, value: data => window.shared = data.text });
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
       });
-      await page.goto(server.url + '?' + hash);
+      await page.goto(server.url + '?challenge=' + challenge);
       await ready(page);
       assert.equal(await text(page, 'hTitle'), 'Can you beat Ana?');
       assert.equal(await page.locator('.dareScore').innerText(), `${TOTAL} / 600`);
@@ -746,11 +746,11 @@ const stories = [
       assert.ok(await page.locator('.dareBox .note').isHidden());
       await page.click('#closeChallenge');
       assert.match(await page.evaluate(() => window.copied), /&challenge=dare-1-/);
-      // A legacy link without a date only works on its original day.
+      // Ignore a challenge for a different Daily.
       await page.evaluate(() => {
         localStorage.clear();
       });
-      await page.goto(server.url + '?old' + hash.replace('dare-1-', 'dare-9-'));
+      await page.goto(server.url + '?challenge=' + challenge.replace('dare-1-', 'dare-9-'));
       await ready(page);
       assert.match(await text(page, 'home'), /^Flopcast Can you tell the Steam hits from the flops\? Start the daily six Suggest a game Privacy Terms$/);
     },

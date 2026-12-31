@@ -173,19 +173,19 @@ test('challenge links carry nobody, the sender, or a group and the sender',async
   const { encode, decode, encodeFree, decodeFree }=await import('../site/rules.js');
   const g=[1,2,3,4,5,6], from='a'.repeat(32), group='b'.repeat(32);
   for (const [make,read] of [[encode(1,g),decode],[encodeFree(['1','2','3','4','5','6'],g),decodeFree]] as const) {
-    const plain=read('#'+make);
+    const plain=read(make);
     expect(plain!.guesses).toEqual(g);
     expect(plain).not.toHaveProperty('invite');
-    expect(read('#'+make+'~'+from)).toEqual({...plain,invite:from});
-    expect(read('#'+make+'~'+group+'~'+from)).toEqual({...plain,invite:from,group});
-    expect(read('#'+make+'~g'+group+'~'+from)).toEqual({...plain,invite:from,group});
-    expect(read('#'+make+'~g'+group)).toEqual({...plain,group});
-    expect(read('#'+make+'~'+group+'~'+from+'~'+from)).toBeNull();
+    expect(read(make+'~'+from)).toEqual({...plain,invite:from});
+    expect(read(make+'~'+group+'~'+from)).toBeNull();
+    expect(read(make+'~g'+group+'~'+from)).toEqual({...plain,invite:from,group});
+    expect(read(make+'~g'+group)).toEqual({...plain,group});
+    expect(read(make+'~'+group+'~'+from+'~'+from)).toBeNull();
   }
   for (const name of ['Sam','Ana María','O’Neil-Ø (x)~g','🎮 李']) {
     for (const [make,read] of [[encode(1,g,name),decode],[encodeFree(['1','2','3','4','5','6'],g,name),decodeFree]] as const) {
       expect(make).toMatch(/^[\w%.-]+$/);
-      expect(read('#'+make+'~g'+group+'~'+from)).toMatchObject({name,guesses:g,group,invite:from});
+      expect(read(make+'~g'+group+'~'+from)).toMatchObject({name,guesses:g,group,invite:from});
     }
   }
 });

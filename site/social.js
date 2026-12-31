@@ -22,7 +22,7 @@ const panel = $('socialBody'), dialog = $('social');
 const text = s => el('p', '', s);
 const title = s => el('h2', '', s);
 const invite = () => {
-  // Group links end with the code of whoever copied them. Older ones don't.
+  // Group links can include the sender’s friend code.
   const m = /^(friend|group)-([a-f0-9]{32})(?:~([a-f0-9]{32}))?$/.exec(linkCode('invite'));
   return m && { kind: m[1], token: m[2], ...m[1] === 'group' && m[3] && { from: m[3] } };
 };
@@ -801,7 +801,6 @@ export function initSocial() {
     if (play.mode === 'recap' && session()) refreshRecap();
   };
   $('closeSocial').onclick = () => dialog.close();
-  addEventListener('hashchange',()=>{ if (invite() && !dialog.open) open(); });
   addEventListener('storage',e=>{ if (['flopcastGuest','flopcastAccount'].includes(e.key)) location.reload(); });
   if (invite()) {
     // The invite belongs to the dialog. Going back after joining must not
