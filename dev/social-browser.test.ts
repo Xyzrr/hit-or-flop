@@ -259,17 +259,17 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await recapBoard.locator('.socialTabs button').first().innerText()).toBe('Friends');
     expect(await recapBoard.locator('.groupNav .fullBoard').isVisible()).toBe(false);
     await b.locator('#challengeFriend').click();
-    // In a group, the challenge invites them to it by default. The friend option and a second group stay out of the way.
-    const withGroup=b.getByRole('checkbox',{name:'Also invite them to Cinema club'});
+    // In a group, the challenge invites them to it by default. Both choices are independently editable.
+    const withGroup=b.getByRole('checkbox',{name:'Invite them to Cinema club'});
     expect(await withGroup.isChecked()).toBe(true);
-    expect(await b.locator('#withInvite,.createChallengeGroup,.groupInvite select').evaluateAll(all=>all.filter(e=>e.checkVisibility()).length)).toBe(0);
+    expect(await b.locator('.createChallengeGroup,.groupInvite select').evaluateAll(all=>all.filter(e=>e.checkVisibility()).length)).toBe(0);
     await b.locator('#copyResult').click();
     const copied=()=>b.evaluate(()=>navigator.clipboard.readText());
     const groupMessage=(await copied()).split('\n'), groupChallenge=groupMessage.at(-1)!;
     expect(groupMessage.at(-2)).toBe('Beat me and join “Cinema club”');
     expect(groupChallenge).toMatch(/~g[0-9a-f]{32}~[0-9a-f]{32}$/);
     // You can invite someone to the group without becoming friends.
-    const befriend=b.locator('.dareBox .withFriends');
+    const befriend=b.getByRole('checkbox',{name:'Add them as a friend'});
     await befriend.uncheck();
     await b.locator('#copyResult').click();
     const groupOnly=(await copied()).split('\n').at(-1)!;
@@ -277,20 +277,22 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await b.locator('#closeChallenge').click();
     await b.locator('#challengeFriend').click();
     expect(await befriend.isChecked()).toBe(false);
-    await befriend.check();
-    // The link says who sent it.
-    expect(groupMessage.at(-1)).toMatch(/-Robin~g/);
-    // Turning it off gives a plain challenge, and is remembered.
-    await withGroup.click();
+    expect(groupChallenge).toMatch(/-Robin~g/);
+    await withGroup.uncheck();
+    expect(await befriend.isVisible()).toBe(true);
     await b.locator('#copyResult').click();
     expect(await copied()).not.toMatch(/~|Cinema/);
+    await befriend.check();
+    await b.locator('#copyResult').click();
+    const challenge=(await copied()).split('\n').at(-1)!;
+    expect(challenge).toBe(groupChallenge.replace(/~g[0-9a-f]{32}(?=~)/,''));
+    expect(await copied()).not.toContain('Cinema club');
     await b.locator('#closeChallenge').click();
     await b.locator('#challengeFriend').click();
     expect(await withGroup.isChecked()).toBe(false);
-    await withGroup.click();
+    expect(await befriend.isChecked()).toBe(true);
+    await withGroup.check();
     await b.locator('#closeChallenge').click();
-    // Links from before groups carry just the sender.
-    const challenge=groupChallenge.replace(/~g[0-9a-f]{32}(?=~)/,'');
     const c=await visit('Chris');
     await c.locator('#closeSocial').click();
     expect(await c.locator('#activity').isVisible()).toBe(false);
@@ -313,7 +315,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await c.locator('.dareBox .createChallengeGroup').click();
     await c.getByPlaceholder('Group name').fill('Indie club');
     await c.getByRole('button',{name:'Create group',exact:true}).click();
-    const indie=c.getByRole('checkbox',{name:'Also invite them to Indie club'});
+    const indie=c.getByRole('checkbox',{name:'Invite them to Indie club'});
     await indie.waitFor();
     expect(await indie.isChecked()).toBe(true);
     expect(await c.locator('#social').isVisible()).toBe(false);
@@ -482,7 +484,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     });
     await mia.close();
     // Accepting just a friend invite through Google resumes the same six without another Start.
-    const friendDare = dare.replace(/~g[0-9a-f]{32}/, '');
+    const friendDare = new URL(challenge).search + new URL(challenge).hash;
     const pat = await visit('', friendDare, false);
     await pat.evaluate(()=>{ (window as any).credential='third'; });
     await pat.locator('.dareTerms').filter({hasText:'become friends with Robin'}).waitFor();
@@ -491,7 +493,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await pat.getByPlaceholder('Your display name').fill('Pat');
     await pat.getByRole('button',{name:'Continue',exact:true}).click();
     await pat.locator('body.reading').waitFor();
-    expect(new URL(pat.url()).hash).toBe(new URL(groupChallenge).hash.replace(/~g[0-9a-f]{32}/, ''));
+    expect(new URL(pat.url()).hash).toBe(new URL(challenge).hash);
     const session = await pat.evaluate(()=>JSON.parse(localStorage.flopcastAccount).session);
     const board = await t.query(api.social.board,{session,day});
     expect(board.groups).toHaveLength(0);

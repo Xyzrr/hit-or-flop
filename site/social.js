@@ -87,11 +87,7 @@ async function fetchBoard(group) {
     friends.append(profile);
     friends.title = friends.ariaLabel = 'Friends · ' + profileLabel(data);
   }
-  if (!group && key === boardKey()) {
-    showActivity(data);
-    const check = $('withInvite');
-    if (check) check.value = data.invite;
-  }
+  if (!group && key === boardKey()) showActivity(data);
   return data;
 }
 async function board(group) {
@@ -772,87 +768,93 @@ function showActivity(data) {
   if (play.mode === 'home') layout();
 }
 
-// Outside a group, result links stay anonymous unless you opt in. In one, the group comes along by
-// default, and the message says so. Turning that off is remembered.
+// A challenge can include a group invite, a friend invite, both, or neither.
 export function inviteOption(copy, share, create) {
-  const label = el('div','inviteOption'), toggle = el('label','withInvite'), check = el('input');
-  check.type = 'checkbox';
-  check.id = 'withInvite';
-  check.value = '';
-  toggle.append(check,'Include a friend invite');
-  const note = el('small','','Anyone with this link can see your display name and add you as a friend.');
+  const label = el('div','inviteOption'), friendRow = el('label','withInvite'), includeFriend = el('input');
+  includeFriend.type = 'checkbox';
+  includeFriend.id = 'withInvite';
+  friendRow.append(includeFriend,'Add them as a friend');
+  const note = el('small');
   const form = el('form','guestProfile'), field = input('Your display name');
   const submit = el('button','primary','Create guest profile');
   const error = el('small');
   error.role = 'alert';
   form.append(field,submit,error);
-  const club = el('div','groupInvite'), row = el('label','withInvite'), into = el('input'), pick = el('select');
-  into.type = 'checkbox';
-  into.id = 'withGroup';
-  pick.ariaLabel = 'Group to invite them to';
-  const warning = el('small','','Anyone with this link can join and see members’ names and scores.');
-  const friends = befriendOption(), alsoFriends = friends.querySelector('input');
-  club.append(row,pick,friends,warning);
-  label.append(toggle,note,form,club);
-  let groups = [], touched = false;
-  const chosen = () => into.checked && groups[pick.selectedIndex];
+  const groupOptions = el('div','groupInvite'), groupRow = el('label','withInvite'), includeGroup = el('input'), groupPicker = el('select');
+  includeGroup.type = 'checkbox';
+  includeGroup.id = 'withGroup';
+  groupPicker.ariaLabel = 'Group to invite them to';
+  groupOptions.append(groupRow,groupPicker);
+  label.append(groupOptions,friendRow,note,form);
+  let groups = [], touched = false, friendCode;
+  const selectedGroup = () => includeGroup.checked && groups[groupPicker.selectedIndex];
   function update() {
-    const grouped = groups.length > 0;
-    club.hidden = !grouped;
-    create.hidden = grouped;
-    warning.hidden = friends.hidden = !into.checked;
-    pick.hidden = groups.length < 2 || !into.checked;
-    toggle.hidden = grouped || !!session() && !check.value;
-    note.hidden = grouped || !check.checked;
-    form.hidden = grouped || !check.checked || !!session();
-    copy.disabled = share.disabled = !grouped && check.checked && !check.value;
+    const group = selectedGroup();
+    groupOptions.hidden = !groups.length;
+    create.hidden = !!groups.length;
+    groupPicker.hidden = groups.length < 2 || !group;
+    friendRow.hidden = !!session() && !friendCode;
+    form.hidden = !includeFriend.checked || !!session();
+    copy.disabled = share.disabled = includeFriend.checked && !friendCode;
+    note.hidden = !group && !includeFriend.checked;
+    note.textContent = group
+      ? includeFriend.checked ? 'Anyone with this link can join, see members’ names and scores, and add you as a friend.'
+                      : 'Anyone with this link can join and see members’ names and scores.'
+      : 'Anyone with this link can see your display name and add you as a friend.';
     if (!form.hidden) field.focus();
   }
   function reset() {
-    const data = session() && boards.get(boardKey());
-    groups = data ? data.groups : [];
-    check.checked = false;
-    if (data) check.value = data.invite;
-    into.checked = localStorage.flopcastGroupInvite !== 'off';
-    alsoFriends.checked = befriending();
+    const data = boards.get(boardKey());
+    groups = data?.groups || [];
+    friendCode = data?.invite;
+    includeGroup.checked = groups.length > 0 && localStorage.flopcastGroupInvite !== 'off';
+    // Previously, disabling the group always produced a plain link. Preserve that
+    // choice until the player has used the independent controls.
+    const savedFriend = localStorage.flopcastChallengeFriend;
+    includeFriend.checked = groups.length > 0 && (savedFriend == null ? includeGroup.checked && befriending() : savedFriend === 'on');
     const last = Math.max(0,groups.findIndex(g => g.id === localStorage.flopcastGroup));
-    pick.replaceChildren(...groups.map(g => el('option','',g.name)));
-    pick.selectedIndex = groups.length ? last : -1;
-    row.replaceChildren(into,el('span','',groups.length === 1 ? 'Also invite them to ' + groups[0].name : 'Also invite them to a group'));
+    groupPicker.replaceChildren(...groups.map(g => el('option','',g.name)));
+    groupPicker.selectedIndex = groups.length ? last : -1;
+    groupRow.replaceChildren(includeGroup,el('span','',groups.length === 1 ? 'Invite them to ' + groups[0].name : 'Invite them to a group'));
     update();
   }
-  check.onchange = update;
-  into.onchange = () => {
-    localStorage.flopcastGroupInvite = into.checked ? 'on' : 'off';
+  includeFriend.onchange = includeGroup.onchange = () => {
+    if (groups.length) {
+      localStorage.flopcastGroupInvite = includeGroup.checked ? 'on' : 'off';
+      localStorage.flopcastChallengeFriend = includeFriend.checked ? 'on' : 'off';
+    }
     update();
   };
-  pick.onchange = () => { localStorage.flopcastGroup = groups[pick.selectedIndex].id; };
+  groupPicker.onchange = () => { localStorage.flopcastGroup = groups[groupPicker.selectedIndex].id; };
   label.addEventListener('input',() => { touched = true; });
   for (const b of [copy,share]) b.addEventListener('click',() => { touched = true; });
   form.onsubmit = async e => {
     e.preventDefault();
     if (submit.disabled) return;
-    submit.disabled = check.disabled = true;
+    submit.disabled = includeFriend.disabled = true;
     try {
-      check.value = await registerGuest(field.value);
+      friendCode = await registerGuest(field.value);
       update();
       refreshRecap();
       copy.focus();
     } catch (e) {
       error.textContent = typeof e.data === 'string' ? e.data : 'Couldn’t create your profile. Try again.';
-    } finally { submit.disabled = check.disabled = false; }
+    } finally { submit.disabled = includeFriend.disabled = false; }
   };
   return { label, reset() { touched = false; reset(); },
     // Links can be reset and groups joined elsewhere. Never change what's already been chosen or copied.
     refresh() {
-      const before = JSON.stringify(groups), unknown = !check.value;
+      const before = JSON.stringify(groups);
       if (session()) fetchBoard().then(data => {
-        if (!touched && label.isConnected && (unknown || JSON.stringify(data.groups) !== before)) reset();
+        if (!touched && label.isConnected && (friendCode !== data.invite || JSON.stringify(data.groups) !== before)) reset();
       }).catch(()=>{});
     },
     sender: () => session() && (boards.get(boardKey())?.name || field.value.trim()),
-    line: () => chosen() ? 'Beat me and join “' + chosen().name + '”\n' : '',
-    suffix: () => chosen() ? '~g' + chosen().invite + (alsoFriends.checked ? '~' + check.value : '') : !groups.length && check.checked ? '~' + check.value : '',
+    line: () => selectedGroup() ? 'Beat me and join “' + selectedGroup().name + '”\n' : '',
+    suffix: () => {
+      const group = selectedGroup();
+      return (group ? '~g' + group.invite : '') + (includeFriend.checked ? '~' + friendCode : '');
+    },
   };
 }
 
