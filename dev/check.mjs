@@ -678,10 +678,13 @@ const stories = [
         await page.click('#go');
         await landed(page);
         assert.equal(await text(page, 'theirSum'), String(running));
-        assert.ok((await text(page, 'comparison')).includes('Ana +' + POINTS[i]));
+        assert.equal((await page.locator('#how .pal em').innerText()).trim(), '· +' + POINTS[i]);
+        assert.equal((await page.locator('#how .mine em').innerText()).trim(), i ? '· +100' : '· +75');
         if (!i) await shot('result');
-        if (!i) assert.equal(await page.locator('#comparison b').innerText(), 'You were closer than 75% of players');
-        assert.match(await text(page, 'comparison'), /lead|trail|Tied overall/);
+        assert.equal(await text(page, 'comparison'), [
+          'Ana pulls ahead by 25', 'You take the lead by 75', 'You still lead by 75',
+          'You extend your lead to 125', 'You extend your lead to 225', 'You still lead by 225',
+        ][i]);
         await page.click('#next');
       }
       await page.waitForSelector('#recap:not([hidden])');

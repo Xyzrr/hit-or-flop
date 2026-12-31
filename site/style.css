@@ -891,6 +891,17 @@ details summary {
   font-size: 17px;
   line-height: 1.1;
 }
+:is(#how, .detail-how) .pal b {
+  display: inline-block;
+  vertical-align: bottom;
+  max-width: min(9em, 34vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#how span em {
+  font: 600 14px/1.1 "Albert Sans", sans-serif;
+  color: #705366;
+}
 :is(#how, .detail-how) .pal span {
   top: 51px;
   font-size: 15px;

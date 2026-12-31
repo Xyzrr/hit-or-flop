@@ -12,6 +12,19 @@ import { SteamPage } from './steam.js';
 import { World } from './world/world.js';
 import { Effects } from './world/effects.js';
 
+function leadUpdate(lead, previous, name) {
+  if (!lead) return 'You’re tied!';
+  const ahead = lead > 0;
+  const margin = Math.abs(lead);
+  if (previous * lead <= 0)
+    return ahead ? `You take the lead by ${margin}` : `${name} pulls ahead by ${margin}`;
+  if (margin > Math.abs(previous))
+    return ahead ? `You extend your lead to ${margin}` : `${name} extends the lead to ${margin}`;
+  if (margin < Math.abs(previous))
+    return ahead ? `${name} cuts your lead to ${margin}` : `You cut the gap to ${margin}`;
+  return ahead ? `You still lead by ${margin}` : `${name} still leads by ${margin}`;
+}
+
 // The result, on the same scale as the slider: where everyone's guesses fell, the real count, your handle where you left it, and the gap between.
 // The bars are the ones guesses:histogram counts. It goes on past the top, so whatever is there joins the last bar.
 const BARS = [0, 15, 30, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000, TOP];
@@ -35,26 +48,31 @@ export function drawChart(o, rv, game = play.game, target = $) {
     if (n) add('s', '', { left: pc(BARS[i]) + '%', width: `calc(${pc(BARS[i + 1]) - pc(BARS[i])}% - 2px)`, height: (n / top) * 40 + 'px' });
   });
   const comparison = target('comparison');
-  const rank = comparisonText(G?.tiers, o.tier);
+  const duel = rv && play.mode !== 'recap';
+  const name = play.rival?.name || 'Friend';
   comparison.replaceChildren();
-  if (rank) comparison.append(el('b', '', rank));
-  if (rv && play.mode !== 'recap') {
+  if (duel) {
     const lead = total() - points(outcomes(play.rival.guesses.slice(0, play.run.i + 1)));
-    const standing = lead === 0 ? 'Tied overall' : `You ${lead > 0 ? 'lead' : 'trail'} by ${Math.abs(lead)}`;
-    comparison.prepend(el('span', '', `You +${o.pts} · ${play.rival.name || 'Friend'} +${rv.pts}`), el('span', '', standing));
+    comparison.append(el('span', '', leadUpdate(lead, lead - o.pts + rv.pts, name)));
+  } else {
+    const rank = comparisonText(G?.tiers, o.tier);
+    if (rank) comparison.append(el('b', '', rank));
   }
   comparison.hidden = !comparison.childElementCount;
   add('u', '', { left: Math.min(a, b) + '%', width: Math.abs(a - b) + '%' });
   add('i', o.count > TOP ? 'real beyond' : 'real', { left: b + '%' });
-  const mark = (c, p, t) => {
+  const mark = (c, p, who, result) => {
     const m = add('i', c, { left: p + '%' }),
-      l = el('span', '', t);
+      l = el('span');
+    l.append(el('b', '', who), ' ' + num(result.guess));
+    if (duel) l.append(el('em', '', ' · +' + result.pts));
     l.style.translate = `-${clamp(p, 0, 100)}% 0`;
     m.append(l);
   };
-  if (rv) mark('pal', pc(rv.guess), `${(play.rival.name || 'Friend').slice(0, 10)} ${num(rv.guess)}`);
-  mark('mine', a, `You ${num(o.guess)}`);
-  e.ariaLabel = `You said ${num(o.guess)}. ${o.how} ${comparison.innerText}`;
+  if (rv) mark('pal', pc(rv.guess), name, rv);
+  mark('mine', a, 'You', o);
+  const scores = duel ? ` You earned ${o.pts} points. ${name} guessed ${num(rv.guess)} and earned ${rv.pts} points.` : '';
+  e.ariaLabel = `You said ${num(o.guess)}. ${o.how}${scores} ${comparison.innerText}`;
 }
 
 function reviewLabel(n, pct, recent) {
