@@ -27,6 +27,9 @@
 .player .rank,.player .waiting { color:#705366 }
 .player strong { text-align:right; font-size:17px }
 .player .waiting { font-size:15px; font-weight:600 }
+.standings.wide .player { grid-template-columns:minmax(18px,auto) minmax(0,1fr) auto minmax(34px,auto) }
+.standings.wide .rank { min-width:3ch; font-variant-numeric:tabular-nums }
+.rankGap { text-align:center; color:#705366; border-top:1px solid #32102a22; line-height:1.6 }
 .standings [open] .player b { white-space:normal; overflow-wrap:anywhere }
 .squares { display:flex; gap:3px }
 .squares i { width:15px; height:15px; border-radius:4px; background:var(--award) }

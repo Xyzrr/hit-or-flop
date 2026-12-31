@@ -1,20 +1,36 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+const board = v.union(v.id("clubs"), v.id("profiles"));
+
 // Everything is keyed by Steam app id, so re-importing the games never breaks saved guesses.
 export default defineSchema({
   profiles: defineTable({
     name: v.string(), invite: v.string(), google: v.optional(v.string()), share: v.boolean(),
     burst: v.optional(v.object({ start: v.number(), count: v.number() })),
-    friends: v.array(v.id("profiles")), groups: v.array(v.id("clubs")),
+    groups: v.array(v.id("clubs")),
+    friends: v.optional(v.array(v.id("profiles"))), // from before members had it
   }).index("invite", ["invite"]).index("google", ["google"]),
   sessions: defineTable({ digest: v.string(), profile: v.id("profiles") }).index("digest", ["digest"]),
   // Steam IDs in deal order. Keep this out of profiles read by leaderboards.
   freeHistory: defineTable({ profile: v.id("profiles"), seen: v.string() }).index("by_profile", ["profile"]),
   clubs: defineTable({
     name: v.string(), invite: v.string(), owner: v.id("profiles"),
-    members: v.array(v.id("profiles")),
+    members: v.optional(v.array(v.id("profiles"))), // from before members had their own table
   }).index("invite", ["invite"]),
+  // groups.ts keeps these three, for groups and for each person's friends. board is the group or the person.
+  members: defineTable({ board, profile: v.id("profiles") })
+    .index("by_board", ["board"]).index("by_board_profile", ["board", "profile"]),
+  // One row per board for each finish on a day that's still going.
+  standings: defineTable({ board, day: v.string(), profile: v.id("profiles"), score: v.number() })
+    .index("by_board_day_score", ["board", "day", "score"]).index("by_board_profile_day", ["board", "profile", "day"]).index("by_day", ["day"]),
+  // How many finished with each score, in steps of 5. With no day, how many members. Add up the shards.
+  boardCounts: defineTable({ board, day: v.string(), shard: v.number(), n: v.number(), scores: v.array(v.number()) })
+    .index("by_board_day_shard", ["board", "day", "shard"]).index("by_day", ["day"]),
+  // People an organizer took out of a group, until the invite link is reset.
+  removed: defineTable({ club: v.id("clubs"), profile: v.id("profiles") }).index("by_club_profile", ["club", "profile"]),
+  // New guest profiles in the last minute, for a limit on them.
+  signups: defineTable({ shard: v.number(), start: v.number(), count: v.number() }).index("by_shard", ["shard"]),
   finishes: defineTable({
     profile: v.id("profiles"), day: v.string(), guesses: v.array(v.number()), apps: v.array(v.string()), score: v.number(), points: v.optional(v.array(v.number())),
   }).index("profile_day", ["profile", "day"]),
@@ -103,4 +119,9 @@ export default defineSchema({
   }).index("by_player_app", ["player", "app"]).index("by_app", ["app"])
     .index("by_app_reviews", ["app", "reviews"])
     .index("by_app_source", ["app", "source"]).index("by_source", ["source"]),
+  // Human guesses for games in open dailies, added up so that nobody's page has to read them all: counts[i] people said
+  // values[i]. through is the creation time of the last one counted.
+  tallies: defineTable({
+    app: v.string(), through: v.number(), human: v.number(), values: v.array(v.number()), counts: v.array(v.number()),
+  }).index("by_app", ["app"]),
 });

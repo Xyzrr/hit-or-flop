@@ -79,13 +79,15 @@ function packGuesses(g) {
 export const encode = (day, g, name) => {
   return `dare-${day}-${packGuesses(g)}${name ? '-' + name : ''}`;
 };
-// A challenge can end with the sender's invite code, or a group's and then the sender's, like a group link.
+// A challenge can end with the sender's invite code, a group's after a g, or both. Some early links have both without the g.
 function invites(codes) {
-  const [invite, group] = codes.split('~').slice(1).reverse();
+  const all = codes.split('~').slice(1), marked = all.find(c => c[0] === 'g');
+  const [invite, unmarked] = all.filter(c => c !== marked).reverse();
+  const group = marked?.slice(1) ?? unmarked;
   return { ...(invite && { invite }), ...(group && { group }) };
 }
 export function decode(hash) {
-  const m = /^#?dare-(\d{1,4})-([a-z0-9]{1,24})(?:-([A-Za-z0-9]{1,14}))?((?:~[a-f0-9]{32}){0,2})$/.exec(hash);
+  const m = /^#?dare-(\d{1,4})-([a-z0-9]{1,24})(?:-([A-Za-z0-9]{1,14}))?((?:~g?[a-f0-9]{32}){0,2})$/.exec(hash);
   if (!m) return null;
   const guesses = unpackGuesses(m[2]);
   return guesses && { day: +m[1], name: m[3] || '', guesses, ...invites(m[4]) };
@@ -95,7 +97,7 @@ export function decode(hash) {
 // fragment so a challenge never depends on random draws or filter settings.
 export const encodeFree = (apps, guesses) => `free1-${apps.join('.')}-${packGuesses(guesses)}`;
 export function decodeFree(hash) {
-  const m = /^#?free1-([1-9]\d{0,9}(?:\.[1-9]\d{0,9}){5})-([a-z0-9]{1,24})((?:~[a-f0-9]{32}){0,2})$/.exec(hash);
+  const m = /^#?free1-([1-9]\d{0,9}(?:\.[1-9]\d{0,9}){5})-([a-z0-9]{1,24})((?:~g?[a-f0-9]{32}){0,2})$/.exec(hash);
   if (!m) return null;
   const apps = m[1].split('.');
   if (new Set(apps).size !== 6) return null;

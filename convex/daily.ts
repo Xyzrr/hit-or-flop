@@ -19,7 +19,7 @@ export async function reserved(ctx: QueryCtx) {
   return new Set([...await read("open"), ...await read(undefined)].flatMap(x => x.apps));
 }
 
-const dateIn = (hours: number) => new Date(Date.now() + hours * 36e5).toISOString().slice(0, 10);
+export const dateIn = (hours: number) => new Date(Date.now() + hours * 36e5).toISOString().slice(0, 10);
 // Whether a day has begun in any time zone, or is about to: the same moment tick opens it.
 export const hasStarted = (day: string) => day <= dateIn(15);
 // Runs every hour. Each player's day starts at their own midnight, so a day is open from when it begins in the first

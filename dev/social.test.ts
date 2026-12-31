@@ -69,17 +69,11 @@ test('a group link befriends whoever copied it, and nobody else',async()=>{
   expect(await friends(cara)).toEqual(['Bob']);
   expect((await friends(bob)).sort()).toEqual(['Alice','Cara']);
   expect(await friends(alice)).toEqual(['Bob']);
-  // Your own link, a reset code and a full list still leave you in the group.
+  // Your own link, and a reset code still leave you in the group.
   await join(cara.session,cara.invite);
   expect(await friends(cara)).toEqual(['Bob']);
   await t.mutation(social.manage,{session:bob.session,change:{rotate:'6'.repeat(32)}});
   expect(await join(dan.session,bob.invite)).toBe(group);
-  expect(await friends(dan)).toEqual([]);
-  await t.run(async ctx=>{
-    const a=(await ctx.db.query('profiles').withIndex('invite',q=>q.eq('invite',alice.invite)).unique())!;
-    await ctx.db.patch(a._id,{friends:Array(150).fill(a.friends[0])});
-  });
-  expect(await join(dan.session,alice.invite)).toBe(group);
   expect(await friends(dan)).toEqual([]);
   expect((await t.query(social.board,{session:dan.session,day,group})).rows).toHaveLength(4);
 });
@@ -140,7 +134,7 @@ test('membership, invite rotation, early scores and guess visibility',async()=>{
   await t.mutation(social.manage,{session:alice.session,change:{group,rotate:bob.invite}});
   expect(await t.query(social.preview,{kind:'group',token:invite})).toBeNull();
 });
-test('only the organizer can remove a member, which also resets the group link',async()=>{
+test('only the organizer can remove a member, who can’t return until the link is reset',async()=>{
   const t=await fixture(), cara={session:'c'.repeat(64),name:'Cara',invite:'4'.repeat(32)};
   await t.mutation(social.register,cara);
   const link='7'.repeat(32), group=await t.mutation(social.makeGroup,{session:alice.session,name:'Club',invite:link});
@@ -148,17 +142,23 @@ test('only the organizer can remove a member, which also resets the group link',
   for (const p of [bob,cara]) await t.mutation(social.join,{session:p.session,kind:'group',token:link});
   expect(await t.query(social.preview,{kind:'group',token:link,session:bob.session})).toBeNull();
   const ids=await t.run(async ctx=>Object.fromEntries((await ctx.db.query('profiles').collect()).map(p=>[p.name,p._id])));
-  const expel=(session:string,id:any,rotate='8'.repeat(32))=>t.mutation(social.manage,{session,change:{group,expel:id,rotate}});
+  const expel=(session:string,id:any,rotate?:string)=>t.mutation(social.manage,{session,change:{group,expel:id,...rotate && {rotate}}});
   await expect(expel(bob.session,ids.Cara)).rejects.toThrow(/organizer/);
   await expect(expel(alice.session,ids.Alice)).rejects.toThrow(/Already removed/);
   await expel(alice.session,ids.Bob);
-  await expect(expel(alice.session,ids.Bob,'9'.repeat(32))).rejects.toThrow(/Already removed/);
+  await expect(expel(alice.session,ids.Bob)).rejects.toThrow(/Already removed/);
   await expect(t.query(social.board,{session:bob.session,day:'2026-12-30',group})).rejects.toThrow(/Join this group/);
   expect((await t.query(social.board,{session:bob.session,day:'2026-12-30'})).groups).toEqual([]);
-  await expect(t.mutation(social.join,{session:bob.session,kind:'group',token:link})).rejects.toThrow(/expired/);
+  await expect(t.mutation(social.join,{session:bob.session,kind:'group',token:link})).rejects.toThrow(/removed/);
   const board=await t.query(social.board,{session:cara.session,day:'2026-12-30',group});
   expect(board.rows.map(r=>r.name).sort()).toEqual(['Alice','Cara']);
-  expect(board.groups[0].invite).toBe('8'.repeat(32));
+  expect(board.groups[0].invite).toBe(link);
+  await t.mutation(social.manage,{session:alice.session,change:{group,rotate:'8'.repeat(32)}});
+  await t.mutation(social.join,{session:bob.session,kind:'group',token:'8'.repeat(32)});
+  // A page still open from before resets the link as it removes someone.
+  await expel(alice.session,ids.Bob,'9'.repeat(32));
+  await expect(t.mutation(social.join,{session:bob.session,kind:'group',token:'8'.repeat(32)})).rejects.toThrow(/expired/);
+  await t.mutation(social.join,{session:bob.session,kind:'group',token:'9'.repeat(32)});
 });
 test('challenge links carry nobody, the sender, or a group and the sender',async()=>{
   const { encode, decode, encodeFree, decodeFree }=await import('../site/rules.js');
@@ -169,6 +169,8 @@ test('challenge links carry nobody, the sender, or a group and the sender',async
     expect(plain).not.toHaveProperty('invite');
     expect(read('#'+make+'~'+from)).toEqual({...plain,invite:from});
     expect(read('#'+make+'~'+group+'~'+from)).toEqual({...plain,invite:from,group});
+    expect(read('#'+make+'~g'+group+'~'+from)).toEqual({...plain,invite:from,group});
+    expect(read('#'+make+'~g'+group)).toEqual({...plain,group});
     expect(read('#'+make+'~'+group+'~'+from+'~'+from)).toBeNull();
   }
 });
@@ -332,7 +334,8 @@ test('a burst of guests cannot block Google sign-in, and repeated sign-ins are l
   const t=await fixture(), g=t.withIdentity(identity);
   vi.stubEnv('GOOGLE_SIGN_IN','public');
   await t.run(async ctx=>{
-    for(let i=0;i<120;i++) await ctx.db.insert('profiles',{name:'Guest',invite:String(i).padStart(32,'0'),friends:[],groups:[],share:true});
+    for(const x of await ctx.db.query('signups').collect()) await ctx.db.delete(x._id);
+    for(let shard=0;shard<16;shard++) await ctx.db.insert('signups',{shard,start:Date.now(),count:100});
   });
   await expect(t.mutation(social.register,{session:'f'.repeat(64),name:'Guest',invite})).rejects.toThrow(/Too many/);
   const connect=(n:number,expected:any)=>g.mutation(social.connect,{...link,session:undefined,invite,expected,

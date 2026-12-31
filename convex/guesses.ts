@@ -1,4 +1,5 @@
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { ConvexError, v } from "convex/values";
 
 import { refreshPreferred } from "./catalog";
@@ -47,62 +48,75 @@ const MOST_READ = 1000;
 // Where each bar starts: every third stop of the site's slider, so the bars are evenly spaced on it. Keep in step with BARS in site/result.js.
 const BARS = [0, 15, 30, 60, 120, 250, 500, 1000, 2000, 4000, 8000, 15000, 30000, 60000, 120000];
 
+// Past this many, one guess can't move the chart, so it comes from the tally.
+const PLENTY = 200;
+// New rows can arrive slightly out of order, and reading where they land would make people's guesses wait. Leave the newest.
+const SETTLED = 10_000, BATCH = 4000, MOST_VALUES = 2000;
+export const tallyOpen = internalMutation({
+  args: {},
+  handler: async ctx => {
+    const open = await ctx.db.query("days").withIndex("by_state_day", q => q.eq("state", "open")).take(10);
+    let due = 0;
+    for (const app of new Set(open.flatMap(x => x.apps))) {
+      const tally = await ctx.db.query("tallies").withIndex("by_app", q => q.eq("app", app)).unique();
+      const fresh = await ctx.db.query("guesses").withIndex("by_app", q => q.eq("app", app)
+        .gt("_creationTime", tally?.through ?? 0).lt("_creationTime", Date.now() - SETTLED)).first();
+      if (fresh) { await ctx.scheduler.runAfter(0, internal.guesses.tally, { app }); due++; }
+    }
+    return due;
+  },
+});
+export const tally = internalMutation({
+  args: { app: v.string() },
+  handler: async (ctx, { app }) => {
+    const old = await ctx.db.query("tallies").withIndex("by_app", q => q.eq("app", app)).unique();
+    const rows = await ctx.db.query("guesses").withIndex("by_app", q => q.eq("app", app)
+      .gt("_creationTime", old?.through ?? 0).lt("_creationTime", Date.now() - SETTLED)).take(BATCH);
+    if (!rows.length) return 0;
+    const found = new Map((old?.values ?? []).map((value, i) => [value, old!.counts[i]]));
+    let human = old?.human ?? 0;
+    for (const x of rows) {
+      if (x.source === "ai" || x.reviews === undefined) continue;
+      // The slider has few stops, but any number can be typed. Round the rarest so this stays one small row.
+      const value = found.has(x.reviews) || found.size < MOST_VALUES ? x.reviews : Number(x.reviews.toPrecision(2));
+      found.set(value, (found.get(value) ?? 0) + 1);
+      human++;
+    }
+    const row = { app, through: rows.at(-1)!._creationTime, human, values: [...found.keys()], counts: [...found.values()] };
+    if (old) await ctx.db.replace("tallies", old._id, row); else await ctx.db.insert("tallies", row);
+    if (rows.length === BATCH) await ctx.scheduler.runAfter(0, internal.guesses.tally, { app });
+    return rows.length;
+  },
+});
+
 // How many guesses fall in each bar. The player asking is left out, because the site adds their guess itself.
 export const histogram = query({
   args: { app: v.string(), player: v.string() },
   handler: async (ctx, { app, player }) => {
-    const read = async (source: "human" | "ai" | undefined) =>
+    const tally = await ctx.db.query("tallies").withIndex("by_app", q => q.eq("app", app)).unique();
+    const plenty = tally && tally.human >= PLENTY;
+    const read = async (source: "human" | "ai" | undefined): Promise<[number, number][]> =>
       (await ctx.db.query("guesses").withIndex("by_app_source", q => q.eq("app", app).eq("source", source)).order("desc").take(MOST_READ))
-        .flatMap(x => x.reviews === undefined || x.player === player ? [] : [x.reviews]); // older rows have only a range
-    const human = [...await read("human"), ...await read(undefined)];
-    const ai = human.length < ENOUGH_HUMANS ? await read("ai") : [];
+        .flatMap(x => x.reviews === undefined || x.player === player ? [] : [[x.reviews, 1]]); // older rows have only a range
+    const human = plenty ? tally.values.map((n, i): [number, number] => [n, tally.counts[i]]) : [...await read("human"), ...await read(undefined)];
+    const ai = !plenty && human.length < ENOUGH_HUMANS ? await read("ai") : [];
     const bars = BARS.map(() => 0);
     const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
     // Scoring is symmetric. Build the six ranges once, then count ties in each tier.
     const bands = answer && scoreBands(answer.n);
     const tiers = TIERS.map(() => 0);
-    for (const n of [...human, ...ai]) {
-      bars[BARS.filter(min => n >= min).length - 1]++;
+    for (const [n, people] of [...human, ...ai]) {
+      bars[BARS.filter(min => n >= min).length - 1] += people;
       const band = bands?.find(b => n >= b.low && n <= b.high);
-      if (band) tiers[band.tier]++;
+      if (band) tiers[band.tier] += people;
     }
-    return { bars, tiers, human: human.length, ai: ai.length };
+    return { bars, tiers, human: plenty ? tally.human : human.length, ai: ai.length };
   },
 });
 
-// Count complete rounds in the recent sample. Never send player IDs to the browser.
-// With fewer than ten other finishes the client shows an estimated distribution.
-export const scores = query({
-  args: { day: v.string(), player: v.string() },
-  handler: async (ctx, { day, player }) => {
-    const daily = await ctx.db.query("days").withIndex("by_day", q => q.eq("day", day)).unique();
-    if (!daily?.state || daily.apps.length !== 6) return null;
-    const rounds = new Map<string, { games: number; score: number }>();
-    for (const app of daily.apps) {
-      const answer = await ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique();
-      if (!answer) return null;
-      const bands = scoreBands(answer.n);
-      const guesses = await ctx.db.query("guesses").withIndex("by_app", q => q.eq("app", app))
-        .order("desc").take(MOST_READ);
-      for (const row of guesses) {
-        const n = row.reviews;
-        if (row.player === player || row.source === "ai" || n === undefined) continue;
-        const round = rounds.get(row.player) ?? { games: 0, score: 0 };
-        round.games++;
-        round.score += Number(bands.find(b => n >= b.low && n <= b.high)!.points);
-        rounds.set(row.player, round);
-      }
-    }
-    const bins = Array<number>(121).fill(0);
-    let completed = 0;
-    for (const { games, score } of rounds.values()) {
-      if (games !== 6) continue;
-      bins[score / 5]++;
-      completed++;
-    }
-    return completed >= 10 ? bins : null;
-  },
-});
+// Site versions from before the estimated distribution ask for this, and show the estimate without it.
+// It read thousands of guesses for every visitor. Remove once nothing calls it.
+export const scores = query({ args: { day: v.string(), player: v.string() }, handler: () => null });
 
 // Guesses made by AI, to fill the histogram until there are enough human ones. Internal, so the website can't call it.
 export const addAi = internalMutation({

@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { query, mutation, type QueryCtx, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { outcome } from "../site/rules.js";
+import { absorb, befriend, disband, enter, exit, friendCount, friendsAmong, isFriend, listed, posted, senior, unfriend } from "./groups";
 
 type User = Id<"profiles">;
 const auth = { session: v.string() };
@@ -33,15 +34,22 @@ async function user(ctx: QueryCtx, session: string) {
   check(!me.google || Date.now() - row._creationTime < 30 * 86400000, "Session expired. Please reconnect.");
   return me;
 }
+// About 1,600 a minute.
+const SIGNUP_SHARDS = 16, SIGNUPS = 100;
 async function create(ctx: MutationCtx, name: string, invite: string, google?: string) {
   // Coarse circuit breaker for bursts of anonymous registrations. A Google account
   // gets only one profile, so a flood of guests can't lock out people signing in.
   if (!google) {
-    const recent = await ctx.db.query("profiles").withIndex("by_creation_time", q => q.gt("_creationTime", Date.now() - 60000)).take(120);
-    check(recent.length < 120, "Too many new profiles. Please try again in a minute.");
+    // One popular link brings many people at once, so they're counted over several rows instead of queuing for one.
+    const shard = Math.floor(Math.random() * SIGNUP_SHARDS), now = Date.now();
+    const row = await ctx.db.query("signups").withIndex("by_shard", q => q.eq("shard", shard)).unique();
+    const same = row && now - row.start < 60000;
+    check(!same || row.count < SIGNUPS, "Too many new profiles. Please try again in a minute.");
+    const next = { shard, start: same ? row.start : now, count: same ? row.count + 1 : 1 };
+    if (row) await ctx.db.replace("signups", row._id, next); else await ctx.db.insert("signups", next);
   }
   check(!await ctx.db.query("profiles").withIndex("invite", q => q.eq("invite", code(invite))).first(), "Please try again.");
-  return ctx.db.insert("profiles", { name: label(name), invite, google, friends: [], groups: [], share: true });
+  return ctx.db.insert("profiles", { name: label(name), invite, google, groups: [], share: true });
 }
 
 export const register = mutation({
@@ -65,7 +73,7 @@ export const preview = query({
     if (kind === "friend" && session) {
       const me = await user(ctx, session);
       const other = await friend(ctx, token);
-      return other && other._id !== me._id && !me.friends.includes(other._id) ? other.name : null;
+      return other && other._id !== me._id && !await isFriend(ctx, me._id, other._id) ? other.name : null;
     }
     const target = kind === "friend" ? await friend(ctx, token) : await club(ctx, token);
     // Nothing to offer someone who's already in the group.
@@ -80,11 +88,6 @@ async function limit(ctx: MutationCtx, me: Awaited<ReturnType<typeof user>>) {
   await ctx.db.patch(me._id, { burst: { start: burst.start, count: burst.count + 1 } });
 }
 type Profile = Awaited<ReturnType<typeof user>>;
-const full = (me: Profile, other: Profile) => me.friends.length >= 150 || other.friends.length >= 150;
-async function befriend(ctx: MutationCtx, me: Profile, other: Profile) {
-  await ctx.db.patch(me._id, { friends: [...me.friends, other._id] });
-  await ctx.db.patch(other._id, { friends: [...other.friends, me._id] });
-}
 // A group link also carries the invite code of whoever copied it.
 export const join = mutation({
   args: { ...auth, ...inviteArgs, from: v.optional(v.string()) },
@@ -95,22 +98,21 @@ export const join = mutation({
       const other = await friend(ctx, token);
       check(other, "This invitation has expired.");
       check(other._id !== me._id, "This is your own invitation.");
-      if (!me.friends.includes(other._id)) {
-        check(!full(me, other), "Friend list full.");
-        await befriend(ctx, me, other);
-      }
+      if (!await isFriend(ctx, me._id, other._id)) await befriend(ctx, me._id, other._id);
       return null;
     }
     const group = await club(ctx, token);
     check(group, "This invitation has expired.");
-    if (!group.members.includes(me._id)) {
-      check(me.groups.length < 30 && group.members.length < 100, "Group limit reached.");
-      await ctx.db.patch(group._id, { members: [...group.members, me._id] });
+    if (!me.groups.includes(group._id)) {
+      check(me.groups.length < 30, "Group limit reached.");
+      const out = await ctx.db.query("removed").withIndex("by_club_profile", q => q.eq("club", group._id).eq("profile", me._id)).first();
+      check(!out, "You were removed from this group.");
+      await enter(ctx, group._id, me._id);
       await ctx.db.patch(me._id, { groups: [...me.groups, group._id] });
     }
-    // An expired code or a full list never stops someone joining the group.
+    // An expired code never stops someone joining the group.
     const other = from && await friend(ctx, from);
-    if (other && other._id !== me._id && !me.friends.includes(other._id) && !full(me, other)) await befriend(ctx, me, other);
+    if (other && other._id !== me._id && !await isFriend(ctx, me._id, other._id)) await befriend(ctx, me._id, other._id);
     return group._id;
   },
 });
@@ -122,7 +124,8 @@ export const makeGroup = mutation({
     await limit(ctx, me);
     check(me.groups.length < 30, "Group limit reached.");
     check(!await club(ctx, invite), "Please try again.");
-    const id = await ctx.db.insert("clubs", { name: label(name, 40), invite, owner: me._id, members: [me._id] });
+    const id = await ctx.db.insert("clubs", { name: label(name, 40), invite, owner: me._id });
+    await enter(ctx, id, me._id);
     await ctx.db.patch(me._id, { groups: [...me.groups, id] });
     return id;
   },
@@ -133,7 +136,7 @@ export const manage = mutation({
     v.object({ share: v.boolean() }), v.object({ remove: v.id("profiles") }), v.object({ add: v.id("profiles") }),
     v.object({ leave: v.id("clubs") }), v.object({ rotate: v.string(), group: v.optional(v.id("clubs")) }),
     v.object({ group: v.id("clubs"), name: v.string() }),
-    v.object({ group: v.id("clubs"), expel: v.id("profiles"), rotate: v.string() }),
+    v.object({ group: v.id("clubs"), expel: v.id("profiles"), rotate: v.optional(v.string()) }),
   ) },
   handler: async (ctx, { session, change }) => {
     const me = await user(ctx, session);
@@ -142,41 +145,44 @@ export const manage = mutation({
     if ("share" in change) return ctx.db.patch(me._id, { share: change.share });
     if ("remove" in change) {
       const other = await ctx.db.get(change.remove);
-      check(other && me.friends.includes(other._id), "Already removed.");
-      await ctx.db.patch(me._id, { friends: me.friends.filter(id => id !== other._id) });
-      return ctx.db.patch(other._id, { friends: other.friends.filter(id => id !== me._id) });
+      check(other && await isFriend(ctx, me._id, other._id), "Already removed.");
+      return unfriend(ctx, me._id, other._id);
     }
     // Only from a group you're both in. Its members already see everything a friend would.
     if ("add" in change) {
       const other = await ctx.db.get(change.add);
       check(other && other._id !== me._id && other.groups.some(id => me.groups.includes(id)), "You’re no longer in the same group.");
-      if (me.friends.includes(other._id)) return;
-      check(!full(me, other), "Friend list full.");
-      return befriend(ctx, me, other);
+      if (!await isFriend(ctx, me._id, other._id)) await befriend(ctx, me._id, other._id);
+      return;
     }
     if ("leave" in change) {
       const g = await ctx.db.get(change.leave);
       check(g && me.groups.includes(g._id), "Already left.");
-      const members = g.members.filter(id => id !== me._id);
+      await exit(ctx, g._id, me._id);
       await ctx.db.patch(me._id, { groups: me.groups.filter(id => id !== g._id) });
-      if (!members.length) return ctx.db.delete(g._id);
-      return ctx.db.patch(g._id, { members, owner: g.owner === me._id ? members[0] : g.owner });
+      if (g.owner !== me._id) return;
+      const next = await senior(ctx, g._id);
+      return next ? ctx.db.patch(g._id, { owner: next.profile }) : disband(ctx, g._id);
     }
-    if ("rotate" in change && !change.group) {
+    if ("rotate" in change && change.rotate !== undefined && !change.group) {
       check(!await friend(ctx, change.rotate), "Please try again.");
       return ctx.db.patch(me._id, { invite: change.rotate });
     }
     const group = change.group && await ctx.db.get(change.group);
     check(group && group.owner === me._id, "Only the organizer can change this group.");
     if ("name" in change) return ctx.db.patch(group._id, { name: label(change.name, 40) });
-    check(!await club(ctx, change.rotate), "Please try again.");
-    // Removing someone also replaces the link, or they could walk straight back in.
+    if (change.rotate !== undefined) check(!await club(ctx, change.rotate), "Please try again.");
+    // The link may be public, so removing someone leaves it alone and turns them away by name. Resetting it is a fresh
+    // start: whoever gets the new one was meant to. Sites from before that reset it with every removal.
     if ("expel" in change) {
       const other = await ctx.db.get(change.expel);
-      check(other && other._id !== me._id && group.members.includes(other._id), "Already removed.");
+      check(other && other._id !== me._id && other.groups.includes(group._id), "Already removed.");
+      await exit(ctx, group._id, other._id);
       await ctx.db.patch(other._id, { groups: other.groups.filter(id => id !== group._id) });
-      return ctx.db.patch(group._id, { invite: change.rotate, members: group.members.filter(id => id !== other._id) });
+      if (change.rotate === undefined) return void await ctx.db.insert("removed", { club: group._id, profile: other._id });
     }
+    for (const x of await ctx.db.query("removed").withIndex("by_club_profile", q => q.eq("club", group._id)).take(1000))
+      await ctx.db.delete("removed", x._id);
     return ctx.db.patch(group._id, { invite: change.rotate });
   },
 });
@@ -218,6 +224,7 @@ export const sync = mutation({
     if (importing) check(me.google && (await googleAccount(ctx)).google === me.google, "Sign in again to import.");
     check(rounds.length <= 25, "Too many games.");
     const skipped: string[] = [];
+    let changed = false;
     for (const { day, apps, guesses } of rounds) {
       if (guesses.length !== 6 || guesses.some(n => !Number.isInteger(n) || n < 0 || n > 10_000_000)) { skipped.push(day); continue; }
       const d = await ctx.db.query("days").withIndex("by_day", q => q.eq("day", day)).unique();
@@ -233,7 +240,9 @@ export const sync = mutation({
       const row = { profile: me._id, day, apps, guesses, score, points };
       if (old) await ctx.db.replace(old._id, row);
       else await ctx.db.insert("finishes", row);
+      changed ||= d.state === "open";
     }
+    if (changed) await posted(ctx, me);
     return skipped;
   },
 });
@@ -248,7 +257,8 @@ export const board = query({
       return { id, name: g.name, owner: g.owner === me._id, invite: g.invite };
     }));
     const selected = group ? (await ctx.db.get("clubs", group))! : null;
-    const ids = selected ? selected.members : [me._id, ...me.friends];
+    const board = await listed(ctx, group ?? me._id, day, me._id);
+    const friends = await friendsAmong(ctx, me._id, board.rows.map(x => x.id));
     const mine = await finish(ctx, me._id, day);
     // Older finishes only stored a total. Reconstruct them once per lineup
     // and omit the breakdown if updated review counts would change the score.
@@ -257,7 +267,7 @@ export const board = query({
       if (!counts.has(app)) counts.set(app, ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique().then(a => a?.n));
       return counts.get(app)!;
     }
-    const rows = await Promise.all(ids.map(async id => {
+    const rows = await Promise.all(board.rows.map(async ({ id, rank, gap }) => {
       const p = (await ctx.db.get(id))!, f = id === me._id ? mine : await finish(ctx, id, day);
       const unlocked = mine && f && mine.apps.every((a,i) => f.apps[i] === a);
       let points = f?.points ?? null;
@@ -268,10 +278,11 @@ export const board = query({
           if (breakdown.reduce((s,n) => s + n, 0) === f.score) points = breakdown;
         }
       }
-      return { id, name: p.name, points, organizer: selected?.owner === id, self: id === me._id, friend: me.friends.includes(id), done: !!f, score: f?.score ?? null,
-        guesses: unlocked && (p.share || id === me._id) ? f.guesses : null };
+      return { id, name: p.name, points, organizer: selected?.owner === id, self: id === me._id, friend: friends.has(id), done: !!f, score: f?.score ?? null,
+        guesses: unlocked && (p.share || id === me._id) ? f.guesses : null,
+        rank, gap: !!gap };
     }));
-    return { groups, rows: rows.sort((a,b) => (b.score ?? -1) - (a.score ?? -1)), name: me.name,
+    return { groups, rows, members: board.members, played: board.played, name: me.name,
       share: me.share, linked: !!me.google, invite: me.invite, unlocked: !!mine };
   },
 });
@@ -282,7 +293,7 @@ export const career = query({
   handler: async (ctx, { session, id, day }) => {
     const me = await user(ctx, session);
     const them = await ctx.db.get(id);
-    check(them && (id === me._id || me.friends.includes(id) || them.groups.some(g => me.groups.includes(g))), "This player isn’t in your friends or groups.");
+    check(them && (id === me._id || await isFriend(ctx, me._id, id) || them.groups.some(g => me.groups.includes(g))), "This player isn’t in your friends or groups.");
     const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", id)).order("desc").take(1000);
     if (!rows.length) return null;
     const days = rows.map(r => Date.parse(r.day) / 86400000);
@@ -327,36 +338,9 @@ export const account = query({
     const guest = await guestOf(ctx, session);
     const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", existing._id)).order("desc").take(2000);
     return { id: existing._id, name: existing.name, days: rows.map(r => r.day), guest: guest && {
-      friends: guest.friends.filter(id => id !== existing._id).length, groups: guest.groups.length } };
+      friends: await friendCount(ctx, guest._id) - +await isFriend(ctx, guest._id, existing._id), groups: guest.groups.length } };
   },
 });
-// Moves a guest's friends, groups and scores into an account, then removes the guest.
-// Lists can pass their usual limits here, so nobody is dropped along the way.
-async function absorb(ctx: MutationCtx, guest: Profile, into: User) {
-  const swap = (ids: User[]) => [...new Set(ids.map(id => id === guest._id ? into : id))];
-  for (const id of guest.friends) {
-    const other = await ctx.db.get(id);
-    if (other) await ctx.db.patch(id, { friends: swap(other.friends).filter(f => f !== id) });
-  }
-  for (const id of guest.groups) {
-    const group = await ctx.db.get(id);
-    if (group) await ctx.db.patch(id, { members: swap(group.members), owner: group.owner === guest._id ? into : group.owner });
-  }
-  const me = (await ctx.db.get(into))!;
-  await ctx.db.patch(into, {
-    friends: [...new Set([...me.friends, ...guest.friends])].filter(id => id !== into && id !== guest._id),
-    groups: [...new Set([...me.groups, ...guest.groups])],
-  });
-  const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", guest._id)).collect();
-  for (const row of rows) {
-    const old = await finish(ctx, into, row.day);
-    if (old && old.score >= row.score) { await ctx.db.delete(row._id); continue; }
-    if (old) await ctx.db.delete(old._id);
-    await ctx.db.patch(row._id, { profile: into });
-  }
-  await ctx.db.delete(guest._id);
-}
-
 export const connect = mutation({
   args: { session: v.optional(v.string()), next: v.string(), invite: v.string(), name: v.string(),
     expected: v.union(v.id("profiles"), v.null()), choice: v.union(v.literal("link"), v.literal("separate"), v.literal("import"), v.literal("merge")) },
@@ -376,7 +360,7 @@ export const connect = mutation({
     if (choice === "merge") {
       const guest = await guestOf(ctx, session);
       check(existing && guest, "Please sign in again.");
-      await absorb(ctx, guest, existing._id);
+      await absorb(ctx, guest._id, existing._id);
       await ctx.db.delete((await sessionRow(ctx, session!))!._id);
     }
     profile ??= await create(ctx, name, invite, google);

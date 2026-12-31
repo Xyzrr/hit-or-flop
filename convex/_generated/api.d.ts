@@ -12,6 +12,7 @@ import type * as catalog from "../catalog.js";
 import type * as crons from "../crons.js";
 import type * as daily from "../daily.js";
 import type * as games from "../games.js";
+import type * as groups from "../groups.js";
 import type * as guesses from "../guesses.js";
 import type * as languages from "../languages.js";
 import type * as load from "../load.js";
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   daily: typeof daily;
   games: typeof games;
+  groups: typeof groups;
   guesses: typeof guesses;
   languages: typeof languages;
   load: typeof load;

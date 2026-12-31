@@ -87,6 +87,14 @@ Every Daily pick and replacement requires a free Steam demo with its own app ID 
 
 The plan is `added/daily.jsonl` in the data folder. It stays out of Git, because it gives future days away. `days` only adds days that aren't planned yet, and `change-days` also replaces planned ones. A day that has started always keeps its games.
 
+## Many people at once
+
+One streamer's link can bring thousands of people in a few minutes, so avoid anything they'd all write to or that each of them would make the server add up again.
+
+- Every group and every person's friends have a leaderboard in `convex/groups.ts`. Finishing posts your score to each one you're on. Totals are split over 16 rows, so people joining or finishing together rarely wait for each other. A board lists 100 people and gives exact ranks for everyone. There's no limit on friends or group members. One person can be in 30 groups.
+- `guesses:tallyOpen` adds up new guesses for the open dailies every minute. A game's chart reads that total once it has 200 human guesses, and leaves the newest 10 seconds out.
+- New guest profiles are limited to about 1,600 a minute across the site. That's `SIGNUPS` in `convex/social.ts`.
+
 ## Keeping it going
 
 Three jobs in `convex/crons.ts` run every hour. They need nobody's computer, no key and no paid service.

@@ -59,7 +59,7 @@ export function recap(finished = false) {
       d.append(c);
     }
     score.append(d);
-    if (play.rival.invite) score.append(addChallenger(play.rival));
+    if (play.rival.invite || play.rival.group) score.append(addChallenger(play.rival));
   } else {
     const t = el('h1', 'sum', num(sum));
     t.append(el('small', '', ' / 600'));
