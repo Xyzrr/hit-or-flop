@@ -666,6 +666,10 @@ const stories = [
         ? route.fulfill({ json: { status: 'success', value: { bars: [1, 2, 1], tiers: [1, 1, 0, 1, 0, 1], human: 1, ai: 3 }, logLines: [] } })
         : route.continue());
       const hash = await page.evaluate(async g => '#' + (await import('/rules.js')).encode(1, g, 'Ana'), GUESSES);
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'share', { configurable: true, value: data => window.shared = data.text });
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
+      });
       await page.goto(server.url + '?' + hash);
       await ready(page);
       assert.equal(await text(page, 'hTitle'), 'Can you beat Ana?');
@@ -694,17 +698,32 @@ const stories = [
       await page.waitForSelector('#recap:not([hidden])');
       assert.match(await text(page, 'recap'), new RegExp(`^You win\\. ${FRIEND_TOTAL} You Visionary to ${TOTAL} Ana Trendspotter`));
       await shot('recap');
-      await page.evaluate(() => {
-        Object.defineProperty(navigator, 'share', { value: undefined });
-        Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => window.copied = t } });
-      });
+      const phone = page.viewportSize().width === 390;
+      assert.equal(await page.locator('.shareDuel').innerText(), phone ? 'Share result' : 'Copy result');
       await page.click('.shareDuel');
-      const reply = await page.evaluate(() => window.copied);
+      const reply = await page.evaluate(phone => phone ? window.shared : window.copied, phone);
       assert.ok(reply.includes(`I won! ${FRIEND_TOTAL}–${TOTAL}`));
-      assert.doesNotMatch(reply, /Ana|~/);
+      assert.match(reply, /&challenge=dare-1-/);
+      assert.doesNotMatch(reply, /Ana|~|Can you beat me/);
+      if (phone) {
+        assert.equal(await page.evaluate(() => window.copied), undefined);
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, 'share', { configurable: true, value: () => { throw new DOMException('Cancelled', 'AbortError'); } });
+        });
+        await page.click('.shareDuel');
+        assert.equal(await page.evaluate(() => window.copied), undefined);
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, 'share', { value: () => { throw new Error('Unavailable'); } });
+        });
+        await page.click('.shareDuel');
+      } else assert.equal(await page.evaluate(() => window.shared), undefined);
+      assert.equal(await page.locator('.duelFeedback').textContent(), reply);
+      assert.equal(await page.locator('.shareDuel').innerText(), 'Copied!');
+      await shot('copied');
       assert.equal(await text(page, 'challengeFriend'), 'Challenge someone else');
       await page.click('#challengeFriend');
-      await page.click('#shareResult');
+      await page.click('#copyResult');
+      assert.equal(await page.locator('.dareBox .note').textContent(), await page.evaluate(() => window.copied));
       await page.click('#closeChallenge');
       assert.match(await page.evaluate(() => window.copied), /&challenge=dare-1-/);
       // A legacy link without a date only works on its original day.

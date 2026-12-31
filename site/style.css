@@ -1794,10 +1794,9 @@ body:not(.recapping) #results { display: none; }
   #home.dare h1 { font-size:30px }
 }
 #comparison span { overflow-wrap:anywhere }
-.shareDuel,.duelFeedback { grid-column:1/-1; overflow-wrap:anywhere }
-.shareDuel { padding:10px; font-weight:700; text-decoration:underline; text-underline-offset:3px }
-.duelFeedback { white-space:pre-wrap }
-.duelFeedback:empty { display:none }
+.anotherChallenge { grid-column:1/-1; justify-self:center; padding:10px; font-weight:700; text-decoration:underline; text-underline-offset:3px }
+.roundActions .note { white-space:pre-wrap; user-select:text; text-align:left; margin:0 !important }
+.duelFeedback { grid-column:1/-1; min-width:0 }
 @media (max-width:699px) {
   .dareTag { margin-bottom:10px }
   .dareScore { margin-top:10px }

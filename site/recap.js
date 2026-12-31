@@ -126,6 +126,19 @@ export function recap(finished = false) {
   $('sr').textContent = `${sum} points out of 600. ${roundTitle(sum)}.`;
 }
 
+async function copyAndShow(message, preview, sum) {
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(message);
+    copied = true;
+  } catch {} // Show selectable text when clipboard access is unavailable.
+  preview.textContent = message;
+  preview.hidden = false;
+  if (copied) track('result_shared', { method: 'copy', score: sum });
+  else getSelection().selectAllChildren(preview);
+  return copied;
+}
+
 function sharing(g, o, sum) {
   const actions = el('div', 'roundActions');
   const launch = el('button', 'go', play.rival ? 'Challenge someone else' : 'Challenge a friend');
@@ -139,25 +152,6 @@ function sharing(g, o, sum) {
   heading.id = 'challengeTitle';
   box.setAttribute('aria-labelledby', heading.id);
   close.onclick = () => box.close();
-  actions.append(launch, keepPlaying());
-  if (play.rival) {
-    const reply = el('button', 'shareDuel', 'Share head-to-head result');
-    const feedback = el('small', 'duelFeedback');
-    feedback.role = 'status';
-    const other = points(outcomes(play.rival.guesses));
-    const result = sum === other ? 'We tied' : sum > other ? 'I won' : 'I lost';
-    reply.onclick = async () => {
-      // Reply to the chat without forwarding anyone’s invitation or name.
-      const text = `Flopcast ${title} 🎟️\n${result}! ${sum}–${other}\n${grid}\nCan you beat me? ${url()}`;
-      if (navigator.share) {
-        try { await navigator.share({ text }); return; }
-        catch (e) { if (e.name === 'AbortError') return; }
-      }
-      try { await navigator.clipboard.writeText(text); feedback.textContent = 'Result copied'; }
-      catch { feedback.textContent = text; getSelection().selectAllChildren(feedback); }
-    };
-    actions.append(reply, feedback);
-  }
   box.onclose = () => box.remove();
   const copy = el('button', 'go', 'Copy challenge');
   copy.id = 'copyResult';
@@ -169,6 +163,38 @@ function sharing(g, o, sum) {
     : `${PAGE}?day=${play.day.day}&challenge=${encodeURIComponent(encode(play.day.number, g, name))}`;
   const title = play.free ? 'Free play' : '#' + play.day.number;
   const text = `Flopcast ${title} 🎟️\n${sum}/600 · ${roundTitle(sum)}\n${grid}\n`;
+  if (play.rival) {
+    const native = !!navigator.share && matchMedia('(pointer: coarse)').matches;
+    const label = native ? 'Share result' : 'Copy result';
+    const reply = el('button', 'go shareDuel', label);
+    const preview = el('p', 'note duelFeedback');
+    preview.hidden = true;
+    preview.role = 'status';
+    const other = points(outcomes(play.rival.guesses));
+    const result = sum === other ? 'We tied' : sum > other ? 'I won' : 'I lost';
+    // Reply without forwarding anyone's invitation or display name.
+    const message = `Flopcast ${title} 🎟️\n${result}! ${sum}–${other}\n${grid}\n${url()}`;
+    let reset;
+    reply.onclick = async () => {
+      if (native) {
+        try {
+          await navigator.share({ text: message });
+          track('result_shared', { method: 'native', score: sum });
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return;
+        }
+      }
+      const copied = await copyAndShow(message, preview, sum);
+      reply.textContent = copied ? 'Copied!' : 'Copy selected text';
+      clearTimeout(reset);
+      reset = setTimeout(() => { reply.textContent = label; }, 2000);
+    };
+    launch.className = 'anotherChallenge';
+    actions.append(reply, keepPlaying(), preview, launch);
+  } else {
+    actions.append(launch, keepPlaying());
+  }
   const preview = el('p', 'note');
   const create = groupChallenge(box, launch);
   const option = inviteOption(copy, share, create);
@@ -177,17 +203,8 @@ function sharing(g, o, sum) {
   const status = el('span', 'shareStatus');
   status.role = 'status';
   copy.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(message());
-      track('result_shared', { method: 'copy', score: sum });
-      preview.hidden = true;
-      status.textContent = 'Challenge copied!';
-    } catch {
-      preview.textContent = message();
-      preview.hidden = false;
-      getSelection().selectAllChildren(preview);
-      status.textContent = 'Copy the selected result';
-    }
+    const copied = await copyAndShow(message(), preview, sum);
+    status.textContent = copied ? 'Challenge copied!' : 'Copy the selected result';
   };
   share.onclick = async () => {
     if (navigator.share) {
