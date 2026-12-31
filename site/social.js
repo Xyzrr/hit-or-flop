@@ -98,7 +98,6 @@ async function board(group) {
   return fetchBoard(group);
 }
 const tierForPoints = points => TIERS.findIndex(([, award]) => award === points);
-const careers = new Map();
 // One line per player. Choosing one opens their page.
 const memberCount = data => data.members ?? data.rows.length;
 const membersLabel = data => memberCount(data).toLocaleString() + (memberCount(data) === 1 ? ' member' : ' members');
@@ -132,9 +131,9 @@ function standings(data, choose, compact = false) {
   return list;
 }
 // Points for each game, plus the guesses once you've both finished the same six.
-function breakdown(row, mine) {
+function breakdown(row, mine, self) {
   const games = !play.archived && play.day?.day === Data.today() && play.day.games;
-  const table = el('table'), compare = games && row.guesses && mine?.guesses;
+  const table = el('table'), compare = games && row.guesses && mine;
   const add = (cells, points) => {
     const tr = el('tr');
     for (const value of cells) tr.append(el(points === undefined ? 'th' : 'td','',value?.toLocaleString()));
@@ -147,26 +146,46 @@ function breakdown(row, mine) {
     tr.append(pay);
     table.append(tr);
   };
-  if (compare) add(row.self ? ['Game','You','Actual'] : ['Game','Them','You','Actual']);
-  row.points.forEach((points,i) => add([games && mine?.done ? games[i].name : 'Game ' + (i + 1),
-    ...compare ? [row.guesses[i],...row.self ? [] : [mine.guesses[i]],games[i].count] : []],points));
+  if (compare) add(self ? ['Game','You','Actual'] : ['Game','Them','You','Actual']);
+  row.points.forEach((points,i) => add([games && mine ? games[i].name : 'Game ' + (i + 1),
+    ...compare ? [row.guesses[i],...self ? [] : [mine[i]],games[i].count] : []],points));
   return table;
 }
-// Someone's record over every Daily. Shows the last known one while it refreshes.
-function career(id) {
-  const box = el('div','career');
-  const fill = c => {
-    if (c === null) return box.replaceChildren(el('p','','No Dailies finished yet'));
-    box.replaceChildren(...[['Streak',c && c.streak + (c.streak === 1 ? ' day' : ' days')],['Average',c?.average],['Best',c?.best]].map(([name,value]) => {
-      const stat = el('div');
-      stat.append(el('b','',value ?? '–'),el('small','',name));
-      return stat;
-    }));
-  };
-  fill(careers.get(id));
-  client.query(api.career,{session:session(),id,day:Data.today()}).then(c => { careers.set(id,c); fill(c); })
-    .catch(() => { if (!careers.has(id)) box.replaceChildren(el('p','','Couldn’t load their record')); });
-  return box;
+// A bar for each of their recent Dailies, with a gap for each one missed and a dot for your score that day.
+function recentDays(p) {
+  const at = day => Date.parse(day) / 864e5, last = at(p.end), first = at(p.recent[0].day);
+  const date = n => new Date(n * 864e5).toLocaleDateString('en',{month:'short',day:'numeric',timeZone:'UTC'});
+  const figure = el('div','history'), bars = el('div','historyBars'), note = el('div','historyNote');
+  const range = () => note.replaceChildren(el('span','',date(first)),el('span','',last === at(Data.today()) ? 'Today' : date(last)));
+  for (let n = first; n <= last; n++) {
+    const day = p.recent.find(r => at(r.day) === n);
+    if (!day) { bars.append(el('i')); continue; }
+    const bar = el('button'), fill = el('b');
+    fill.dataset.tier = Math.min(5,Math.floor(day.score / 100));
+    fill.style.height = day.score / 6 + '%';
+    bar.append(fill);
+    if (day.mine !== null) {
+      const dot = el('u');
+      dot.style.bottom = day.mine / 6 + '%';
+      bar.append(dot);
+    }
+    const label = date(n) + ' · ' + (day.mine === null ? day.score : 'Them ' + day.score + ' · You ' + day.mine);
+    bar.ariaLabel = label;
+    bar.onmouseenter = bar.onfocus = bar.onclick = () => note.replaceChildren(el('span','',label));
+    bar.onblur = range;
+    bars.append(bar);
+  }
+  bars.onmouseleave = range;
+  figure.style.maxWidth = Math.max(110,(last - first + 1) * 44) + 'px'; // a new player's few bars stay slim
+  range();
+  figure.append(bars,note);
+  return figure;
+}
+function rivalry({ wins, losses, both }) {
+  if (!both) return '';
+  if (both === 1) return wins ? 'You won your only matchup.' : losses ? 'They won your only matchup.' : 'You tied your only matchup.';
+  if (wins === losses) return 'You’re even after ' + both + ' Dailies.';
+  return wins > losses ? `You’ve beaten them ${wins} of ${both} times.` : `They’ve beaten you ${losses} of ${both} times.`;
 }
 // Whether your group invites also make you friends, which not everyone wants with everyone they invite. It's remembered.
 const befriending = () => localStorage.flopcastInviteFriends !== 'off';
@@ -423,54 +442,10 @@ function render(data, group) {
   }
 
   function playerView(row) {
-    const back = () => {
-      const shown = showCached(group);
-      playerRow(row.id)?.focus();
-      return shown;
-    };
-    layer('player', () => playerRow(row.id)?.click(), back);
-    view++;
-    $('socialError').textContent = '';
-    const section = (label, ...content) => {
-      const block = el('section','settingsSection'), top = el('div','playerScore');
-      top.append(el('h3','',label));
-      block.append(top,...content);
-      return block;
-    };
-    const heading = el('div','socialHeading'), name = el('div'), arrow = icon('Back','M20 12H4m7-7-7 7 7 7',back);
-    name.append(title(row.name + (row.self ? ' (you)' : '')));
-    if (row.organizer) name.append(el('small','organizer','Organizer'));
-    heading.append(arrow,name);
-    const mine = data.rows.find(r => r.self), today = section('Today’s Daily');
-    today.firstChild.append(row.score === null ? el('span','','Yet to play') : el('strong','',row.score));
-    if (row.points) today.append(breakdown(row,mine));
-    if (row.points && !mine?.done) today.append(text('Finish today’s Daily to compare guesses.'));
-    const actions = el('div','playerActions');
-    const befriended = () => {
-      boards.delete(boardKey());
-      fetchBoard().catch(()=>{});
-      actions.replaceChildren(...choices());
-    };
-    const choices = () => row.self ? [] : [
-      row.friend ? button('Remove friend',async () => {
-        if (!confirm('Remove ' + row.name + ' as a friend? You won’t see each other’s scores unless you share a group.')) return;
-        if (!club) return manage({remove:row.id});
-        await client.mutation(api.manage,{session:who,change:{remove:row.id}});
-        row.friend = false;
-        befriended();
-      },'remove') : button('+ Add friend',async () => {
-        await client.mutation(api.manage,{session:who,change:{add:row.id}});
-        row.friend = true;
-        befriended();
-      }),
-      ...club?.owner ? [button('Remove from group',() =>
-        confirm('Remove ' + row.name + ' from ' + club.name + '? They can’t rejoin unless you reset the invite link.') &&
-          manage({group,expel:row.id}),'remove')] : [],
-    ];
-    actions.append(...choices());
-    panel.replaceChildren(heading,today,section('All time',career(row.id)),actions);
-    dialog.scrollTop = 0;
-    arrow.focus();
+    const mine = data.rows.find(r => r.self);
+    openPlayer(row.id,group,{ name:row.name, self:row.self, friend:row.friend, done:mine?.done, mine:mine?.guesses,
+      groups:club ? [{ id:club.id, name:club.name, organizer:row.organizer, mine:club.owner }] : [],
+      today:row.score === null ? null : row });
   }
 
   async function settingsView() {
@@ -527,6 +502,94 @@ function render(data, group) {
       location.reload();
     },'quiet'));
     else await google(signIn,null,[text('Sign in to keep your scores, friends and groups across devices.')]);
+  }
+}
+
+// A player's page. It needs only their id, so anything can open it once the dialog is showing. Back goes to the
+// group's board, or to friends. Whatever is already known shows while the rest loads.
+const players = new Map();
+function openPlayer(id, group, known) {
+  const who = session(), key = [who,Data.today(),id].join(), turn = ++view;
+  const back = () => {
+    const shown = showCached(group), focus = () => playerRow(id)?.focus();
+    focus();
+    return shown.then(() => { if (document.activeElement === document.body) focus(); });
+  };
+  layer('player', () => openPlayer(id,group,known), back);
+  $('socialError').textContent = '';
+  const arrow = icon('Back','M20 12H4m7-7-7 7 7 7',back);
+  let shown = players.get(key) ?? known;
+  if (shown) draw(shown); else panel.replaceChildren(arrow,text('Loading…'));
+  dialog.scrollTop = 0;
+  arrow.focus();
+  load().catch(e => { if (turn === view) error(e); });
+
+  async function load() {
+    const p = await client.query(api.player,{session:who,id,day:Data.today()});
+    players.set(key,p);
+    if (turn === view && JSON.stringify(p) !== JSON.stringify(shown)) draw(shown = p);
+  }
+  // Someone who's no longer a friend or in a group with you has no page to stay on.
+  async function change(what, stay) {
+    await client.mutation(api.manage,{session:who,change:what});
+    boards.delete(boardKey(what.group)); // the group they left, or your friends
+    players.delete(key);
+    fetchBoard(what.group).catch(()=>{});
+    return stay ? load() : show(group);
+  }
+  function draw(p) {
+    const focused = document.activeElement === arrow;
+    const heading = el('div','socialHeading');
+    heading.append(arrow,title(p.name + (p.self ? ' (you)' : '')));
+    const today = section('Today’s Daily',p.today ? el('strong','',p.today.score) : el('span','','Yet to play'));
+    if (p.today?.points) today.append(breakdown(p.today,p.mine,p.self));
+    if (p.today?.points && !p.done) today.append(text('Finish today’s Daily to compare guesses.'));
+    panel.replaceChildren(heading,...p.self ? [] : [relationship(p)],today);
+    if (p.recent) panel.append(record(p));
+    if (focused) arrow.focus();
+  }
+  function section(label, aside) {
+    const block = el('section','settingsSection'), top = el('div','playerTop');
+    top.append(el('h3','',label),aside);
+    block.append(top);
+    return block;
+  }
+  // How you know each other. What you can do about each is behind it.
+  function relationship(p) {
+    const box = el('div','relationship'), chips = el('div','chips'), menu = el('div','chipMenu');
+    const chip = (label, actions) => {
+      const b = el('button','chip',label);
+      b.ariaExpanded = 'false';
+      b.onclick = () => {
+        const opening = b.ariaExpanded === 'false';
+        for (const x of chips.querySelectorAll('.chip')) x.ariaExpanded = String(opening && x === b);
+        menu.replaceChildren(...opening ? actions() : []);
+      };
+      chips.append(b);
+    };
+    if (p.friend) chip('Friends',() => [button('Remove friend',() =>
+      confirm('Remove ' + p.name + ' as a friend? You won’t see each other’s scores unless you share a group.') &&
+        change({remove:id},p.groups.length),'remove')]);
+    else chips.append(button('+ Add friend',() => change({add:id},true),'addFriend'));
+    for (const g of p.groups) chip(g.name + (g.organizer ? ' · Organizer' : ''),() => [
+      button('See leaderboard',() => showCached(g.id)),
+      ...g.mine ? [button('Remove from group',() =>
+        confirm('Remove ' + p.name + ' from ' + g.name + '? They can’t rejoin unless you reset the invite link.') &&
+          change({group:g.id,expel:id},p.friend || p.groups.length > 1),'remove')] : [],
+    ]);
+    box.append(chips,menu);
+    return box;
+  }
+  function record(p) {
+    const legend = el('span','legend',p.recent.length > 1 && p.recent.some(r => r.mine !== null) ? 'You' : '');
+    const block = section('Recent Dailies',legend);
+    if (p.best === null) block.append(text('No Dailies finished yet'));
+    // One bar says nothing that today's score doesn't.
+    if (p.recent.length > 1) block.append(recentDays(p));
+    const versus = rivalry(p);
+    if (versus) block.append(el('b','versus',versus));
+    if (p.best !== null) block.append(text((p.streak ? p.streak + '-day streak · ' : '') + 'Best ' + p.best));
+    return block;
   }
 }
 

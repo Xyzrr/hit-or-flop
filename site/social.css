@@ -31,21 +31,36 @@
 .rankGap { text-align:center; color:#705366; border-top:1px solid #32102a22; line-height:1.6 }
 .squares { display:flex; gap:3px }
 .squares i { width:15px; height:15px; border-radius:4px; background:var(--award) }
-.playerScore { display:flex; align-items:baseline; justify-content:space-between }
-.playerScore strong { font:28px/1 var(--disp) }
-.playerScore span { color:#705366; font-size:15px }
+.playerTop { display:flex; align-items:baseline; justify-content:space-between }
+.playerTop strong { font:28px/1 var(--disp) }
+.playerTop span { color:#705366; font-size:15px }
 #social .settingsSection table { width:100%; border-spacing:0 7px; font-size:15px; font-weight:600; text-align:right }
 #social th { color:#705366; font-size:13px; font-weight:600 }
 #social :is(td,th) { padding:0 0 0 10px; white-space:nowrap; overflow-wrap:normal; font-variant-numeric:tabular-nums }
 #social :is(td,th):first-child { padding:0; text-align:left; white-space:normal; overflow-wrap:anywhere }
 @media (max-width:359px) { #social .settingsSection table { font-size:13px } #social :is(td,th):not(:first-child) { padding-left:6px } }
-.career { display:grid; grid-template-columns:repeat(3,1fr); min-height:44px }
-.career b { display:block; font-size:19px }
-.career small { font-size:13px; color:#705366 }
-.career p { grid-column:1/-1 }
-.playerActions:not(:empty) { display:flex; flex-wrap:wrap; gap:8px; margin-top:22px }
-#socialBody .playerActions button { margin:0; font-size:15px }
-#socialBody .playerActions .remove { background:none; border:1.5px solid #a5253955; color:#a52539 }
+.relationship { margin-top:-4px }
+.chips { display:flex; flex-wrap:wrap; gap:6px }
+#socialBody .chips button { margin:0; padding:7px 13px; font-size:14px }
+#socialBody .chip { background:none; box-shadow:inset 0 0 0 1.5px #32102a38 }
+#socialBody .chip::after { content:''; display:inline-block; width:6px; height:6px; margin:0 1px 3px 8px; border:solid; border-width:0 2px 2px 0; rotate:45deg }
+#socialBody .chip[aria-expanded=true] { background:var(--ink); color:var(--cream) }
+#socialBody .addFriend { background:var(--ink); color:var(--cream) }
+.chipMenu:not(:empty) { margin-top:8px }
+#socialBody .chipMenu button { margin:0 18px 0 0; padding:9px 0; border-radius:0; background:none; font-size:15px; color:var(--actual) }
+#socialBody .chipMenu button:hover { text-decoration:underline }
+#socialBody .chipMenu .remove { color:#a52539 }
+.legend:not(:empty)::before,.historyBars u { content:''; width:9px; height:9px; border-radius:50%; background:var(--ink) }
+.legend:not(:empty)::before { display:inline-block; margin-right:6px }
+.historyBars { display:flex; height:104px; padding-top:6px; border-bottom:1.5px solid #32102a40 }
+.historyBars > * { position:relative; flex:1; min-width:0 }
+#socialBody .historyBars button { height:100%; margin:0; padding:0; border-radius:0; background:none }
+.historyBars b { position:absolute; inset:auto 1.5px 0; min-height:3px; border-radius:4px 4px 0 0; background:var(--award) }
+.historyBars button:is(:hover,:focus) b { filter:brightness(.88) }
+.historyBars u { position:absolute; left:50%; translate:-50% 50%; box-shadow:0 0 0 2px var(--cream) }
+.historyBars i::after { content:''; position:absolute; inset:auto 30% 0; height:3px; background:#32102a26 }
+.historyNote { display:flex; justify-content:space-between; white-space:nowrap; margin-top:5px; font-size:13px; line-height:1.4; color:#705366 }
+.versus { display:block; margin-top:12px }
 @media (max-width:359px) { .squares i { width:10px; height:15px; border-radius:3px } }
 .award { padding:2px 5px; border-radius:5px; background:var(--award); font-weight:800 }
 .googleButton { margin-top:14px }

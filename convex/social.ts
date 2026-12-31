@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { query, mutation, type QueryCtx, type MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { outcome } from "../site/rules.js";
 import { absorb, befriend, disband, enter, exit, friendCount, friendsAmong, isFriend, listed, posted, senior, unfriend } from "./groups";
 
@@ -247,6 +247,24 @@ export const sync = mutation({
   },
 });
 
+// Older finishes only stored a total. Reconstruct them, reading each game once,
+// and omit the breakdown if updated review counts would change the score.
+function breakdowns(ctx: QueryCtx) {
+  const counts = new Map<string, Promise<number | undefined>>();
+  const count = (app: string) => {
+    if (!counts.has(app)) counts.set(app, ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique().then(a => a?.n));
+    return counts.get(app)!;
+  };
+  return async (f: Doc<"finishes"> | null) => {
+    if (!f || f.points) return f?.points ?? null;
+    const answers = await Promise.all(f.apps.map(count));
+    if (answers.some(n => n === undefined)) return null;
+    const points = f.guesses.map((g, i) => Number(outcome(g, answers[i]!).pts));
+    return points.reduce((s, n) => s + n, 0) === f.score ? points : null;
+  };
+}
+const sameGames = (a: { apps: string[] }, b: { apps: string[] }) => a.apps.every((app, i) => app === b.apps[i]);
+
 export const board = query({
   args: { ...auth, day: v.string(), group: v.optional(v.id("clubs")) },
   handler: async (ctx, { session, day, group }) => {
@@ -260,24 +278,11 @@ export const board = query({
     const board = await listed(ctx, group ?? me._id, day, me._id);
     const friends = await friendsAmong(ctx, me._id, board.rows.map(x => x.id));
     const mine = await finish(ctx, me._id, day);
-    // Older finishes only stored a total. Reconstruct them once per lineup
-    // and omit the breakdown if updated review counts would change the score.
-    const counts = new Map<string, Promise<number | undefined>>();
-    function count(app: string) {
-      if (!counts.has(app)) counts.set(app, ctx.db.query("answers").withIndex("by_app", q => q.eq("app", app)).unique().then(a => a?.n));
-      return counts.get(app)!;
-    }
+    const breakdown = breakdowns(ctx);
     const rows = await Promise.all(board.rows.map(async ({ id, rank, gap }) => {
       const p = (await ctx.db.get(id))!, f = id === me._id ? mine : await finish(ctx, id, day);
-      const unlocked = mine && f && mine.apps.every((a,i) => f.apps[i] === a);
-      let points = f?.points ?? null;
-      if (f && !points) {
-        const answers = await Promise.all(f.apps.map(count));
-        if (answers.every(n => n !== undefined)) {
-          const breakdown = f.guesses.map((g,i) => Number(outcome(g, answers[i]!).pts));
-          if (breakdown.reduce((s,n) => s + n, 0) === f.score) points = breakdown;
-        }
-      }
+      const unlocked = mine && f && sameGames(mine, f);
+      const points = await breakdown(f);
       return { id, name: p.name, points, organizer: selected?.owner === id, self: id === me._id, friend: friends.has(id), done: !!f, score: f?.score ?? null,
         guesses: unlocked && (p.share || id === me._id) ? f.guesses : null,
         rank, gap: !!gap };
@@ -287,20 +292,39 @@ export const board = query({
   },
 });
 
-// A player's record, for the people who can already see their scores.
-export const career = query({
+// Everything on a player's page, for the people who can already see their scores.
+const RECENT = 14;
+export const player = query({
   args: { ...auth, id: v.id("profiles"), day: v.string() },
   handler: async (ctx, { session, id, day }) => {
-    const me = await user(ctx, session);
-    const them = await ctx.db.get(id);
-    check(them && (id === me._id || await isFriend(ctx, me._id, id) || them.groups.some(g => me.groups.includes(g))), "This player isn’t in your friends or groups.");
-    const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", id)).order("desc").take(1000);
-    if (!rows.length) return null;
-    const days = rows.map(r => Date.parse(r.day) / 86400000);
+    const me = await user(ctx, session), them = await ctx.db.get(id), self = id === me._id;
+    const friend = !self && !!them && await isFriend(ctx, me._id, id);
+    const shared = them?.groups.filter(g => me.groups.includes(g)) ?? [];
+    check(them && (self || friend || shared.length), "This player isn’t in your friends or groups.");
+    const groups = (await Promise.all(shared.map(g => ctx.db.get("clubs", g)))).flatMap(g =>
+      g ? [{ id: g._id, name: g.name, organizer: g.owner === id, mine: g.owner === me._id }] : []);
+    const finishes = (profile: User) => ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", profile).lte("day", day)).order("desc").take(1000);
+    const rows = await finishes(id), own = new Map((self ? [] : await finishes(me._id)).map(r => [r.day, r]));
+    const mine = self ? rows.find(r => r.day === day) : own.get(day);
+    const today = rows[0]?.day === day ? rows[0] : null;
+    // Only days when you both had the same six games count between you.
+    const played = rows.map(r => {
+      const other = own.get(r.day);
+      return { day: r.day, score: r.score, mine: other && sameGames(r, other) ? other.score : null };
+    });
+    const both = played.filter(r => r.mine !== null);
+    const at = rows.map(r => Date.parse(r.day) / 86400000), now = Date.parse(day) / 86400000;
     // Today's Daily doesn't break a streak until the day is over.
     let streak = 0;
-    if (days[0] >= Date.parse(day) / 86400000 - 1) while (days[streak] === days[0] - streak) streak++;
-    return { streak, average: Math.round(rows.reduce((s, r) => s + r.score, 0) / rows.length), best: Math.max(...rows.map(r => r.score)) };
+    if (at[0] >= now - 1) while (at[streak] === at[0] - streak) streak++;
+    const end = today ? now : now - 1;
+    return { name: them.name, self, friend, groups, done: !!mine,
+      today: today && { score: today.score, points: await breakdowns(ctx)(today),
+        guesses: mine && sameGames(mine, today) && (self || them.share) ? today.guesses : null },
+      mine: mine?.guesses ?? null,
+      recent: played.filter((_, i) => at[i] > end - RECENT).reverse(), end: new Date(end * 86400000).toISOString().slice(0, 10),
+      streak, best: rows.length ? Math.max(...rows.map(r => r.score)) : null,
+      wins: both.filter(r => r.mine! > r.score).length, losses: both.filter(r => r.mine! < r.score).length, both: both.length };
   },
 });
 

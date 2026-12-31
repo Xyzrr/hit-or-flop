@@ -169,8 +169,8 @@ test('guest group invite across browsers, promotion and returning to a separate 
     expect(await b.locator('.squares i').evaluateAll(all=>all.map(e=>(e as HTMLElement).dataset.tier))).toEqual(['0','1','2','3','4','5']);
     await row.click();
     // Points show before you play. Games, guesses and answers don't.
-    await b.locator('.career').getByText('1 day').waitFor();
-    expect(await b.locator('.career b').allTextContents()).toEqual(['1 day','270','270']);
+    await b.getByText('1-day streak · Best 270').waitFor();
+    expect(await b.locator('.chips button').allTextContents()).toEqual(['+ Add friend','Cinema club · Organizer']);
     await b.getByText('Finish today’s Daily to compare guesses.').waitFor();
     expect(await b.getByRole('button',{name:'+ Add friend'}).count()).toBe(1);
     expect(await b.locator('#social tr').allInnerTexts()).toEqual(['0','15','30','50','75','100'].map((n,i)=>`Game ${i+1}\t+${n}`));
@@ -370,9 +370,10 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await e.locator('#social .player').getByText('Ella').click();
     await e.locator('#social h2').getByText('Ella').waitFor();
     await e.getByText('No Dailies finished yet').waitFor();
-    expect(await e.getByRole('button',{name:'Remove from group'}).count()).toBe(0);
+    await e.getByRole('button',{name:'Cinema club'}).click();
+    expect(await e.locator('.chipMenu button').allTextContents()).toEqual(['See leaderboard']);
     await e.getByRole('button',{name:'+ Add friend'}).click();
-    await e.getByRole('button',{name:'Remove friend'}).waitFor();
+    await e.locator('.chip').getByText('Friends').waitFor();
     // The browser's Back returns to the group, on the row they came from. Forward opens the page again.
     await e.goBack();
     await e.locator('#social .player:focus').getByText('Ella').waitFor();
@@ -382,10 +383,14 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await e.locator('.socialTabs').getByText('Friends',{exact:true}).click();
     // Unfriending asks first.
     await e.locator('#social .player').getByText('Ella').click();
+    await e.locator('.chip').getByText('Friends').click();
     e.once('dialog',d=>d.dismiss());
     await e.getByRole('button',{name:'Remove friend'}).click();
     e.once('dialog',d=>d.accept());
     await e.getByRole('button',{name:'Remove friend'}).click();
+    // They still share a group, so the page stays.
+    await e.getByRole('button',{name:'+ Add friend'}).waitFor();
+    await e.getByRole('button',{name:'Back',exact:true}).click();
     await e.locator('.socialTabs').waitFor();
     expect(await e.locator('#social .player').getByText('Ella').count()).toBe(0);
     await e.close();
