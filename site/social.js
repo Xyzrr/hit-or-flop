@@ -713,7 +713,7 @@ function saveScores() {
 }
 
 export function socialRecap() {
-  const box = el('div','socialRecap');
+  const box = el('section','socialRecap recapCard');
   box.hidden = true;
   return box;
 }
@@ -732,11 +732,21 @@ export function groupChallenge(sheet) {
 export function refreshRecap() {
   if (!session()) return;
   const box = document.querySelector('#recap .socialRecap');
+  // Hold the card's last height while it loads, so the games below don't jump.
+  const height = +localStorage.flopcastBoardHeight;
+  if (box?.hidden && height) {
+    box.style.minHeight = height + 'px';
+    box.textContent = 'Loading…';
+    box.hidden = false;
+  }
   board().then(data => {
     if (!box?.isConnected) return;
     const friends = data.rows.length > 1;
     box.hidden = !friends && !data.groups.length;
-    if (box.hidden) return;
+    if (box.hidden) {
+      delete localStorage.flopcastBoardHeight;
+      return;
+    }
     const tabs = el('div','socialTabs'), rows = el('div'), more = el('button','fullBoard','View all ›');
     const choices = [{name:'Friends'}, ...data.groups];
     let current;
@@ -745,6 +755,7 @@ export function refreshRecap() {
       for (const [i,b] of [...tabs.children].entries()) b.ariaPressed = String(choices[i] === group);
       more.hidden = true;
       more.onclick = () => open(group.id);
+      box.style.minHeight = box.offsetHeight + 'px';
       rows.textContent = 'Loading…';
       try {
         const result = group.id ? await fetchBoard(group.id) : data;
@@ -763,6 +774,9 @@ export function refreshRecap() {
       } catch {
         if (current === group) rows.textContent = 'Couldn’t load scores. Try again.';
       }
+      if (current !== group) return;
+      box.style.minHeight = '';
+      if (box.offsetHeight) localStorage.flopcastBoardHeight = box.offsetHeight;
     }
     for (const group of choices) tabs.append(button(group.name,()=>{
       localStorage.flopcastGroup = group.id ?? '';
@@ -770,6 +784,7 @@ export function refreshRecap() {
     }));
     const nav = el('div','groupNav');
     nav.append(choices.length > 1 ? tabs : el('b','','Friends'),more);
+    box.style.minHeight = box.offsetHeight + 'px';
     box.replaceChildren(nav,rows);
     if (!data.linked) {
       const save = el('button','fullBoard saveScores','Save your scores and streak ›');
@@ -778,5 +793,7 @@ export function refreshRecap() {
     }
     // Opens on the group you joined or looked at last.
     select(choices.find(g => g.id && g.id === localStorage.flopcastGroup) ?? choices[0]);
-  }).catch(()=>{});
+  }).catch(()=>{
+    if (box && !box.querySelector('.groupNav')) box.hidden = true;
+  });
 }

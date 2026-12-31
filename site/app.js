@@ -128,7 +128,7 @@ async function boot() {
   if (notice) {
     const message = el('p', 'note', notice);
     message.role = 'alert';
-    (play.mode === 'recap' ? $('recap') : $('home')).prepend(message);
+    (play.mode === 'recap' ? $('recap').firstElementChild : $('home')).prepend(message);
   }
   sendGuesses();
 }

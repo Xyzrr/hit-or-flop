@@ -801,7 +801,7 @@ details summary {
 @keyframes deal {
   from { transform: translateX(48px); opacity: 0; }
 }
-.landed #panel, #recap {
+.landed #panel, .recapCard {
   box-shadow: 0 6px 0 #32102a30, 0 12px 30px #1b08261a;
 }
 .landed #panel {
@@ -1090,13 +1090,18 @@ dialog .go {
 }
 body:not(.recapping) #results { display: none; }
 #recap {
-  container-type:inline-size;
   width: min(720px, 100% - 44px);
-  margin: 6px auto 20px;
+  margin: 18px auto 26px;
+}
+.recapCard {
+  container-type: inline-size;
   background: var(--cream);
   border-radius: 16px;
-  padding: clamp(20px, 3vw, 34px);
+  padding: clamp(18px, 3vw, 30px);
 }
+.recapCard + .recapCard { margin-top: 18px; }
+.recapCard > :last-child { margin-bottom: 0; }
+#recap .key + .row { border-top: 0; }
 #recap h1 {
   font: 400 clamp(33px, 3.7vw, 48px)/1.05 var(--disp);
 }
@@ -1293,10 +1298,9 @@ body:not(.recapping) #results { display: none; }
   }
   #recap {
     width: auto;
-    min-height: 100%;
-    margin: 0;
-    border-radius: 0;
+    margin: 14px 10px calc(20px + env(safe-area-inset-bottom));
   }
+  .recapCard + .recapCard { margin-top: 14px; }
   .row {
     grid-template-columns: 70px 1fr auto;
     gap: 11px;

@@ -13,7 +13,7 @@
 #socialBody button.selected { background:var(--sun) }
 #socialError { color:#aa1534 }
 #socialError:empty { display:none }
-.socialRecap { margin:16px 0; color:var(--ink) }
+.socialRecap { color:var(--ink) }
 .standings { text-align:left; font:600 16px "Albert Sans",sans-serif; margin-bottom:12px }
 .player { display:grid; grid-template-columns:18px minmax(0,1fr) auto minmax(34px,auto); align-items:center; gap:8px; margin:0 -8px; padding:11px 8px; border-top:1px solid #32102a22 }
 .player.self { background:#ffd96855; border-radius:8px }

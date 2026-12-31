@@ -30,6 +30,9 @@ export function recap(finished = false) {
     o = outcomes(g),
     sum = points(o),
     R0 = $('recap'),
+    // One card per question: how did I do, how did friends do, what did I miss?
+    score = el('section', 'recapCard'),
+    list = el('section', 'recapCard'),
     them = play.rival && outcomes(play.rival.guesses),
     nm = play.rival?.name || 'Your friend';
   track('recap_viewed', { score: sum, just_finished: finished });
@@ -40,7 +43,7 @@ export function recap(finished = false) {
     const t = points(them),
       win = sum > t,
       tie = sum === t;
-    R0.append(el('h1', '', tie ? 'A dead heat.' : win ? 'You win.' : `${nm} wins.`));
+    score.append(el('h1', '', tie ? 'A dead heat.' : win ? 'You win.' : `${nm} wins.`));
     const d = el('div', 'duel');
     for (const [who, v, w] of [
       ['You', sum, win],
@@ -55,18 +58,18 @@ export function recap(finished = false) {
       c.append(el('b', '', v), el('span', '', who), titleLabel(v));
       d.append(c);
     }
-    R0.append(d);
-    if (play.rival.invite) R0.append(addChallenger(play.rival.invite));
+    score.append(d);
+    if (play.rival.invite) score.append(addChallenger(play.rival.invite));
   } else {
     const t = el('h1', 'sum', num(sum));
     t.append(el('small', '', ' / 600'));
     const heading = el('div', 'roundHeading');
     heading.append(t, titleLabel(sum));
-    R0.append(heading);
+    score.append(heading);
   }
   const key = el('div', 'nums key');
   key.append(el('b', '', 'Actual reviews'), el('i', '', 'Your guess'));
-  R0.append(key);
+  list.append(key);
   play.games.forEach((G, i) => {
     const r = el('button', 'row'),
       im = new Image(),
@@ -88,26 +91,28 @@ export function recap(finished = false) {
     e.append(award);
     if (them) e.append(el('span', 'their', `${nm.slice(0, 12)} +${them[i].pts}`));
     r.append(im, t, e);
-    R0.append(r);
+    list.append(r);
   });
   const summary = play.free ? 'Free play · Six games' : `Daily #${play.day.number}` +
     (!play.archived && saved.streak ? ` · ${saved.streak}-day streak` : '');
   const bins = estimate(play.games.map(game => game.facts.guesses));
-  key.before(el('p', 'dailySummary', summary));
-  if (bins) key.before(curve(sum, bins));
-  key.before(sharing(g, o, sum));
+  score.append(el('p', 'dailySummary', summary));
+  if (bins) score.append(curve(sum, bins));
+  score.append(sharing(g, o, sum));
+  R0.append(score);
   if (!play.free) {
-    if (!play.archived) key.before(socialRecap());
-    if (saved.exact.length) R0.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
+    if (!play.archived) R0.append(socialRecap());
+    if (saved.exact.length) list.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
     const f = el('div', 'foot');
     f.append(el('b', '', play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()), el('p', '', 'Not affiliated with Valve or Steam.'));
     const suggest = el('button', 'suggest', 'Suggest a game');
     suggest.setAttribute('aria-haspopup', 'dialog');
     suggest.onclick = suggestGame;
     f.append(suggest);
-    R0.append(f);
+    list.append(f);
   }
-  R0.append(analyticsButton());
+  list.append(analyticsButton());
+  R0.append(list);
   refreshRecap();
   layout();
   World.live(false);
