@@ -623,6 +623,21 @@ async function google(container,field,intro = [el('h3','','Save your progress'),
     container.remove();
   } catch (e) { container.remove(); throw e; }
 }
+// Only used for the editable suggestion after Convex verifies the credential.
+// Keep family names and email addresses out of the default public name.
+function suggestedName(credential, limit) {
+  try {
+    const payload = credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(payload), c => c.charCodeAt(0));
+    const { given_name, name } = JSON.parse(new TextDecoder().decode(bytes));
+    const first = given_name?.trim() || name?.trim().split(/\s+/)[0];
+    if (first && first.length >= 2 && first.length <= limit && !/[@\p{Cc}\p{Cf}]/u.test(first)) return first;
+  } catch {
+    // A missing or unreadable profile still allows manual entry.
+  }
+  return '';
+}
+
 async function googleButton(container,host,field,dare) {
   const id = await client.query(api.googleClient,{});
   if (!id || !dialog.open) return;
@@ -701,6 +716,7 @@ async function review(credential, field, dare) {
   if (!existing && guest) return choose('link');
   if (!existing) {
     const form = el('form','guestProfile'), name = field || input('Your display name');
+    if (!name.value.trim()) name.value = suggestedName(credential, name.maxLength);
     const proceed = el('button','primary','Continue');
     form.append(name,proceed);
     form.onsubmit = e => {

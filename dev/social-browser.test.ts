@@ -16,6 +16,8 @@ const modules = import.meta.glob('../convex/**/*.*s');
 test('guest group invite across browsers, promotion and returning to a separate guest', async () => {
   const t = convexTest(schema,modules);
   const signed = t.withIdentity({issuer:'https://accounts.google.com',subject:'test-user',email:'player@example.com',emailVerified:true});
+  const claims = { given_name: 'Zoë', name: 'Zoë Smith' };
+  const secondToken = 'mock.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.fixture';
   const second = t.withIdentity({issuer:'https://accounts.google.com',subject:'second-user',email:'second@example.com',emailVerified:true});
   const third = t.withIdentity({issuer:'https://accounts.google.com',subject:'third-user',email:'third@example.com',emailVerified:true});
   const browser = await chromium.launch();
@@ -43,7 +45,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
           return route.fulfill({json:{status:'success',value,logLines:[]}});
         }
         const fn=path.split(':')[1];
-        const db=({'Bearer fixture':signed,'Bearer second':second,'Bearer third':third} as any)[req.headers().authorization] ?? t;
+        const db=({'Bearer fixture':signed,['Bearer '+secondToken]:second,'Bearer third':third} as any)[req.headers().authorization] ?? t;
         const value=await db[req.url().endsWith('/mutation')?'mutation':'query'](api.social[fn],args[0]);
         return route.fulfill({json:{status:'success',value:value??null,logLines:[]}});
       });
@@ -443,10 +445,11 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await fresh.locator('#start').waitFor();
     await finish(fresh);
     await fresh.goto(server.url+'?home');
-    await fresh.evaluate(()=>{ (window as any).credential='second'; });
+    await fresh.evaluate(token=>{ (window as any).credential=token; },secondToken);
     await fresh.locator('#friends').click();
     await fresh.getByText('Mock Google').click();
     await fresh.getByText('What should we call you?').waitFor();
+    expect(await fresh.getByPlaceholder('Your display name').inputValue()).toBe('Zoë');
     await fresh.getByPlaceholder('Your display name').fill('Nina');
     await Promise.all([fresh.waitForEvent('load'),fresh.getByRole('button',{name:'Continue'}).click()]);
     await t.run(async ctx=>{
@@ -479,7 +482,7 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await mia.getByRole('heading',{name:'Who’s taking the dare?'}).waitFor();
     // Signing in with an account comes back to the same dare. This one has already played today, so it gets the head-to-head.
     const away=await visit('', dare, false);
-    await away.evaluate(()=>{ (window as any).credential='second'; });
+    await away.evaluate(token=>{ (window as any).credential=token; },secondToken);
     await away.locator('#start').click();
     await Promise.all([away.waitForEvent('load'),away.getByText('Mock Google').click()]);
     await away.locator('.recapping .duel').waitFor();
