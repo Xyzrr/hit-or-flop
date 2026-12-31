@@ -14,8 +14,8 @@ export const TIERS = [
 const ROUND_TITLES = ['Out of Touch', 'Armchair Critic', 'In the Loop', 'Trendspotter', 'Tastemaker', 'Visionary', 'Oracle'];
 export const roundTitle = score => ROUND_TITLES[Math.floor(score / 100)];
 
-export const STOPS = [0, 5];
-for (let d = 10; d <= TOP; d *= 10) for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (d * m <= TOP) STOPS.push(Math.round(d * m));
+export const STOPS = [0, 1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 60, 80];
+for (let d = 100; d <= TOP; d *= 10) for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8]) if (d * m <= TOP) STOPS.push(Math.round(d * m));
 export const num = n => n.toLocaleString();
 // Place on the scale, 0 to 1, or past 1 for a count over the top. The first stretch is for under 10 reviews; above that every tenfold is the same distance.
 const START = 0.12;
