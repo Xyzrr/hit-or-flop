@@ -164,20 +164,22 @@ test('guest group invite across browsers, promotion and returning to a separate 
     });
     await t.mutation(api.social.sync,{session:(await a.evaluate(()=>localStorage.flopcastGuest))!,rounds:[{day,apps,guesses:[1e4,1000,400,200,140,100]}]});
     await b.getByRole('button',{name:'Refresh'}).click();
-    const row=b.locator('.standings summary:not(.self)');
+    const row=b.locator('.standings .player:not(.self)');
     expect((await row.innerText()).split(/\s+/)).toEqual(['1','Alice','Organizer','270']);
     expect(await b.locator('.squares i').evaluateAll(all=>all.map(e=>(e as HTMLElement).dataset.tier))).toEqual(['0','1','2','3','4','5']);
-    expect(await b.locator('.standings table').isVisible()).toBe(false);
     await row.click();
     // Points show before you play. Games, guesses and answers don't.
-    await b.getByText('1-day streak · Average 270 · Best 270').waitFor();
+    await b.locator('.career').getByText('1 day').waitFor();
+    expect(await b.locator('.career b').allTextContents()).toEqual(['1 day','270','270']);
+    await b.getByText('Finish today’s Daily to compare guesses.').waitFor();
     expect(await b.getByRole('button',{name:'+ Add friend'}).count()).toBe(1);
-    expect(await b.locator('.standings tr').allInnerTexts()).toEqual(['0','15','30','50','75','100'].map((n,i)=>`Game ${i+1}\t+${n}`));
+    expect(await b.locator('#social tr').allInnerTexts()).toEqual(['0','15','30','50','75','100'].map((n,i)=>`Game ${i+1}\t+${n}`));
     await a.getByRole('button',{name:'Settings'}).click();
     // A guest's first sign-in asks nothing and keeps everything.
     await Promise.all([a.waitForEvent('load'),a.getByText('Mock Google').click()]);
     expect(await a.evaluate(()=>localStorage.flopcastGuest)).toBeUndefined();
     expect(await a.evaluate(()=>!!localStorage.flopcastAccount)).toBe(true);
+    await b.getByRole('button',{name:'Back',exact:true}).click();
     await b.getByRole('button',{name:'Settings'}).click();
     expect(await b.getByRole('button',{name:'Rename group'}).count()).toBe(0);
     await b.getByText('Mock Google').click();
@@ -366,12 +368,26 @@ test('guest group invite across browsers, promotion and returning to a separate 
     // Add someone from a shared group, including before they've played.
     const e=await visit('Gabe',new URL(url).hash);
     await e.locator('#social .player').getByText('Ella').click();
-    const ella=e.locator('.standings details[open]');
-    await ella.getByText('No Dailies finished yet').waitFor();
-    await ella.getByRole('button',{name:'+ Add friend'}).click();
-    await ella.getByText('Friend added').waitFor();
+    await e.locator('#social h2').getByText('Ella').waitFor();
+    await e.getByText('No Dailies finished yet').waitFor();
+    expect(await e.getByRole('button',{name:'Remove from group'}).count()).toBe(0);
+    await e.getByRole('button',{name:'+ Add friend'}).click();
+    await e.getByRole('button',{name:'Remove friend'}).waitFor();
+    // The browser's Back returns to the group, on the row they came from. Forward opens the page again.
+    await e.goBack();
+    await e.locator('#social .player:focus').getByText('Ella').waitFor();
+    await e.goForward();
+    await e.locator('#social h2').getByText('Ella').waitFor();
+    await e.getByRole('button',{name:'Back',exact:true}).click();
     await e.locator('.socialTabs').getByText('Friends',{exact:true}).click();
-    await e.locator('#social .player').getByText('Ella').waitFor();
+    // Unfriending asks first.
+    await e.locator('#social .player').getByText('Ella').click();
+    e.once('dialog',d=>d.dismiss());
+    await e.getByRole('button',{name:'Remove friend'}).click();
+    e.once('dialog',d=>d.accept());
+    await e.getByRole('button',{name:'Remove friend'}).click();
+    await e.locator('.socialTabs').waitFor();
+    expect(await e.locator('#social .player').getByText('Ella').count()).toBe(0);
     await e.close();
 
     // Someone with a profile sees the group first, with playing as the next step.

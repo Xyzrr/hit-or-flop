@@ -15,14 +15,13 @@
 #socialError:empty { display:none }
 .socialRecap { color:var(--ink) }
 .standings { text-align:left; font:600 16px "Albert Sans",sans-serif; margin-bottom:12px }
-.player { display:grid; grid-template-columns:18px minmax(0,1fr) auto minmax(34px,auto); align-items:center; gap:8px; margin:0 -8px; padding:11px 8px; border-top:1px solid #32102a22 }
-.player.self { background:#ffd96855; border-radius:8px }
-.standings summary { line-height:1.3; cursor:pointer; list-style:none }
-.standings summary::-webkit-details-marker { display:none }
-.standings summary:not(.self):hover { background:#32102a0d }
-.standings summary:focus-visible { outline-offset:-3px }
+.player { display:grid; grid-template-columns:18px minmax(0,1fr) auto minmax(34px,auto); align-items:center; gap:8px; border-top:1px solid #32102a22 }
+#socialBody button.player,.socialRecap button.player { width:calc(100% + 16px); max-width:none; margin:0 -8px; padding:11px 8px; border-radius:0; background:none; color:inherit; font:inherit; line-height:1.3; text-align:left }
+#socialBody button.player.self,.socialRecap button.player.self { background:#ffd96855; border-radius:8px }
+#socialBody button.player:not(.self):hover,.socialRecap button.player:not(.self):hover { background:#32102a0d }
+.player:focus-visible { outline-offset:-3px }
 .playerName { display:flex; flex-wrap:wrap; gap:2px 7px; align-items:center }
-.playerName .organizer { font-size:12px; font-weight:600; color:#705366 }
+.organizer { font-size:12px; font-weight:600; color:#705366 }
 .player b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .player .rank,.player .waiting { color:#705366 }
 .player strong { text-align:right; font-size:17px }
@@ -30,16 +29,23 @@
 .standings.wide .player { grid-template-columns:minmax(18px,auto) minmax(0,1fr) auto minmax(34px,auto) }
 .standings.wide .rank { min-width:3ch; font-variant-numeric:tabular-nums }
 .rankGap { text-align:center; color:#705366; border-top:1px solid #32102a22; line-height:1.6 }
-.standings [open] .player b { white-space:normal; overflow-wrap:anywhere }
 .squares { display:flex; gap:3px }
 .squares i { width:15px; height:15px; border-radius:4px; background:var(--award) }
-.career { display:flex; align-items:center; gap:10px; min-height:46px; line-height:1.3; padding:4px 0; font-size:14px; color:#705366 }
-.career span:first-child { flex:1; text-wrap:balance }
-#socialBody .career button { flex:none; font-size:14px; padding:8px 12px; margin:0 }
-.standings table { width:100%; border-spacing:0 5px; padding:2px 0 10px; font-size:14px; text-align:right }
-.standings th { max-width:64px; overflow:hidden; text-overflow:ellipsis; color:#705366; font-size:13px; font-weight:600 }
-.standings :is(td,th) { padding:0 0 0 8px; white-space:nowrap; overflow-wrap:normal }
-.standings :is(td,th):first-child { padding:0; text-align:left; white-space:normal; overflow-wrap:anywhere }
+.playerScore { display:flex; align-items:baseline; justify-content:space-between }
+.playerScore strong { font:28px/1 var(--disp) }
+.playerScore span { color:#705366; font-size:15px }
+#social .settingsSection table { width:100%; border-spacing:0 7px; font-size:15px; font-weight:600; text-align:right }
+#social th { color:#705366; font-size:13px; font-weight:600 }
+#social :is(td,th) { padding:0 0 0 10px; white-space:nowrap; overflow-wrap:normal; font-variant-numeric:tabular-nums }
+#social :is(td,th):first-child { padding:0; text-align:left; white-space:normal; overflow-wrap:anywhere }
+@media (max-width:359px) { #social .settingsSection table { font-size:13px } #social :is(td,th):not(:first-child) { padding-left:6px } }
+.career { display:grid; grid-template-columns:repeat(3,1fr); min-height:44px }
+.career b { display:block; font-size:19px }
+.career small { font-size:13px; color:#705366 }
+.career p { grid-column:1/-1 }
+.playerActions:not(:empty) { display:flex; flex-wrap:wrap; gap:8px; margin-top:22px }
+#socialBody .playerActions button { margin:0; font-size:15px }
+#socialBody .playerActions .remove { background:none; border:1.5px solid #a5253955; color:#a52539 }
 @media (max-width:359px) { .squares i { width:10px; height:15px; border-radius:3px } }
 .award { padding:2px 5px; border-radius:5px; background:var(--award); font-weight:800 }
 .googleButton { margin-top:14px }
