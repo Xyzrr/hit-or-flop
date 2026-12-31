@@ -131,15 +131,20 @@ export function beginRound() {
 
 // The tab remembers the screen. Only the durable save can supply submitted guesses.
 const screenKey = 'flopcast.screen';
+export function currentScreen() {
+  if (!play.run || !play.day) return null;
+  return {
+    key: KEY, url: location.href, day: play.day.day, free: play.free,
+    apps: play.games.map(g => g.id).join(','), guesses: play.run.g.join(','),
+    i: play.run.i, guess: play.guess, mode: play.mode,
+  };
+}
+
 addEventListener('pagehide', () => {
   try {
     sessionStorage.removeItem(screenKey);
-    if (!play.run || !play.day) return;
-    sessionStorage.setItem(screenKey, JSON.stringify({
-      key: KEY, url: location.href, day: play.day.day, free: play.free,
-      apps: play.games.map(g => g.id).join(','), guesses: play.run.g.join(','),
-      i: play.run.i, guess: play.guess, mode: play.mode,
-    }));
+    const screen = currentScreen();
+    if (screen) sessionStorage.setItem(screenKey, JSON.stringify(screen));
   } catch {}
 });
 

@@ -1,3 +1,4 @@
+import { modal } from './navigation.js';
 import { viewGame } from './analytics.js';
 import { forecastDigits } from './format.js';
 import { World } from './world/world.js';
@@ -171,7 +172,7 @@ export function exact() {
   if (play.mode !== 'read' || play.outcome) return;
   $('exactIn').setCustomValidity('');
   $('exactIn').value = play.guess ?? '';
-  $('exact').showModal();
+  modal($('exact'), exact);
   $('exactIn').select();
 }
 

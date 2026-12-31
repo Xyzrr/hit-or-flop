@@ -1,10 +1,11 @@
+import { initNavigation, enterRound, exitRound, dismissed } from './navigation.js';
 import { initAnalytics } from './analytics.js';
 import { recap } from './recap.js';
 import { initSocial } from './social.js';
 import { suggestGame } from './suggest.js';
 import './revisit.js';
 import { $, clamp, el } from './dom.js';
-import { beginRound, isDone, play, reloadScreen, resumeRound, saved, sendGuesses, setDaily, setMode } from './state.js';
+import { beginRound, currentScreen, refreshProgress, isDone, play, reloadScreen, resumeRound, saved, sendGuesses, setDaily, setMode } from './state.js';
 import { Sound } from './sound.js';
 import { aim, exact, readPage } from './forecast.js';
 import { commit, restoreResult, skip } from './launch.js';
@@ -12,12 +13,14 @@ import { STOPS, decode, height, nearest } from './rules.js';
 import { layout, reset, showMuted } from './layout.js';
 import { fullHouse, home } from './home.js';
 import { Data } from './data.js';
-import { leaveFree, restoreFree } from './free.js';
+import { enterFree, leaveFree, restoreFree } from './free.js';
 
 $('start').onclick = () => {
   if (!play.day) return boot();
   if (newDay()) return;
   Sound.wake();
+  enterRound(play.free ? 'free' : 'daily');
+  if (isDone()) return home();
   Sound.start();
   beginRound();
   readPage();
@@ -28,6 +31,8 @@ $('suggest').onclick = suggestGame;
 $('daily').onclick = () => {
   if (play.archived) return location.assign(location.pathname);
   if (!play.day || play.day.day !== Data.today()) return location.reload();
+  if (!play.free && isDone()) return home();
+  if (exitRound(play.challenge, saved.g.length === 6)) return;
   leaveFree();
   home();
 };
@@ -35,6 +40,7 @@ $('daily').onclick = () => {
 $('next').onclick = () => {
   if (play.mode !== 'result') return;
   Sound.wake();
+  dismissed('revisit');
   if (isDone()) return recap(true);
   play.run.i++;
   readPage();
@@ -93,6 +99,29 @@ function restoreScreen(screen) {
   } else if (Number.isInteger(screen.guess)) aim(screen.guess, true);
 }
 
+// Remember the current turn when leaving, including an unsubmitted slider value.
+// resumeRound checks both lineup and saved guesses before restoring a result.
+let dailyScreen, freeScreen;
+function rememberRound() {
+  if (!play.run) return;
+  if (play.free) freeScreen = { screen: currentScreen(), games: play.games, challenge: play.challenge };
+  else dailyScreen = currentScreen();
+}
+
+function navigate(round) {
+  refreshProgress();
+  play.page?.stop();
+  if (round === 'free' && freeScreen) {
+    const { games, challenge, screen } = freeScreen;
+    if (!challenge && games.map(g => g.id).join(',') !== saved.free?.apps.join(',')) return location.reload();
+    enterFree(games, challenge);
+    return restoreScreen(screen);
+  }
+  if (play.free && !play.challenge) leaveFree();
+  if (round === 'daily') return restoreScreen(dailyScreen);
+  home(!play.free && !!dailyScreen);
+}
+
 async function boot() {
   setMode('home');
   reset();
@@ -124,6 +153,7 @@ async function boot() {
   const notice = await restoreFree(screen);
   $('freeplay').disabled = false;
   play.dailyRival = dare?.day === play.day.number ? dare : null;
+  initNavigation(rememberRound, navigate);
   restoreScreen(screen);
   if (notice) {
     const message = el('p', 'note', notice);

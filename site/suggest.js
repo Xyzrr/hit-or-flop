@@ -1,3 +1,4 @@
+import { modal } from './navigation.js';
 import { el } from './dom.js';
 
 const client = new convex.ConvexHttpClient(CONVEX_URL);
@@ -72,6 +73,6 @@ export function suggestGame() {
   }
 
   ask();
-  box.showModal();
+  modal(box, suggestGame);
   box.querySelector('textarea').focus();
 }

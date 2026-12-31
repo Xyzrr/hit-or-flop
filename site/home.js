@@ -24,9 +24,9 @@ export const fullHouse = (games = []) => {
   World.live(!calm);
 };
 
-export function home() {
+export function home(showStart = false) {
   const guesses = roundGuesses();
-  if (isDone()) {
+  if (isDone() && !showStart) {
     beginRound();
     return recap();
   }
@@ -44,6 +44,6 @@ export function home() {
   $('hText').textContent = d
     ? `${play.free ? 'Free play' : 'Daily #' + play.day.number} · Guess the reviews for the same six games. Beat ${nm === 'A friend' ? 'their' : nm + '’s'} score.`
     : 'Can you tell the Steam hits from the flops?';
-  $('start').textContent = guesses.length ? 'Keep going' : d ? 'Take the dare' : 'Start the daily six';
+  $('start').textContent = isDone() ? 'View results' : guesses.length ? 'Keep going' : d ? 'Take the dare' : 'Start the daily six';
   fullHouse(play.games);
 }

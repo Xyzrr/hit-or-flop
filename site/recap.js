@@ -1,3 +1,4 @@
+import { modal } from './navigation.js';
 import { suggestGame } from './suggest.js';
 import { track } from './analytics.js';
 import { celebrate } from './ceremony.js';
@@ -185,7 +186,7 @@ function sharing(g, o, sum) {
     resetMessage();
     option.reset();
     actions.append(box);
-    box.showModal();
+    modal(box, () => $('challengeFriend').click());
     if (!copy.disabled) copy.focus();
     option.refresh();
   };

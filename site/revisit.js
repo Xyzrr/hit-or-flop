@@ -1,3 +1,4 @@
+import { layer, dismissed } from './navigation.js';
 import { track } from './analytics.js';
 import { $, bodyClass } from './dom.js';
 import { play } from './state.js';
@@ -19,11 +20,13 @@ function closeRevisit() {
 toggle.onclick = () => {
   if (play.mode !== 'result') return;
   if (bodyClass.contains('revisiting')) {
+    dismissed('revisit');
     closeRevisit();
     layout();
     toggle.focus({ preventScroll: true });
     return;
   }
+  layer('revisit', () => toggle.click(), () => toggle.click());
   scroll = $('panel').scrollTop;
   track('game_revisited', { source: 'result', turn: play.run.i + 1, game_id: play.game.id });
   bodyClass.add('revisiting');

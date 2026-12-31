@@ -1,3 +1,4 @@
+import { modal } from './navigation.js';
 import { track } from './analytics.js';
 import { releaseDate } from './format.js';
 import { el } from './dom.js';
@@ -81,5 +82,5 @@ export function openDetails(index, results, rivals) {
   dialog.onclose = () => dialog.remove();
   document.body.append(dialog);
   show(index);
-  dialog.showModal();
+  modal(dialog, () => document.querySelectorAll('#recap .row')[index]?.click());
 }

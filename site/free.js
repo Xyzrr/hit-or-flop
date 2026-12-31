@@ -1,3 +1,4 @@
+import { modal, enterRound } from './navigation.js';
 import { decodeFree, num } from './rules.js';
 import { $, el } from './dom.js';
 import { MIXES, band, pickSix, recency, remember, sample } from './mix.js';
@@ -80,7 +81,7 @@ async function load() {
 }
 function openFilters() {
   setFilters(saved.free?.filters ?? defaults);
-  dialog.showModal();
+  modal(dialog, openFilters);
   $('restart').hidden = true;
   $('deal').dataset.resume = 'no';
   const id = ++request;
@@ -173,7 +174,7 @@ async function draw(f, id, history) {
     $('matches').textContent = sample.length >= 6
       ? 'Balancing the lineup…'
       : `Found ${sample.length} of 6 · Checked ${checked} games`;
-    if (!dialog.open && checked >= 18) dialog.showModal();
+    if (!dialog.open && checked >= 18) modal(dialog, openFilters);
     if (checked >= 120 && candidates.length) return 'more';
   }
   if (sample.length < 6) return null;
@@ -192,11 +193,11 @@ async function loadLineup(apps) {
 }
 
 function clearChallenge() {
-  if (play.challenge) history.replaceState(null, '', location.pathname + location.search);
+  if (play.challenge) history.replaceState(history.state, '', location.pathname + location.search);
   play.challenge = null;
 }
 
-function enterFree(games, challenge = null) {
+export function enterFree(games, challenge = null) {
   if (!challenge) clearChallenge();
   play.challenge = challenge;
   play.page?.stop();
@@ -251,7 +252,7 @@ async function start(resume = false) {
       return;
     }
     if (!games || games.some(g => !g)) {
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) modal(dialog, openFilters);
       busy(false);
       update();
       $('matches').textContent = resume
@@ -269,13 +270,14 @@ async function start(resume = false) {
       if (account) void Data.syncFree(account.session, { dealt: apps });
     }
     dialog.close();
+    enterRound('free');
     enterFree(games);
     beginRound();
     Sound.start();
     readPage();
   } catch (e) {
     if (id !== request) return;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) modal(dialog, openFilters);
     $('matches').textContent = 'Couldn’t load games. Try again.';
   } finally {
     if (id === request && $('choices').disabled) busy(false);

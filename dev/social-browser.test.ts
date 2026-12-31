@@ -61,6 +61,14 @@ test('guest group invite across browsers, promotion and returning to a separate 
         await page.getByRole('button',{name:'Join and play'}).click();
         await page.locator('.reading #range').waitFor({state:'attached'});
         expect(new URL(page.url()).hash).toBe('');
+        if (name === 'Bobby') {
+          await page.goBack();
+          await page.locator('.home #start').waitFor();
+          expect(new URL(page.url()).hash).toBe('');
+          expect(await page.locator('#social[open]').count()).toBe(0);
+          await page.goForward();
+          await page.locator('.reading #range').waitFor({state:'attached'});
+        }
         await page.goto(server.url+'?home');
         await page.locator('#friends').click();
         await page.locator('.socialTabs').getByText(/^Cinema/).click();
@@ -129,6 +137,10 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await b.getByText('Alice',{exact:true}).waitFor();
     await a.getByRole('button',{name:'Settings'}).click();
     expect(await a.locator('.settingsSection h3').allTextContents()).toEqual(['Account','Privacy','Group']);
+    await a.goBack();
+    await a.getByRole('button',{name:'Settings'}).waitFor();
+    await a.goForward();
+    await a.getByRole('button',{name:'Back to Friends'}).waitFor();
     const rename=a.getByRole('button',{name:'Rename group'});
     await rename.click();
     const groupName=a.getByPlaceholder('Group name');

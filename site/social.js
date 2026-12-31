@@ -1,3 +1,4 @@
+import { modal, layer, dismissed } from './navigation.js';
 import { TIERS } from './rules.js';
 import { $, el } from './dom.js';
 import { play, saved, store } from './state.js';
@@ -252,7 +253,7 @@ async function show(group) {
     if (turn !== view) return;
     const joined = mine && mine.groups.find(g => g.invite === link.token);
     if (joined && !sender) {
-      history.replaceState(null,'',location.pathname + location.search);
+      history.replaceState(history.state,'',location.pathname + location.search);
       return show(joined.id);
     }
     if (link && !name) return panel.replaceChildren(title('Invitation expired'),text('Ask for a new link.'));
@@ -336,7 +337,7 @@ function welcome(link, name, sender) {
 const canPlay = () => play.mode === 'home' && !play.free && !completed(saved).some(r => r.day === Data.today());
 async function join(link) {
   const group = await persist(api.join,{ session:session(), ...link }) || undefined;
-  history.replaceState(null,'',location.pathname + location.search);
+  history.replaceState(history.state,'',location.pathname + location.search);
   if (group) localStorage.flopcastGroup = group;
   return group;
 }
@@ -344,6 +345,7 @@ async function join(link) {
 // Set for the first look at a group you've just joined, where playing comes before inviting.
 let playNext = false;
 function render(data, group) {
+  dismissed('settings');
   const who = session();
   const club = data.groups.find(g => g.id === group);
   const manage = async (change, next = group) => {
@@ -433,6 +435,7 @@ function render(data, group) {
   }
 
   async function settingsView() {
+    layer('settings', () => panel.querySelector('[aria-label="Settings"]')?.click(), () => showCached(group));
     view++;
     const section = label => {
       const block = el('section','settingsSection');
@@ -615,7 +618,7 @@ async function refreshSave() {
 // Set while making a group from a challenge, which is where you return with the group's invite included.
 let creating = false, backToChallenge = null;
 function open(group) {
-  dialog.showModal();
+  modal(dialog, () => open(group));
   $('socialError').textContent = '';
   if (invite() || session() && !boards.has(boardKey(group))) placeholder(invite());
   const turn = view + 1;
@@ -631,10 +634,17 @@ export function initSocial() {
     if (play.mode === 'recap' && session()) refreshRecap();
   };
   $('closeSocial').onclick = () => dialog.close();
-  addEventListener('hashchange',()=>{ if (invite()) open(); });
+  addEventListener('hashchange',()=>{ if (invite() && !dialog.open) open(); });
   addEventListener('storage',e=>{ if (['flopcastGuest','flopcastAccount'].includes(e.key)) location.reload(); });
-  if (invite()) open();
-  else if (session() && play.mode !== 'recap') refreshSave().then(() => fetchBoard()).catch(()=>{});
+  if (invite()) {
+    // The invite belongs to the dialog. Going back after joining must not
+    // reopen it or leave its token on the home screen.
+    const url = location.href;
+    history.replaceState(history.state, '', location.pathname + location.search);
+    modal(dialog, () => open());
+    history.replaceState(history.state, '', url);
+    open();
+  } else if (session() && play.mode !== 'recap') refreshSave().then(() => fetchBoard()).catch(()=>{});
 }
 
 function showActivity(data) {
@@ -766,7 +776,7 @@ export function addChallenger({ invite: from, group }) {
         panel.replaceChildren(title((joining ? 'Join ' : 'Add ') + name + '?'),
           text(joining ? 'Choose a guest name. ' + terms : 'Choose a guest name to compare daily scores.'),form);
         $('socialError').textContent = '';
-        dialog.showModal();
+        modal(dialog, () => session() ? open() : add.click());
         field.focus();
         form.onsubmit = e => {
           e.preventDefault();
@@ -807,7 +817,7 @@ function saveScores() {
   const box = el('div');
   panel.replaceChildren(title('Save your scores'),box);
   $('socialError').textContent = '';
-  dialog.showModal();
+  modal(dialog, saveScores);
   google(box,null,[text('Sign in to keep your scores, streak, friends and groups on any device.')]).catch(()=>false).then(available => {
     if (!available && !box.isConnected) panel.append(text('Google sign-in isn’t available right now.'));
   });

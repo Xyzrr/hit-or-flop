@@ -161,6 +161,44 @@ for (const [count, name] of [[0, 'Nailed it'], [9, 'Nailed it'], [10, 'Spot on!'
 
 // Free play works from the packed catalog, and from whole rows when the database has no packed catalog yet.
 const stories = [
+  ['navigation', async ({ page, server }) => {
+    await page.goto(server.url + 'style.css');
+    await page.goto(server.url);
+    await ready(page);
+    for (const [button, dialog] of [['friends','social'], ['freeplay','filters'], ['suggest','suggestBox']]) {
+      await page.click('#' + button);
+      const open = page.locator('#' + dialog + '[open]');
+      await open.waitFor();
+      await page.goBack();
+      await open.waitFor({ state: 'hidden' });
+      await page.goForward();
+      await open.waitFor();
+      await page.goBack();
+      await open.waitFor({ state: 'hidden' });
+    }
+    await page.click('#start');
+    await forecast(page, 123);
+    await page.goBack();
+    await page.waitForSelector('.home #start');
+    await page.goForward();
+    await page.waitForSelector('.reading #go:enabled');
+    assert.equal(await text(page, 'signNum'), '123');
+    await page.click('#go');
+    await page.goBack();
+    await page.waitForSelector('.home #start');
+    assert.equal(await text(page, 'start'), 'Keep going');
+    await page.goForward();
+    await landed(page);
+    await page.click('#revisit');
+    await page.goBack();
+    await page.waitForSelector('.landed:not(.revisiting) #next');
+    await page.click('#next');
+    await page.goBack();
+    await page.waitForSelector('.home #start');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.flopcast).g), [123]);
+    await page.goBack();
+    assert.equal(page.url(), server.url + 'style.css');
+  }],
   ['locale', async ({ page, server }) => {
     await page.goto(server.url + '?guess=10&count=12345&show=read');
     await page.click('#sign');
@@ -271,6 +309,11 @@ const stories = [
       const save = () => page.evaluate(() => JSON.parse(localStorage.flopcast));
       await page.waitForSelector('.reading');
       const first = (await save()).free.apps;
+      await page.goBack();
+      await landed(page);
+      await page.goForward();
+      await page.waitForSelector('.reading');
+      assert.deepEqual((await save()).free.apps, first);
       assert.ok(first.every(app => Number(app) >= 800005));
       assert.equal(new Set(first.map(reviews)).size, 3);
       for (let i = 0; i < 6; i++) {
@@ -305,6 +348,7 @@ const stories = [
         assert.match(await text(page, 'languages'), /Korean\s*75%/);
         if (i === 0) {
           await page.click('#daily');
+          await page.waitForSelector('.home #start');
           assert.equal(await text(page, 'start'), 'Keep going');
           await page.reload();
           await ready(page);
@@ -378,6 +422,10 @@ const stories = [
       assert.equal(await text(page, 'start'), 'Take the dare');
       assert.match(await text(page, 'hTitle'), /600/);
       await page.click('#start');
+      await page.goBack();
+      await page.waitForSelector('.home #home.dare #start');
+      await page.goForward();
+      await page.waitForSelector('.reading');
       for (let i = 0; i < 6; i++) {
         await page.waitForSelector('.reading');
         assert.equal(await page.evaluate(async () => (await import('/state.js')).play.game.id), first[i]);
@@ -540,6 +588,10 @@ const stories = [
         }
       }
       await page.keyboard.press('ArrowLeft');
+      assert.equal(await details.locator('h2').innerText(), await rows.nth(4).locator('b').first().innerText());
+      await page.goBack();
+      await details.waitFor({ state: 'detached' });
+      await page.goForward();
       assert.equal(await details.locator('h2').innerText(), await rows.nth(4).locator('b').first().innerText());
       await page.keyboard.press('Escape');
       await details.waitFor({ state: 'detached' });
