@@ -159,7 +159,7 @@ function sharing(g, o, sum) {
     actions.append(reply, feedback);
   }
   box.onclose = () => box.remove();
-  const copy = el('button', 'go', 'Copy result');
+  const copy = el('button', 'go', 'Copy challenge');
   copy.id = 'copyResult';
   const share = el('button', 'go', 'Share…');
   share.id = 'shareResult';
@@ -181,7 +181,7 @@ function sharing(g, o, sum) {
       await navigator.clipboard.writeText(message());
       track('result_shared', { method: 'copy', score: sum });
       preview.hidden = true;
-      status.textContent = 'Result and challenge link copied';
+      status.textContent = 'Challenge copied!';
     } catch {
       preview.textContent = message();
       preview.hidden = false;
