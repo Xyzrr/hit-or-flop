@@ -2,7 +2,7 @@ import { internalAction, internalMutation, internalQuery } from "./_generated/se
 import { internal } from "./_generated/api";
 import { languageWindow } from "./schema";
 import { periodDate } from "../site/history.js";
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 
 const names = new Map(Object.entries({
   schinese: "Simplified Chinese", tchinese: "Traditional Chinese", koreana: "Korean",
@@ -37,7 +37,8 @@ type Read = (language: string, cursor?: string, range?: Range) => Promise<Page>;
 // For large games, ask Steam for whole-language counts until even the entire
 // remainder couldn't displace the third largest. Never rank Other as a language.
 // Steam includes both endpoints. Match the first chart bucket down to the second.
-export async function lifetime(read: Read, period?: Period | null) {
+type Result = ReturnType<typeof breakdown> & { languageWindow?: Infer<typeof languageWindow> };
+export async function lifetime(read: Read, period?: Period | null, summaryOnly = false): Promise<Result | null> {
   const range = period && {
     date_range_start: Date.parse(period.from) / 1000,
     date_range_end: periodDate(period, 1).getTime() / 1000 - 1,
@@ -48,7 +49,7 @@ export async function lifetime(read: Read, period?: Period | null) {
   const total = page.query_summary?.total_reviews;
   if (!total || !Number.isSafeInteger(total) || total < 0) return null;
   const counts: Counts = new Map();
-  if (total > 3000) {
+  if (summaryOnly || total > 2000) {
     let remaining = total;
     for (const code of codes) {
       const n = (await read(code)).query_summary?.total_reviews;
@@ -93,6 +94,9 @@ export async function lifetime(read: Read, period?: Period | null) {
       if (seen.size >= total || seen.size === before || !page.cursor) break;
       page = await read("all", page.cursor);
     }
+    // Some games have fewer pageable reviews than Steam reports. Retry once
+    // using independent summary counts instead of extrapolating partial pages.
+    if (period && (seen.size !== total || !complete)) return lifetime(read, period, true);
     if (seen.size !== total) return null;
   }
   return {

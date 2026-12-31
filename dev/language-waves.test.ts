@@ -42,3 +42,11 @@ test('large games query the exact calendar month and preserve Other across waves
   expect(groups[3].name).toBe('Other');
   expect(groups[3].color).toBe(groups[7].color);
 });
+
+test('incomplete review pages fall back to verified date-filtered totals', async () => {
+  const data = await lifetime(async (code, _, range) => ({
+    query_summary: { total_reviews: ['all', 'english'].includes(code) ? (range ? 2 : 6) : 0 },
+    reviews: [],
+  }), period);
+  expect(data?.languageWindow?.first).toEqual([{ name: 'English', count: 2 }]);
+});
