@@ -141,6 +141,12 @@
 .challenger:not(:empty) { text-align:center; margin:12px 0; overflow-wrap:anywhere }
 .challenger button { font-weight:800; padding:9px 16px; background:#9ce6da; border-radius:24px; max-width:100%; color:var(--ink) }
 .challenger small { display:block; margin-top:5px; color:#684d5f }
+.dareTerms { display:block; text-wrap:balance; max-width:34em; margin-top:10px; overflow-wrap:anywhere }
+@media (max-width:699px) {
+  .night #home { background:#1b0826 }
+  #home.dare #start { margin-top:0 }
+  .dareTerms { text-align:center }
+}
 .socialRecap .fullBoard { padding:8px 0; background:none; color:var(--actual); font-size:15px; margin:0 }
 
 .socialRecap .fullBoard { flex:none; margin-left:auto }

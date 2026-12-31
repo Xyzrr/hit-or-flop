@@ -146,15 +146,15 @@ function sharing(g, o, sum) {
   const share = el('button', 'go', 'Share…');
   share.id = 'shareResult';
   const grid = o.map(x => x.jackpot ? '⭐' : TIERS[x.tier][3]).join('');
-  const url = play.free
-    ? `${PAGE}#${encodeFree(play.games.map(game => game.id), g)}`
-    : `${PAGE}?day=${play.day.day}#${encode(play.day.number, g)}`;
+  const url = name => play.free
+    ? `${PAGE}#${encodeFree(play.games.map(game => game.id), g, name)}`
+    : `${PAGE}?day=${play.day.day}#${encode(play.day.number, g, name)}`;
   const title = play.free ? 'Free play' : '#' + play.day.number;
   const text = `Flopcast ${title} 🎟️\n${sum}/600 · ${roundTitle(sum)}\n${grid}\n`;
   const preview = el('p', 'note');
   const create = groupChallenge(box, launch);
   const option = inviteOption(copy, share, create);
-  const message = () => text + option.line() + url + option.suffix();
+  const message = () => text + option.line() + url(option.sender()) + option.suffix();
   preview.hidden = true;
   const status = el('span', 'shareStatus');
   status.role = 'status';

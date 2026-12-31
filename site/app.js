@@ -1,7 +1,7 @@
 import { initNavigation, enterRound, exitRound, dismissed } from './navigation.js';
 import { initAnalytics } from './analytics.js';
 import { recap } from './recap.js';
-import { initSocial } from './social.js';
+import { initSocial, takeDare } from './social.js';
 import { suggestGame } from './suggest.js';
 import './revisit.js';
 import { $, clamp, el } from './dom.js';
@@ -11,14 +11,21 @@ import { aim, exact, readPage } from './forecast.js';
 import { commit, restoreResult, skip } from './launch.js';
 import { STOPS, decode, height, nearest } from './rules.js';
 import { layout, reset, showMuted } from './layout.js';
-import { fullHouse, home } from './home.js';
+import { fullHouse, home, meet } from './home.js';
 import { Data } from './data.js';
 import { enterFree, leaveFree, restoreFree } from './free.js';
 
-$('start').onclick = () => {
+$('start').onclick = async () => {
   if (!play.day) return boot();
   if (newDay()) return;
   Sound.wake();
+  if (play.rival?.club && !isDone()) {
+    const { token } = play;
+    $('start').disabled = true;
+    const ready = await takeDare(play.rival);
+    $('start').disabled = false;
+    if (!ready || play.token !== token) return;
+  }
   enterRound(play.free ? 'free' : 'daily');
   if (isDone()) return home();
   Sound.start();
@@ -135,7 +142,7 @@ async function boot() {
   fullHouse();
   const dare = decode(location.hash);
   try {
-    const { day, archived } = await loadDaily(dare);
+    const [{ day, archived }] = await Promise.all([loadDaily(dare), meet(dare)]);
     setDaily(day, archived);
   } catch (e) {
     console.error(e);
@@ -190,10 +197,12 @@ Promise.all([boot(), fonts]).then(() => {
 
 // Re-enter through boot for new links, including back/forward between two
 // different lineups. Never apply a rival to a previously loaded round.
-addEventListener('hashchange', e => {
+addEventListener('hashchange', async e => {
   if ([e.oldURL, e.newURL].some(url => new URL(url).hash.startsWith('#free1-'))) return location.reload();
   const dare = decode(location.hash);
   if (play.day && dare) {
+    await meet(dare);
+    if (decode(location.hash)?.guesses.join() !== dare.guesses.join()) return;
     leaveFree();
     play.dailyRival = dare.day === play.day.number ? dare : null;
     home();

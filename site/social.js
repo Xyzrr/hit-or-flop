@@ -280,15 +280,22 @@ async function show(group) {
   if (turn === view) render(data,group);
 }
 
-// Opening Friends without a profile.
-function start() {
+// Opening Friends without a profile, or taking a dare that joins a group.
+// Signing in reloads the same link, so the dare is still waiting.
+function start(dare) {
   const field = input('Your display name');
   const signIn = el('div','saveProfile'), guest = el('form','guestProfile');
-  const note = el('p','socialNote','Friends can see your scores.');
-  const proceed = el('button','primary','Create guest profile');
+  const note = el('p','socialNote',(dare ? 'Group members' : 'Friends') + ' can see your scores.');
+  const proceed = el('button','primary',dare ? 'Take the dare' : 'Create guest profile');
   const submit = actionHandler(proceed, async () => {
-    if (!session()) await registerGuest(field.value);
-    await show();
+    try { if (!session()) await registerGuest(field.value); }
+    catch (e) {
+      if (!dare || e.data !== undefined) throw e;
+      delete dare.club; // couldn't connect, so just play
+    }
+    if (!dare) return show();
+    dialog.close();
+    $('start').click();
   });
   guest.onsubmit = event => {
     event.preventDefault();
@@ -303,7 +310,7 @@ function start() {
   },'quiet');
   fallback.type = 'button';
   guest.append(fallback);
-  panel.replaceChildren(title(creating ? 'Create a group' : 'Friends'),signIn,guest,note);
+  panel.replaceChildren(title(dare ? 'Who’s taking the dare?' : creating ? 'Create a group' : 'Friends'),signIn,guest,note);
   google(signIn,field).catch(()=>false).then(available=>{
     if (!available && fallback.isConnected) fallback.click();
   });
@@ -837,9 +844,38 @@ export function inviteOption(copy, share, create) {
         if (!touched && label.isConnected && (unknown || JSON.stringify(data.groups) !== before)) reset();
       }).catch(()=>{});
     },
+    sender: () => session() && (boards.get(boardKey())?.name || field.value.trim()),
     line: () => chosen() ? 'Beat me and join “' + chosen().name + '”\n' : '',
     suffix: () => chosen() ? '~g' + chosen().invite + (alsoFriends.checked ? '~' + check.value : '') : !groups.length && check.checked ? '~' + check.value : '',
   };
+}
+
+// A challenge link can say who sent it and carry their group. Look both up on the way in.
+export async function meetRival(rival) {
+  const ask = (kind, token, as) => token && client.query(api.preview,{kind,token,session:as}).catch(()=>null);
+  const { invite: from, group } = rival;
+  const [name, club, stranger] = await Promise.all([ask('friend',from), ask('group',group,session()), ask('friend',from,session())]);
+  // Their current name, over the one in the link.
+  if (name) rival.name = name;
+  if (club) rival.club = { name: club, stranger };
+}
+// Taking the dare joins the group.
+export const dareTerms = ({ club }) => el('small','dareTerms',
+  `You’ll join ${club.name}${club.stranger ? ` and be friends with ${club.stranger}` : ''}. Members can see your scores.`);
+// False when someone without a profile first has to sign in or pick a guest name.
+// Trouble connecting never holds up the game: the results offer the group again.
+export async function takeDare(rival) {
+  if (!session()) {
+    view++;
+    $('socialError').textContent = '';
+    modal(dialog, () => $('start').click());
+    start(rival);
+    return false;
+  }
+  const joining = persist(api.join,{session:session(),kind:'group',token:rival.group,from:rival.invite})
+    .then(joined => { localStorage.flopcastGroup = joined; delete rival.club; }).catch(()=>{});
+  await Promise.race([joining, new Promise(done => setTimeout(done, 2500))]);
+  return true;
 }
 
 // After a challenge: join the sender's group, or add the sender if that's all there is to accept.
@@ -856,7 +892,7 @@ export function addChallenger({ invite: from, group }) {
     if (!name || !box.isConnected) return;
     const joining = link.kind === 'group';
     const befriends = joining && from && await ask({ kind:'friend', token:from });
-    const terms = befriends ? 'You’ll also be friends with the sender. Members can see your scores.' : 'Members can see your scores.';
+    const terms = befriends ? `You’ll also be friends with ${befriends}. Members can see your scores.` : 'Members can see your scores.';
     if (!box.isConnected) return;
     const add = el('button','',joining ? 'Join ' + name : '+ Add ' + name + ' as a friend');
     const note = el('small','',joining ? terms : 'Compare your scores every day.');

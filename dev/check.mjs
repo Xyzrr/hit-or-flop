@@ -20,7 +20,7 @@ const apps = ['7', '20', '19', '400', '5', '6'];
 const guesses = [0, 5, 100000, 22001, 42, 17];
 const freeCode = encodeFree(apps, guesses);
 assert.deepEqual(decodeFree('#' + freeCode), { apps, guesses });
-for (const bad of ['#free1-', freeCode.replace('7.', '20.'), freeCode.replace('7.', ''), freeCode + '-extra', '#dare-1-x'])
+for (const bad of ['#free1-', freeCode.replace('7.', '20.'), freeCode.replace('7.', ''), freeCode + '-ex-tra', '#dare-1-x'])
   assert.equal(decodeFree(bad), null);
 
 const certain = estimate(Array(6).fill({ tiers: [0, 0, 0, 1, 0, 0] }));

@@ -5,6 +5,7 @@ import { MIXES, band, pickSix, recency, remember, sample } from './mix.js';
 import { active } from './account.js';
 import { Data } from './data.js';
 import { beginRound, play, refreshProgress, saved, store } from './state.js';
+import { meet } from './home.js';
 import { readPage } from './forecast.js';
 import { Sound } from './sound.js';
 
@@ -216,7 +217,7 @@ export async function restoreFree(screen) {
   const challenge = linked ? decodeFree(location.hash) : null;
   const apps = linked ? challenge?.apps : saved.free.apps;
   if (apps) {
-    const games = await loadLineup(apps).catch(() => null);
+    const [games] = await Promise.all([loadLineup(apps).catch(() => null), meet(challenge)]);
     if (games) return enterFree(games, challenge);
   }
   return linked

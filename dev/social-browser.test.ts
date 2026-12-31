@@ -277,7 +277,8 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await b.locator('#challengeFriend').click();
     expect(await befriend.isChecked()).toBe(false);
     await befriend.check();
-    expect(groupMessage.join()).not.toContain('Robin');
+    // The link says who sent it.
+    expect(groupMessage.at(-1)).toMatch(/-Robin~g/);
     // Turning it off gives a plain challenge, and is remembered.
     await withGroup.click();
     await b.locator('#copyResult').click();
@@ -455,6 +456,30 @@ test('guest group invite across browsers, promotion and returning to a separate 
     await kim.reload();
     await kim.locator('.socialRecap .player.self').waitFor();
     expect(await kim.locator('.challenger button').count()).toBe(0);
+    // Someone new taking the dare signs in or picks a guest name, joins its group and plays straight away.
+    const dare=new URL(groupChallenge).search+new URL(groupChallenge).hash;
+    const mia=await visit('', dare, false);
+    await mia.getByText(/^You’ll join Cinema club and be friends with .+\. Members can see your scores\.$/).waitFor();
+    expect(await mia.locator('#hTitle').innerText()).toMatch(/^Robin scored/);
+    await mia.locator('#start').click();
+    await mia.getByRole('heading',{name:'Who’s taking the dare?'}).waitFor();
+    // Signing in with an account comes back to the same dare. This one has already played today, so it gets the head-to-head.
+    const away=await visit('', dare, false);
+    await away.evaluate(()=>{ (window as any).credential='second'; });
+    await away.locator('#start').click();
+    await Promise.all([away.waitForEvent('load'),away.getByText('Mock Google').click()]);
+    await away.locator('.recapping .duel').waitFor();
+    expect(new URL(away.url()).hash).toBe(new URL(groupChallenge).hash);
+    await away.close();
+    await mia.getByRole('button',{name:'Continue as guest'}).click();
+    await mia.getByPlaceholder('Your display name').fill('Mia');
+    await mia.locator('#social').getByRole('button',{name:'Take the dare'}).click();
+    await mia.locator('body.reading:not(.night)').waitFor();
+    await t.run(async ctx=>{
+      const mine=(await ctx.db.query('profiles').collect()).find(p=>p.name==='Mia')!;
+      expect(mine.groups).toHaveLength(1);
+    });
+    await mia.close();
     // Joining from an invitation without the friend part makes no friends.
     const lou=await visit('', '', false);
     await lou.locator('#start').waitFor();

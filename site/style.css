@@ -403,6 +403,31 @@ details summary {
   font-size: clamp(36px, 4.6vw, 60px);
   line-height: 1.03;
 }
+.night #home {
+  color: var(--cream);
+}
+.dareTag {
+  width: max-content;
+  margin: 0 0 14px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 800;
+}
+.dareTurns {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+.dareTurns b {
+  width: 46px;
+  line-height: 38px;
+  border-radius: 8px;
+  background: var(--award);
+  color: var(--ink);
+  text-align: center;
+}
 #hText {
   font-size: clamp(18px, 1.6vw, 21px);
   max-width: 27em;

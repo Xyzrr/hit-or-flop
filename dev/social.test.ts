@@ -182,6 +182,12 @@ test('challenge links carry nobody, the sender, or a group and the sender',async
     expect(read('#'+make+'~g'+group)).toEqual({...plain,group});
     expect(read('#'+make+'~'+group+'~'+from+'~'+from)).toBeNull();
   }
+  for (const name of ['Sam','Ana María','O’Neil-Ø (x)~g','🎮 李']) {
+    for (const [make,read] of [[encode(1,g,name),decode],[encodeFree(['1','2','3','4','5','6'],g,name),decodeFree]] as const) {
+      expect(make).toMatch(/^[\w%.-]+$/);
+      expect(read('#'+make+'~g'+group+'~'+from)).toMatchObject({name,guesses:g,group,invite:from});
+    }
+  }
 });
 test('verified promotion retains profile, friendships, ownership and history, revoking the previous session',async()=>{
   const t=await fixture(), g=t.withIdentity(identity), session=alice.session;

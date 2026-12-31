@@ -76,9 +76,13 @@ function packGuesses(g) {
   for (const v of g) n = n * N + BigInt(v);
   return ((n * A + B) % M).toString(36);
 }
-export const encode = (day, g, name) => {
-  return `dare-${day}-${packGuesses(g)}${name ? '-' + name : ''}`;
-};
+// The sender's name, with everything but plain letters and digits escaped so chat apps keep the link whole.
+const NAME = '(?:-((?:[A-Za-z0-9]|%[0-9A-F]{2}){1,300}))?';
+const packName = name => name ? '-' + encodeURIComponent(name).replace(/[-_.!~*'()]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()) : '';
+function unpackName(name = '') {
+  try { return decodeURIComponent(name); } catch { return ''; }
+}
+export const encode = (day, g, name) => `dare-${day}-${packGuesses(g)}${packName(name)}`;
 // A challenge can end with the sender's invite code, a group's after a g, or both. Some early links have both without the g.
 function invites(codes) {
   const all = codes.split('~').slice(1), marked = all.find(c => c[0] === 'g');
@@ -86,23 +90,25 @@ function invites(codes) {
   const group = marked?.slice(1) ?? unmarked;
   return { ...(invite && { invite }), ...(group && { group }) };
 }
+const DARE = new RegExp(`^#?dare-(\\d{1,4})-([a-z0-9]{1,24})${NAME}((?:~g?[a-f0-9]{32}){0,2})$`);
 export function decode(hash) {
-  const m = /^#?dare-(\d{1,4})-([a-z0-9]{1,24})(?:-([A-Za-z0-9]{1,14}))?((?:~g?[a-f0-9]{32}){0,2})$/.exec(hash);
+  const m = DARE.exec(hash);
   if (!m) return null;
   const guesses = unpackGuesses(m[2]);
-  return guesses && { day: +m[1], name: m[3] || '', guesses, ...invites(m[4]) };
+  return guesses && { day: +m[1], name: unpackName(m[3]), guesses, ...invites(m[4]) };
 }
 
 // Free play has no day identifier. Carry the ordered Steam app IDs in the
 // fragment so a challenge never depends on random draws or filter settings.
-export const encodeFree = (apps, guesses) => `free1-${apps.join('.')}-${packGuesses(guesses)}`;
+export const encodeFree = (apps, guesses, name) => `free1-${apps.join('.')}-${packGuesses(guesses)}${packName(name)}`;
+const FREE = new RegExp(`^#?free1-([1-9]\\d{0,9}(?:\\.[1-9]\\d{0,9}){5})-([a-z0-9]{1,24})${NAME}((?:~g?[a-f0-9]{32}){0,2})$`);
 export function decodeFree(hash) {
-  const m = /^#?free1-([1-9]\d{0,9}(?:\.[1-9]\d{0,9}){5})-([a-z0-9]{1,24})((?:~g?[a-f0-9]{32}){0,2})$/.exec(hash);
+  const m = FREE.exec(hash);
   if (!m) return null;
   const apps = m[1].split('.');
   if (new Set(apps).size !== 6) return null;
   const guesses = unpackGuesses(m[2]);
-  return guesses && { apps, guesses, ...invites(m[3]) };
+  return guesses && { apps, ...(m[3] && { name: unpackName(m[3]) }), guesses, ...invites(m[4]) };
 }
 
 function unpackGuesses(code) {

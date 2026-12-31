@@ -23,18 +23,21 @@ export const cameraNow = () => {
 function cameraFor(mode = play.mode) {
   const big = clamp(view.height * 0.042, 24, 42);
   if (mode === 'home') {
+    const n = play.rival ? 1 : 0;
     if (view.phone) {
-      const g = view.height - $('home').offsetHeight - 62;
+      const g = view.height - $('home').offsetHeight - 62,
+        vh = Math.min(g - 96, view.width * 0.95);
       return {
         g,
         lx: view.width + 60,
         lw: 300,
         ps: 21,
-        n: 0,
+        n,
         up: 0,
-        vx: view.width / 2,
+        // A challenge can fill a short phone. Leave the venue out when there's no room for it.
+        vx: vh < 60 ? view.width * -2 : view.width / 2,
         vw: view.width - 84,
-        vh: Math.min(g - 96, view.width * 0.95),
+        vh: Math.max(60, vh),
       };
     }
     const g = view.height * 0.84,
@@ -44,7 +47,7 @@ function cameraFor(mode = play.mode) {
       lx: view.width * 2,
       lw: 900,
       ps: big,
-      n: 0,
+      n,
       up: 0,
       vx: view.width - vw / 2 - Math.max(28, view.width * 0.06),
       vw,
