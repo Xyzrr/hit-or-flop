@@ -85,6 +85,17 @@ export function revealed(skipped, reduced) {
   track('reveal_viewed', { ...lastResult, skipped, reduced_motion: reduced });
 }
 
+// Creating a guest profile keeps the same opted-in browser identity. Never
+// use the guest session credential, invite code or display name as an ID.
+export function guestCreated() {
+  if (!choice?.analytics || !allowed() || active()) return;
+  try {
+    // If the SDK is still loading, start() reads the newly saved profile.
+    client?.identify('guest-' + choice.id, { profile_type: 'guest' });
+    track('guest_profile_created', { profile_type: 'guest' });
+  } catch {} // Analytics must never block registration.
+}
+
 async function start() {
   if (!allowed()) return;
   pending = [];
@@ -126,11 +137,12 @@ async function start() {
     // Replay alone must not enable automatic analytics or person updates.
     before_send: data => (allowed() && (choice.analytics || data.event === '$snapshot') ? data : null),
   });
-  if (choice.analytics) ph.identify(id);
+  const profile = account ? 'account' : localStorage.flopcastGuest ? 'guest' : 'visitor';
+  if (choice.analytics) ph.identify(id, { profile_type: profile });
   client = ph;
   const queue = pending;
   pending = null;
-  capture('game_opened', { signed_in: Boolean(account) });
+  capture('game_opened', { signed_in: Boolean(account), profile_type: profile });
   for (const [event, props] of queue) capture(event, props);
 }
 

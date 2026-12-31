@@ -158,6 +158,14 @@ async function run(engine, mode) {
         await page.click('.landed #next');
       }
       await page.click('#challengeFriend');
+      // Create a guest via the real share dialog, with a local registration response.
+      await page.route('**/api/mutation', route => {
+        if (route.request().postDataJSON().path !== 'social:register') return route.continue();
+        return route.fulfill({ json: { status: 'success', value: null, logLines: [] } });
+      });
+      await page.check('#withInvite');
+      await page.getByPlaceholder('Your display name').fill('Test Guest');
+      await page.locator('.inviteOption .primary').click();
       await page.click('#copyResult');
       await page.click('#closeChallenge');
       await page.waitForTimeout(3700);
@@ -175,10 +183,20 @@ async function run(engine, mode) {
       assert.ok(replayData.includes('Challenge a friend'));
       assert.ok(replayData.includes(recapTitle.split(' ')[0]));
       const id = matching('game_opened').at(-1).properties.distinct_id;
+      assert.match(id, /^guest-/);
+      assert.equal(matching('game_opened').at(-1).properties.profile_type, 'visitor');
+      assert.equal(matching('guest_profile_created').length, 1);
+      assert.equal(matching('guest_profile_created')[0].properties.distinct_id, id);
+      const guestUpdates = () => matching('$set').filter(e => e.properties.$set?.profile_type === 'guest');
+      assert.equal(guestUpdates().length, 1);
+      assert.equal(guestUpdates()[0].properties.distinct_id, id);
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#recap:visible');
       await page.waitForTimeout(3600);
       assert.ok(matching('game_opened').length >= 2);
+      assert.equal(matching('game_opened').at(-1).properties.profile_type, 'guest');
+      assert.equal(guestUpdates().length, 2);
+      assert.equal(matching('guest_profile_created').length, 1);
       assert.ok(matching('game_opened').every(e => e.properties.distinct_id === id));
       assert.equal(matching('round_completed').length, 1);
       await preferences('#recap', false, false);

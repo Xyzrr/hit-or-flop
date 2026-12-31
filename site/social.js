@@ -1,3 +1,4 @@
+import { guestCreated } from './analytics.js';
 import { knowsDemo } from './demoHint.js';
 import { modal, layer, dismissed } from './navigation.js';
 import { TIERS } from './rules.js';
@@ -994,6 +995,7 @@ async function registerGuest(name) {
   const invite = token();
   await persist(api.register,{session:id,name,invite});
   localStorage.flopcastGuest = id;
+  guestCreated();
   return invite;
 }
 
