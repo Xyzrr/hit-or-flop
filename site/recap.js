@@ -104,18 +104,21 @@ export function recap(finished = false) {
   if (!play.free) {
     if (!play.archived) R0.append(socialRecap());
     if (saved.exact.length) list.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
-    const f = el('div', 'foot');
-    f.append(el('b', '', play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()), el('p', '', 'Not affiliated with Valve or Steam.'));
+  }
+  // Below the cards, because none of it is about these six games.
+  const foot = el('footer', 'foot'), more = el('div');
+  if (!play.free) {
+    foot.append(el('b', '', play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()));
     const suggest = el('button', 'suggest', 'Suggest a game');
     suggest.setAttribute('aria-haspopup', 'dialog');
     suggest.onclick = suggestGame;
-    f.append(suggest);
-    list.append(f);
+    more.append(suggest);
   }
-  const privacy = el('a', 'link', 'Privacy');
+  const privacy = el('a', '', 'Privacy');
   privacy.href = '/privacy';
-  list.append(privacy);
-  R0.append(list);
+  more.append(privacy, el('span', '', 'Not affiliated with Valve or Steam.'));
+  foot.append(more);
+  R0.append(list, foot);
   refreshRecap();
   layout();
   World.live(false);
