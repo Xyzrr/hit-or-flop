@@ -108,8 +108,10 @@ test('switching files preserves drafts, scores by game and wraps to the last una
     await page.click('#exact .go');
     await page.waitForSelector('#go:enabled');
     await page.locator('#folder').evaluate(el => el.scrollTop = 180);
-    await tabs.nth(5).click();
-    expect(await tabs.first().locator('.pencil').count()).toBe(1);
+    for (let i = 1; i < 6; i++) await tabs.nth(i).click();
+    expect(await tabs.allInnerTexts()).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(await page.locator('#gameTabs button[aria-label$=", unanswered"]').count()).toBe(6);
+    expect(await page.locator('#gameTabs [data-tier]').count()).toBe(0);
     expect(await page.isDisabled('#go')).toBe(true);
     expect((await save()).g).toEqual([]);
     await launch(page, 47);

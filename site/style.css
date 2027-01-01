@@ -477,7 +477,7 @@ details summary {
 }
 #gameTabs button::before { content: ''; position: absolute; inset: -5px 0 0; }
 #gameTabs button[data-tier] { background: var(--award); cursor: default; }
-#gameTabs .check, #gameTabs .pencil { margin-left: 2px; font-size: 14px; }
+#gameTabs .check { margin-left: 2px; font-size: 14px; }
 #gameTabs button[aria-current] {
   height: 36px;
   background: var(--cream);

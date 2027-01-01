@@ -2,7 +2,7 @@
 
 Guess how many Steam reviews a game got. Daily gives everyone the same six games. Free play lets you pick another six anytime. Each launch plays out as a party with one guest for each review, and the closer your guess, the more points you get: up to 100 a game, 600 per round.
 
-Use the six folder tabs to investigate games in any order. A pencil marks unfinished games. A colored check marks a locked guess and matches its score tier on the recap. Next game wraps to the next unanswered game. The final recap and sharing unlock after all six guesses.
+Use the six folder tabs to investigate games in any order. Unanswered tabs stay neutral. Once you submit a guess, its tab gets a checkmark and the same score color as the recap. Next game wraps to the next unanswered game. The final recap and sharing unlock after all six guesses.
 
 - `site/` is the website: plain files, hosted anywhere once built.
 - `convex/` is the database schema and its functions. `daily:get` gives the day's six games. `games:page` sends a game's page, answer and review history, and the site shows the answer once you've guessed. `guesses:save` stores the guess, one per player and game, and `guesses:histogram` counts all guesses for a game. `games:catalog` supplies the Free play catalog, and `games:list` still serves tabs open on older versions. `guesses:reveal` serves tabs still open on older versions.
