@@ -85,7 +85,12 @@ export async function start({ port = 5190, exact = false, reload = false } = {})
     : [];
   const pages = new Map(extras.map(({ page }) => [page.app, page]));
   const answers = {
+    'daily:archive': ({ before }) => ({
+      days: Object.values(copy.days).filter(d => d.day < before).sort((a,b) => b.day.localeCompare(a.day))
+        .map(d => ({ day: d.day, number: d.number, apps: d.games.map(g => g.app) })), next: null,
+    }),
     'daily:get': async ({ day }) => {
+      if (!exact && copy.days[day] && day < new Date().toLocaleDateString("sv-SE")) return copy.days[day];
       const savedDay = await dayFor(day, exact);
       if (!extras.length) return savedDay;
       const games = (savedDay?.games ?? []).filter(g => /^[1-9]\d*$/.test(copy.pages[g.app]?.demo));

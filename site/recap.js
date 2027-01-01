@@ -11,7 +11,7 @@ import { layout, reset } from './layout.js';
 import { $, el } from './dom.js';
 import { TIERS, encode, encodeFree, estimate, num, roundTitle } from './rules.js';
 import { untilMidnight } from './format.js';
-import { playAgain } from './free.js';
+import { playAgain, openFilters } from './free.js';
 import { World } from './world/world.js';
 
 const PAGE = 'https://www.flopcast.io/';
@@ -104,12 +104,12 @@ export function recap(finished = false) {
   R0.append(score);
   if (!play.free) {
     if (!play.archived) R0.append(socialRecap());
-    if (saved.exact.length) list.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
+    if (!play.archived && saved.exact.length) list.append(el('p', 'star', `★ ${saved.exact.length} exact hit${saved.exact.length > 1 ? 's' : ''}`));
   }
   // Below the cards, because none of it is about these six games.
   const foot = el('footer', 'foot'), more = el('div');
   if (!play.free) {
-    foot.append(el('b', '', play.archived ? 'Past challenge · ' + play.day.day : 'New games in ' + untilMidnight()));
+    foot.append(el('b', '', play.archived ? 'Past Daily · ' + play.day.day : 'New games in ' + untilMidnight()));
     const suggest = el('button', 'suggest', 'Suggest a game');
     suggest.setAttribute('aria-haspopup', 'dialog');
     suggest.onclick = suggestGame;
@@ -264,13 +264,8 @@ function keepPlaying() {
     actions.append(keep, change);
     return actions;
   }
-  if (play.archived && !play.free) {
-    keep.textContent = 'Play today’s Daily';
-    keep.onclick = () => $('daily').click();
-  } else {
-    keep.setAttribute('aria-haspopup', 'dialog');
-    keep.setAttribute('aria-controls', 'filters');
-    keep.onclick = () => $('freeplay').click();
-  }
+  keep.setAttribute('aria-haspopup', 'dialog');
+  keep.setAttribute('aria-controls', 'filters');
+  keep.onclick = () => openFilters(!play.free);
   return keep;
 }

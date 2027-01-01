@@ -50,7 +50,10 @@ export function setDaily(daily, archived) {
   play.archived = archived;
   play.games = daily.games;
   if (saved.day && saved.day !== Data.today() && saved.g.length) saved.history[saved.day] ??= saved.g;
-  if (!archived && saved.day !== daily.day) {
+  if (saved.day !== Data.today() && archived) {
+    saved.day = Data.today();
+    saved.g = saved.history[saved.day] ?? [];
+  } else if (!archived && saved.day !== daily.day) {
     saved.g = [];
     saved.day = daily.day;
   }
@@ -183,8 +186,10 @@ export function saveRound() {
       const keys = Object.keys(saved.challenges);
       if (keys.length > 20) delete saved.challenges[keys[0]];
     }
-  } else if (play.archived) saved.history[play.day.day] = guesses;
-  else saved.g = guesses;
+  } else if (play.archived) {
+    saved.history[play.day.day] = guesses;
+    if (guesses.length === 6) saved.archived[play.day.day] = true;
+  } else saved.g = guesses;
 }
 export const isDone = () => roundGuesses().length >= 6;
 

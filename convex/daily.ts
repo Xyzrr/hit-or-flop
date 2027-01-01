@@ -12,6 +12,18 @@ export const get = query({
   },
 });
 
+// Browse without downloading the games, hints or answers for unplayed rounds.
+export const archive = query({
+  args: { before: v.string() },
+  handler: async (ctx, { before }) => {
+    const end = before < dateIn(15) ? before : dateIn(15);
+    const rows = await ctx.db.query("days").withIndex("by_day", q => q.lt("day", end))
+      .order("desc").filter(q => q.neq(q.field("state"), undefined)).take(21);
+    const days = rows.slice(0, 20).map(({ day, number, apps }) => ({ day, number, apps }));
+    return { days, next: rows.length > 20 ? days[19].day : null };
+  },
+});
+
 const MOST_DAYS = 400;
 // Games in days that aren't over yet. Free play leaves them out until then, so it can't spoil a daily.
 export async function reserved(ctx: QueryCtx) {

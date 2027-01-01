@@ -49,7 +49,7 @@ export function readPage() {
   scene.art = venueArt(play.game);
   $('revisit').textContent = 'Revisit game info';
   $('revisit').setAttribute('aria-expanded', 'false');
-  $('tab').textContent = `${i + 1} of 6`;
+  $('tab').textContent = (play.archived && !play.free && !play.rival ? `#${play.day.number} · ` : '') + `${i + 1} of 6`;
   if (play.rival && i === 5) {
     const needed = points(outcomes(play.rival.guesses)) - points(outcomes(play.run.g.slice(0, i))) + 1;
     if (needed > 0 && needed <= 100) $('tab').textContent += ` · ${needed} to win`;

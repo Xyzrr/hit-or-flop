@@ -37,7 +37,7 @@ $('start').onclick = async () => {
 $('suggest').onclick = suggestGame;
 
 $('daily').onclick = () => {
-  if (play.archived) return location.assign(location.pathname);
+  if (play.archived || linkCode('past')) return location.assign(location.pathname);
   if (!play.day || play.day.day !== Data.today()) return location.reload();
   if (!play.free && isDone()) return home();
   if (exitRound(play.challenge, saved.g.length === 6)) return;
@@ -86,10 +86,14 @@ addEventListener('keydown', e => {
   }
 });
 
-// An older Daily is playable only when its number matches the dare.
+// Direct archive entries and challenge links both use the original six.
 async function loadDaily(dare) {
   const date = new URLSearchParams(location.search).get('day');
   const today = Data.today();
+  const past = linkCode('past');
+  if (!dare && /^\d{4}-\d{2}-\d{2}$/.test(past) && past < today) {
+    return { day: await Data.load(saved.player, past), archived: true };
+  }
   if (dare && /^\d{4}-\d{2}-\d{2}$/.test(date) && date < today) {
     const old = await Data.load(saved.player, date).catch(() => null);
     if (old?.number === dare.day) return { day: old, archived: true };
@@ -145,13 +149,17 @@ async function boot() {
   try {
     const [{ day, archived }] = await Promise.all([loadDaily(dare), meet(dare)]);
     setDaily(day, archived);
+    if (archived) {
+      $('daily').ariaPressed = 'false';
+      $('freeplay').ariaPressed = 'true';
+    }
   } catch (e) {
     console.error(e);
     $('freeplay').disabled = false;
     $('home').hidden = false;
     b.textContent = 'Try again';
     b.hidden = false;
-    $('hText').textContent = 'Couldn’t load today’s games.';
+    $('hText').textContent = linkCode('past') ? 'Couldn’t load this past Daily.' : 'Couldn’t load today’s games.';
     layout();
     return;
   }
@@ -164,7 +172,10 @@ async function boot() {
   // initNavigation consumes the one-shot continuation from the Google popup.
   const accepted = history.state?.acceptedDare;
   initNavigation(rememberRound, navigate);
-  restoreScreen(screen);
+  if (play.archived && !play.free && !dare && !screen && !isDone()) {
+    beginRound();
+    readPage();
+  } else restoreScreen(screen);
   // A delayed lookup may reveal another invitation. Only accept what was shown.
   if (accepted?.url === location.href && play.rival && play.mode === 'home' && !isDone()
       && (!play.rival.club || accepted.group) && (!play.rival.friend || accepted.friend)) b.click();

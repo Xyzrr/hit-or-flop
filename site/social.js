@@ -67,7 +67,7 @@ async function persist(name, args) {
   }
 }
 async function syncToday() {
-  const rounds = completed(saved).filter(r => r.day === Data.today());
+  const rounds = completed(saved).filter(r => r.day === Data.today() || (play.archived && r.day === play.day.day));
   if (rounds.length) await persist(api.sync, { session: session(), rounds });
 }
 // The latest boards, so Friends opens complete and refreshes behind the scenes.

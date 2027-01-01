@@ -46,6 +46,7 @@ export function readSave(raw) {
   for (const [key, values] of entries(data.challenges)) if (lineup(key.split('.'))) challenges[key] = guesses(values);
   return {
     lineups: Object.fromEntries(entries(data.lineups).filter(([date, apps]) => day(date) && lineup(apps))),
+    archived: Object.fromEntries(entries(data.archived).filter(([date, value]) => day(date) && value === true)),
     history, challenges, free: freeRound(data.free),
     player: typeof data.player === 'string' ? data.player : '',
     day: day(data.day) ? data.day : '',

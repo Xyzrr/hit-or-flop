@@ -46,7 +46,9 @@ Without those files, both scripts fail and a new Convex database has no games, s
 
 ## Free play
 
-Use **Free play** in the header. Free demos are on by default. Choose **Any**, **Windows**, **Mac** or **Linux** under **Platform**. With free demos enabled, both the game and its demo must support the selected platform. Genre, release window and player filters combine. A round always needs six matches. The recap offers another six with the same settings. Open and future Daily games stay out of the catalog.
+Open **Free play** from the header or **Keep playing** from Daily results. **Past Dailies** lists previous rounds, newest first. Choose a date to play, resume or see its results. Archive finishes can be shared as challenges and never extend a streak. The Daily button returns to today.
+
+In **Custom rounds**, free demos are on by default. Choose **Any**, **Windows**, **Mac** or **Linux** under **Platform**. With free demos enabled, both the game and its demo must support the selected platform. Genre, release window and player filters combine. A round always needs six matches. The recap offers another six with the same settings. Open and future Daily games stay out of the catalog.
 
 The browser saves the last lineup, filters and guesses separately from Daily progress. Only Daily counts toward streaks. Free play remembers dealt games across filter changes. Signed-in players sync up to 30,000 Steam IDs in deal order across devices. Filters and unfinished rounds stay on each device. If sync takes longer than 1.5 seconds, the picker uses local history. If fewer than six unseen games match, the least recently dealt matches fill the remaining slots. Each round searches every matching game and aims for the same review bands as Daily. When a band is missing, it fills the gaps by spreading picks over the available review range.
 

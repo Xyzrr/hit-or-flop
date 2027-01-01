@@ -391,3 +391,22 @@ test('demo hint is claimed once per account and follows a linked guest', async (
   await other.withIdentity(identity).mutation(social.connect,{...link,demoKnown:true});
   expect(await other.mutation(social.claimDemoHint,{session})).toBe(false);
 });
+
+test('archive excludes unopened and current dates and keeps catch-up scores out of streaks', async () => {
+  const t = await fixture(), session = alice.session;
+  const past = '2026-12-29';
+  await t.run(async ctx => {
+    await ctx.db.insert('days', { day:past, apps, number:1, state:'over' });
+    await ctx.db.insert('days', { day:'2026-12-28', apps, number:0 });
+  });
+  expect(await t.query(api.daily.archive, { before:day })).toEqual({ days:[{ day:past, number:1, apps }], next:null });
+  const older = { ...round(50), day:past, archived:true };
+  await t.mutation(social.sync, { session, rounds:[older,round(100)] });
+  const history = await t.query(social.history,{session});
+  expect(history).toEqual([round(100),older]);
+  const save = restore({},history,day);
+  expect(save.streak).toBe(1);
+  expect(completed(save)).toContainEqual(older);
+  const id = (await t.query(social.board,{session,day})).rows.find(r=>r.self)!.id;
+  expect((await t.query(social.player,{session,day,id})).streak).toBe(1);
+});

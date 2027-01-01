@@ -122,7 +122,7 @@ export const Data = (() => {
   }
   // { day, number, games }, or an error if today can't be played.
   async function load(me, day = today()) {
-    const found = await server.query(api.daily.get, { day });
+    const found = await lineup(day);
     if (found?.games.length !== 6) throw new Error('No games for ' + day);
     return { day: found.day, number: found.number, games: await Promise.all(found.games.map(g => game(g, me))) };
   }
@@ -150,5 +150,7 @@ export const Data = (() => {
       return null; // The next draw sends local history again.
     }
   }
-  return { today, player, load, send, catalog, page, game, syncFree };
+  const archive = before => server.query(api.daily.archive, { before });
+  const lineup = day => server.query(api.daily.get, { day });
+  return { archive, lineup, today, player, load, send, catalog, page, game, syncFree };
 })();

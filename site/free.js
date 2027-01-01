@@ -1,3 +1,4 @@
+import { browse } from './archive.js';
 import { linkCode, clearLink } from './links.js';
 import { modal, enterRound } from './navigation.js';
 import { decodeFree, num } from './rules.js';
@@ -81,9 +82,24 @@ async function load() {
     catalog = await loading;
   }
 }
-function openFilters() {
+export function openFilters(preferPast = false) {
+  refreshProgress();
   setFilters(saved.free?.filters ?? defaults);
-  modal(dialog, openFilters);
+  modal(dialog, () => openFilters(preferPast));
+  selectTab(preferPast || play.archived && !play.free, preferPast && !play.archived);
+}
+
+function selectTab(past, auto = false) {
+  $('customTab').ariaPressed = String(!past);
+  $('pastTab').ariaPressed = String(past);
+  $('pickGames').hidden = past;
+  $('pastDays').hidden = !past;
+  dialog.scrollTop = 0;
+  if (past) {
+    const id = ++request;
+    busy(false);
+    return browse(null, () => dialog.open && id === request, auto ? () => selectTab(false) : null);
+  }
   $('restart').hidden = true;
   $('deal').dataset.resume = 'no';
   const id = ++request;
@@ -206,7 +222,7 @@ export function enterFree(games, challenge = null) {
   play.free = true;
   $('daily').ariaPressed = 'false';
   $('freeplay').ariaPressed = 'true';
-  $('freeplay').ariaLabel = 'Free play filters';
+  $('freeplay').ariaLabel = 'Free play';
   play.games = games;
 }
 
@@ -299,12 +315,14 @@ export function leaveFree() {
   dialog.close();
   play.page?.stop();
   play.free = false;
-  $('daily').ariaPressed = 'true';
-  $('freeplay').ariaPressed = 'false';
+  $('daily').ariaPressed = String(!play.archived);
+  $('freeplay').ariaPressed = String(play.archived);
   $('freeplay').removeAttribute('aria-label');
   play.games = play.day.games;
 }
-$('freeplay').onclick = openFilters;
+$('freeplay').onclick = () => openFilters();
+$('customTab').onclick = () => { if ($('pickGames').hidden) selectTab(false); };
+$('pastTab').onclick = () => { if ($('pastDays').hidden) selectTab(true); };
 $('closeFilters').onclick = () => dialog.close();
 dialog.onclose = () => {
   if (dialog.open) return; // A queued close event can follow a fast reopen.

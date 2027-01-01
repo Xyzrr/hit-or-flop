@@ -35,6 +35,7 @@ export default defineSchema({
   // New guest profiles in the last minute, for a limit on them.
   signups: defineTable({ shard: v.number(), start: v.number(), count: v.number() }).index("by_shard", ["shard"]),
   finishes: defineTable({
+    archived: v.optional(v.boolean()),
     profile: v.id("profiles"), day: v.string(), guesses: v.array(v.number()), apps: v.array(v.string()), score: v.number(), points: v.optional(v.array(v.number())),
   }).index("profile_day", ["profile", "day"]),
 

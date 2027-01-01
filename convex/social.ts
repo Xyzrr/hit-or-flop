@@ -187,7 +187,7 @@ export const manage = mutation({
   },
 });
 
-const result = v.object({ day: v.string(), apps: v.array(v.string()), guesses: v.array(v.number()) });
+const result = v.object({ archived: v.optional(v.boolean()), day: v.string(), apps: v.array(v.string()), guesses: v.array(v.number()) });
 const finish = (ctx: QueryCtx, profile: User, day: string) =>
   ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", profile).eq("day", day)).unique();
 // Import missing IDs without bumping old games when another device checks in.
@@ -225,7 +225,7 @@ export const sync = mutation({
     check(rounds.length <= 25, "Too many games.");
     const skipped: string[] = [];
     let changed = false;
-    for (const { day, apps, guesses } of rounds) {
+    for (const { day, apps, guesses, archived } of rounds) {
       if (guesses.length !== 6 || guesses.some(n => !Number.isInteger(n) || n < 0 || n > 10_000_000)) { skipped.push(day); continue; }
       const d = await ctx.db.query("days").withIndex("by_day", q => q.eq("day", day)).unique();
       if (!d?.state || apps.length !== 6 || apps.some((a,i) => a !== d.apps[i])) { skipped.push(day); continue; }
@@ -237,7 +237,7 @@ export const sync = mutation({
       const points = guesses.map((g, i) => Number(outcome(g, counts[i]!.n).pts));
       const score = points.reduce((s, n) => s + n, 0);
       if (same && old.score >= score) continue;
-      const row = { profile: me._id, day, apps, guesses, score, points };
+      const row = { profile: me._id, day, apps, guesses, score, points, ...((same ? old.archived : archived) && { archived: true }) };
       if (old) await ctx.db.replace(old._id, row);
       else await ctx.db.insert("finishes", row);
       changed ||= d.state === "open";
@@ -313,7 +313,7 @@ export const player = query({
       return { day: r.day, score: r.score, mine: other && sameGames(r, other) ? other.score : null };
     });
     const both = played.filter(r => r.mine !== null);
-    const at = rows.map(r => Date.parse(r.day) / 86400000), now = Date.parse(day) / 86400000;
+    const at = rows.filter(r => !r.archived).map(r => Date.parse(r.day) / 86400000), now = Date.parse(day) / 86400000;
     // Today's Daily doesn't break a streak until the day is over.
     let streak = 0;
     if (at[0] >= now - 1) while (at[streak] === at[0] - streak) streak++;
@@ -322,7 +322,7 @@ export const player = query({
       today: today && { score: today.score, points: await breakdowns(ctx)(today),
         guesses: mine && sameGames(mine, today) && (self || them.share) ? today.guesses : null },
       mine: mine?.guesses ?? null,
-      recent: played.filter((_, i) => at[i] > end - RECENT).reverse(), end: new Date(end * 86400000).toISOString().slice(0, 10),
+      recent: played.filter(r => Date.parse(r.day) / 86400000 > end - RECENT).reverse(), end: new Date(end * 86400000).toISOString().slice(0, 10),
       streak, best: rows.length ? Math.max(...rows.map(r => r.score)) : null,
       wins: both.filter(r => r.mine! > r.score).length, losses: both.filter(r => r.mine! < r.score).length, both: both.length };
   },
@@ -416,6 +416,6 @@ export const history = query({
   handler: async (ctx, { session }) => {
     const me = await user(ctx, session);
     const rows = await ctx.db.query("finishes").withIndex("profile_day", q => q.eq("profile", me._id)).order("desc").take(2000);
-    return rows.map(({ day, guesses, apps }) => ({ day, guesses, apps }));
+    return rows.map(({ day, guesses, apps, archived }) => ({ day, guesses, apps, ...(archived && { archived }) }));
   },
 });

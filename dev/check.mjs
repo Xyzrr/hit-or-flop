@@ -167,6 +167,48 @@ for (const [count, name] of [[0, 'Nailed it'], [9, 'Nailed it'], [10, 'Spot on!'
 
 // Free play works from the packed catalog, and from whole rows when the database has no packed catalog yet.
 const stories = [
+  ['archive', async ({ page, server, shot }) => {
+    await page.clock.setFixedTime(TOMORROW);
+    await page.goto(server.url);
+    await ready(page);
+    await page.click('#start');
+    const finishTurn = async n => {
+      await forecast(page, n);
+      await page.click('#go');
+      await landed(page);
+      await page.click('#next');
+    };
+    for (let i=0; i<6; i++) await finishTurn(20+i);
+    await page.click('#keepPlaying');
+    await page.waitForSelector('.pastDaily');
+    await shot('archive');
+    await page.click('#customTab');
+    await page.waitForSelector('#choices:enabled');
+    await page.click('#pastTab');
+    await page.click('.pastDaily');
+    await page.waitForSelector('.reading #go');
+    await finishTurn(34);
+    await page.click('#daily');
+    await page.click('#keepPlaying');
+    await page.waitForSelector('.pastDaily');
+    assert.match(await text(page,'pastDays'), /Resume · 2\/6/);
+    await page.click('.pastDaily');
+    await page.waitForSelector('.reading #go');
+    for (let i=1; i<6; i++) await finishTurn(34+i);
+    await page.click('#keepPlaying');
+    await page.waitForSelector('.pastDaily.finished');
+    await page.waitForFunction(() => document.querySelector('.pastDaily.finished b').textContent.includes('/600'));
+    await page.click('.pastDaily.finished');
+    await page.waitForSelector('.recapping #keepPlaying');
+    const save = await page.evaluate(() => JSON.parse(localStorage.flopcast));
+    assert.deepEqual(save.g, [20,21,22,23,24,25]);
+    assert.deepEqual(save.history['2026-12-29'], [34,35,36,37,38,39]);
+    assert.equal(save.streak, 1);
+    await page.click('#daily');
+    await page.click('#keepPlaying');
+    await page.waitForSelector('#choices:enabled');
+  }, { reducedMotion: 'reduce' }],
+
   ['navigation', async ({ page, server }) => {
     await page.goto(server.url + 'style.css');
     await page.goto(server.url);
@@ -651,6 +693,9 @@ const stories = [
       await page.waitForSelector('.recapping #keepPlaying');
       assert.match(await text(page, 'recap'), /A dead heat/);
       await page.click('#keepPlaying');
+      await page.waitForSelector('.pastDaily.finished');
+      await page.click('#closeFilters');
+      await page.click('#daily');
       await ready(page);
       assert.equal(await text(page, 'start'), 'Start the daily six');
       // The preview's reset forgets the day.
