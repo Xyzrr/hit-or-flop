@@ -2,7 +2,7 @@ import { revealed } from './analytics.js';
 import { showFacts } from './facts.js';
 import { comparisonText, TOP, height, num, outcome } from './rules.js';
 import { $, calm, clamp, el, view, wait } from './dom.js';
-import { isDone, outcomes, play, points, resultMood, screenLight, setMode, total } from './state.js';
+import { isDone, rivalTotal, play, resultMood, screenLight, setMode, total } from './state.js';
 import { historyOf, recentReviews } from './history.js';
 import { Sound } from './sound.js';
 import { camera, houseDim, scene } from './world/canvas.js';
@@ -52,7 +52,7 @@ export function drawChart(o, rv, game = play.game, target = $) {
   const name = play.rival?.name || 'Friend';
   comparison.replaceChildren();
   if (duel) {
-    const lead = total() - points(outcomes(play.rival.guesses.slice(0, play.run.i + 1)));
+    const lead = total() - rivalTotal();
     comparison.append(el('span', '', leadUpdate(lead, lead - o.pts + rv.pts, name)));
   } else {
     const rank = comparisonText(G?.tiers, o.tier);
@@ -189,7 +189,7 @@ export function land({ emptyFinish = false, restored = false, skipped = false } 
 }
 
 async function tally(d, my) {
-  const a = total(1);
+  const a = total(true);
   if (calm) return showTotal(a + d);
   const ms = 300 + d * 6;
   await wait(220);

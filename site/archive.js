@@ -1,3 +1,4 @@
+import { answered, finished, nextGame } from './save.js';
 import { Data } from './data.js';
 import { $, el } from './dom.js';
 import { outcome } from './rules.js';
@@ -22,11 +23,11 @@ async function score(row, guesses, label) {
 }
 
 function ticket(row) {
-  const guesses = progress(row), n = guesses.length;
+  const guesses = progress(row), n = answered(guesses);
   const button = el('button', 'pastDaily');
   const name = el('span', '', 'Daily #' + row.number);
   name.append(el('small', '', dates.format(new Date(row.day))));
-  const action = el('b', '', n === 6 ? 'Results ✓' : n ? 'Resume · ' + (n + 1) + '/6' : 'Play');
+  const action = el('b', '', n === 6 ? 'Results ✓' : n ? 'Resume · ' + (nextGame(guesses) + 1) + '/6' : 'Play');
   if (n === 6) {
     button.classList.add('finished');
     score(row, guesses, action).catch(() => {});
@@ -47,7 +48,7 @@ export async function browse(before, current, fallback) {
     const { days, next } = await Data.archive(before || Data.today());
     if (!current()) return;
     refreshProgress();
-    if (fallback && !next && days.every(row => progress(row).length === 6)) return fallback();
+    if (fallback && !next && days.every(row => finished(progress(row)))) return fallback();
     if (!days.length) {
       loading.textContent = 'No past Dailies yet. Check back tomorrow.';
       return;

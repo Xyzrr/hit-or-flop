@@ -1,5 +1,5 @@
 import { $, calm, clamp, view } from './dom.js';
-import { outcomes, play, points, total } from './state.js';
+import { rivalTotal, play, total } from './state.js';
 import { camera, scene } from './world/canvas.js';
 import { World } from './world/world.js';
 import { height } from './rules.js';
@@ -239,13 +239,12 @@ function signs() {
 
 World.onpaint = signs;
 
-export function showTotal(v = total(play.mode === 'launch' || play.mode === 'result' ? 1 : 0)) {
+export function showTotal(v = total(play.mode === 'launch' || play.mode === 'result')) {
   $('sum').textContent = v;
   const rival = play.rival;
   $('total').toggleAttribute('data-duel', !!rival);
   if (rival) {
-    const completed = play.run.i + (play.mode === 'result' ? 1 : 0);
-    const theirScore = points(outcomes(rival.guesses.slice(0, completed)));
+    const theirScore = rivalTotal(play.mode !== 'result');
     $('opponent').textContent = rival.name || 'Friend';
     $('theirSum').textContent = theirScore;
   }

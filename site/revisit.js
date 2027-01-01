@@ -13,7 +13,6 @@ function closeRevisit() {
   bodyClass.remove('revisiting');
   toggle.textContent = 'Revisit game info';
   toggle.setAttribute('aria-expanded', 'false');
-  $('tab').textContent = (play.archived && !play.free && !play.rival ? `#${play.day.number} · ` : '') + `${play.run.i + 1} of 6`;
   $('panel').scrollTop = scroll;
 }
 

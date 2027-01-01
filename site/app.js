@@ -1,3 +1,4 @@
+import { finished, nextGame } from './save.js';
 import { linkCode } from './links.js';
 import { initNavigation, enterRound, exitRound, dismissed } from './navigation.js';
 import { initAnalytics } from './analytics.js';
@@ -40,7 +41,7 @@ $('daily').onclick = () => {
   if (play.archived || linkCode('past')) return location.assign(location.pathname);
   if (!play.day || play.day.day !== Data.today()) return location.reload();
   if (!play.free && isDone()) return home();
-  if (exitRound(play.challenge, saved.g.length === 6)) return;
+  if (exitRound(play.challenge, finished(saved.g))) return;
   leaveFree();
   home();
 };
@@ -50,7 +51,7 @@ $('next').onclick = () => {
   Sound.wake();
   dismissed('revisit');
   if (isDone()) return recap(true);
-  play.run.i++;
+  play.run.i = nextGame(play.run.g, play.run.i);
   readPage();
 };
 
@@ -105,10 +106,13 @@ function restoreScreen(screen) {
   if (!resumeRound(screen)) return home();
   const { g, i } = play.run;
   readPage();
-  if (g.length > i) {
+  if (g[i] != null) {
     play.guess = g[i];
     restoreResult();
-  } else if (Number.isInteger(screen.guess)) aim(screen.guess, true);
+  } else {
+    if (Number.isInteger(screen.guess)) aim(screen.guess, true);
+    $('folder').scrollTop = screen.scroll ?? 0;
+  }
 }
 
 // Remember the current turn when leaving, including an unsubmitted slider value.

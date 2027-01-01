@@ -452,6 +452,82 @@ details summary {
 .launching #file {
   display: block;
 }
+#gameTabs {
+  position: absolute;
+  inset: 0 8px auto;
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  height: 33px;
+  z-index: 2;
+  pointer-events: none;
+}
+#gameTabs button {
+  flex: 1 1 60px;
+  max-width: 60px;
+  height: 30px;
+  position: relative;
+  pointer-events: auto;
+  border-radius: 10px 10px 0 0;
+  background: #f3b9ab;
+  color: var(--ink);
+  box-shadow: inset 0 -3px 4px -3px #32102a55;
+  font: 800 16px/1 'Albert Sans', sans-serif;
+  transition: height .13s, background .13s;
+}
+#gameTabs button::before { content: ''; position: absolute; inset: -5px 0 0; }
+#gameTabs button[data-tier] { background: var(--award); cursor: default; }
+#gameTabs .check, #gameTabs .pencil { margin-left: 2px; font-size: 14px; }
+#gameTabs button[aria-current] {
+  height: 36px;
+  background: var(--cream);
+  box-shadow: none;
+  cursor: default;
+}
+#gameTabs strong {
+  padding: 6px 7px;
+  font-size: 13px;
+  white-space: nowrap;
+  background: var(--cream);
+  border-radius: 8px 8px 0 0;
+}
+#gameTabs:has(strong) .check { font-size: 12px; margin-left: 1px; }
+.gamePreview {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: min(185px, 44vw);
+  background: var(--ink);
+  color: var(--cream);
+  padding: 7px 7px 9px;
+  border-radius: 8px;
+  box-shadow: 0 5px 16px #21062250;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.gamePreview img { width: 100%; border-radius: 4px; display: block; margin-bottom: 6px; }
+.gamePreview b { display: block; color: var(--award); margin-top: 3px; }
+#gameTabs button:not([aria-current]):focus-visible .gamePreview { display: block; }
+@media (hover:hover) {
+  #gameTabs button:hover { height: 36px; }
+  #gameTabs button:not([aria-current]):hover .gamePreview { display: block; animation: peek .12s .25s both; }
+}
+@keyframes peek { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+#file { container-type: inline-size; }
+@container (max-width: 535px) {
+  #gameTabs button:nth-child(n+4) .gamePreview { left: auto; right: 0; }
+  #gameTabs .gamePreview { width: min(175px, 46cqw); }
+}
+@container (max-width: 360px) {
+  #gameTabs { inset-inline: 3px; gap: 2px; }
+  #gameTabs:has(strong) button { font-size: 13px; }
+  #gameTabs strong { font-size: 12px; padding-inline: 4px; }
+}
+.revisiting #gameTabs, body:not(.revisiting) #tab, .stamped .gamePreview { display: none; }
 #tab {
   position: absolute;
   left: 16px;

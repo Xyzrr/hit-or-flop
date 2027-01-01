@@ -31,7 +31,10 @@ export async function commit() {
   const my = ++play.token;
   prepareResult();
   play.startedAt = performance.now();
-  play.run.g.push(play.guess);
+  const { g, i, drafts } = play.run;
+  while (g.length < i) g.push(null);
+  g[i] = play.guess;
+  drafts[i] = null;
   saveRound();
   saved.unsent.push({ app: play.game.id, reviews: play.guess });
   if (!play.free && !play.archived && isDone()) {

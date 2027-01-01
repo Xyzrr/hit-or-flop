@@ -48,7 +48,7 @@ test('a stale tab cannot replace a newer Daily or submit its own conflicting gue
     expect(await b.evaluate(() => JSON.parse(localStorage.flopcast).g)).toEqual([0, 23]);
     expect(server.saved.some(g => g.reviews === 1000)).toBe(false);
     await b.click('#start');
-    expect(await b.locator('#tab').textContent()).toBe('3 of 6');
+    expect(await b.locator('#gameTabs [aria-current]').ariaSnapshot()).toContain('Game 3,');
   } finally { await browser.close(); server.close(); }
 }, 15000);
 
@@ -88,3 +88,64 @@ test('retry a missing answer, play without metadata, rotate and finish the revea
     expect(errors).toEqual([]);
   } finally { await browser.close(); server.close(); }
 }, 15000);
+
+test('switching files preserves drafts, scores by game and wraps to the last unanswered game', async () => {
+  const server = await start({ port: 0, exact: true }), browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 390, height: 800 } });
+    page.setDefaultTimeout(5000);
+    // Pin the lineup without mocking the browser's navigation timing on reload.
+    await page.route('**/data.js', async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace('const d = new Date();', "const d = new Date('2026-12-29T12:00:00');") });
+    });
+    await page.goto(server.url);
+    await page.click('#start');
+    const tabs = page.locator('#gameTabs button');
+    const save = () => page.evaluate(() => JSON.parse(localStorage.flopcast));
+    await page.click('#sign');
+    await page.fill('#exactIn', '0');
+    await page.click('#exact .go');
+    await page.waitForSelector('#go:enabled');
+    await page.locator('#folder').evaluate(el => el.scrollTop = 180);
+    await tabs.nth(5).click();
+    expect(await tabs.first().locator('.pencil').count()).toBe(1);
+    expect(await page.isDisabled('#go')).toBe(true);
+    expect((await save()).g).toEqual([]);
+    await launch(page, 47);
+    await page.waitForSelector('.landed');
+    const tier = await page.locator('#score').getAttribute('data-tier');
+    expect((await save()).g).toEqual([null,null,null,null,null,47]);
+    expect(await page.innerText('#next')).toBe('Next game');
+    await page.reload();
+    await page.waitForSelector('.landed');
+    await page.click('#next');
+    expect(await tabs.first().getAttribute('aria-current')).toBe('step');
+    expect(await tabs.nth(5).getAttribute('data-tier')).toBe(tier);
+    expect(await page.innerText('#signNum')).toBe('0');
+    expect(await page.locator('#folder').evaluate(el => el.scrollTop)).toBe(180);
+    await tabs.nth(4).focus();
+    await page.keyboard.press('Tab');
+    expect(await tabs.nth(5).locator('.gamePreview').isVisible()).toBe(true);
+    expect(await tabs.nth(5).locator('.gamePreview b').innerText()).toMatch(/^\+\d+ pts$/);
+    await page.keyboard.press('Enter');
+    expect(await tabs.first().getAttribute('aria-current')).toBe('step');
+    await tabs.nth(1).click();
+    for (const n of [11,22,33,44]) {
+      await launch(page,n);
+      await page.waitForSelector('.landed');
+      expect(await page.innerText('#next')).toBe('Next game');
+      await page.click('#next');
+    }
+    expect((await save()).streak).toBe(0);
+    expect(await tabs.first().getAttribute('aria-current')).toBe('step');
+    await page.click('#go');
+    await page.waitForSelector('.landed');
+    expect(await page.innerText('#next')).toBe('See your score');
+    await page.click('#next');
+    await page.waitForSelector('.recapping');
+    expect((await save()).g).toEqual([0,11,22,33,44,47]);
+    expect((await save()).streak).toBe(1);
+    expect(await page.locator('.row .nums i').allTextContents()).toEqual(['0','11','22','33','44','47']);
+  } finally { await browser.close(); server.close(); }
+}, 25000);

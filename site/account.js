@@ -1,3 +1,5 @@
+import { finished } from './save.js';
+
 // Keep the original guest save separate, including on shared computers.
 export function active() {
   try {
@@ -13,7 +15,7 @@ export function saveKey() {
 export function completed(save) {
   const days = { ...save.history };
   if (save.day) days[save.day] = save.g;
-  return Object.entries(days).filter(([day, g]) => g.length === 6 && save.lineups[day]?.length === 6)
+  return Object.entries(days).filter(([day, g]) => finished(g) && save.lineups[day]?.length === 6)
     .map(([day, guesses]) => ({ day, guesses, apps: save.lineups[day], ...(save.archived?.[day] && { archived: true }) }));
 }
 

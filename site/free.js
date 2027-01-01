@@ -1,4 +1,5 @@
 import { browse } from './archive.js';
+import { finished, nextGame } from './save.js';
 import { linkCode, clearLink } from './links.js';
 import { modal, enterRound } from './navigation.js';
 import { decodeFree, num } from './rules.js';
@@ -58,14 +59,14 @@ function offer() {
 function update() {
   const f = filters(), games = pool(f), n = games.length;
   $('deal').disabled = n < 6;
-  const current = saved.free?.g.length < 6 && Object.keys(f).every(k => saved.free.filters[k] === f[k]);
+  const current = saved.free && !finished(saved.free.g) && Object.keys(f).every(k => saved.free.filters[k] === f[k]);
   const available = current && saved.free.apps.every(app => catalog.some(g => g.app === app));
   $('matches').textContent = n < 6
     ? `${n} ${n === 1 ? 'game matches' : 'games match'}. Try broader filters for six.`
     : games.some(g => incomplete(g, f))
       ? 'Filters checked when you play.'
       : `${num(n)} matching games`;
-  $('deal').textContent = available ? `Resume game ${saved.free.g.length + 1} of 6` : saved.free?.g.length < 6 ? 'Start new round' : 'Play six';
+  $('deal').textContent = available ? `Resume game ${nextGame(saved.free.g) + 1} of 6` : saved.free && !finished(saved.free.g) ? 'Start new round' : 'Play six';
   $('deal').dataset.resume = available ? 'yes' : 'no';
   $('restart').hidden = !available || n < 6;
   if (available) $('deal').disabled = false;

@@ -160,6 +160,7 @@ async function run(engine, mode) {
           const video = page.locator('#page video').first();
           await video.dispatchEvent('playing');
           await video.dispatchEvent('playing');
+          await page.click('#gameTabs button:nth-child(6)');
         }
         await page.click('#sign');
         await page.fill('#exactIn', '42');
@@ -184,10 +185,11 @@ async function run(engine, mode) {
         'funnel',
         events.map(e => e.event),
       );
-      for (const event of ['trailer_played', 'round_completed', 'recap_viewed', 'share_opened', 'result_shared'])
+      for (const event of ['round_started', 'trailer_played', 'round_completed', 'recap_viewed', 'share_opened', 'result_shared'])
         assert.equal(matching(event).length, 1, event);
       assert.equal(matching('guess_submitted').length, 6);
-      assert.equal(matching('guess_submitted')[0].properties.watched_trailer, true);
+      assert.deepEqual(matching('guess_submitted').map(e => e.properties.turn), [6, 1, 2, 3, 4, 5]);
+      assert.equal(matching('guess_submitted')[1].properties.watched_trailer, true);
       const completed = matching('round_completed')[0].properties;
       assert.equal(completed.utm_campaign, 'launch');
       assert.equal(completed.utm_source, 'creator');

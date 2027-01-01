@@ -187,6 +187,9 @@ const stories = [
     await page.click('#pastTab');
     await page.click('.pastDaily');
     await page.waitForSelector('.reading #go');
+    await page.click('#gameTabs button:nth-child(6)');
+    await finishTurn(39);
+    await page.waitForSelector('#gameTabs button:first-child[aria-current]');
     await finishTurn(34);
     await page.click('#daily');
     await page.click('#keepPlaying');
@@ -194,7 +197,7 @@ const stories = [
     assert.match(await text(page,'pastDays'), /Resume · 2\/6/);
     await page.click('.pastDaily');
     await page.waitForSelector('.reading #go');
-    for (let i=1; i<6; i++) await finishTurn(34+i);
+    for (let i=1; i<5; i++) await finishTurn(34+i);
     await page.click('#keepPlaying');
     await page.waitForSelector('.pastDaily.finished');
     await page.waitForFunction(() => document.querySelector('.pastDaily.finished b').textContent.includes('/600'));
@@ -484,13 +487,16 @@ const stories = [
       await page.waitForSelector('.home #home.dare #start');
       await page.goForward();
       await page.waitForSelector('.reading');
-      for (let i = 0; i < 6; i++) {
+      await page.click('#gameTabs button:nth-child(3)');
+      let turns = 0;
+      for (const i of [2, 3, 4, 5, 0, 1]) {
         await page.waitForSelector('.reading');
         assert.equal(await page.evaluate(async () => (await import('/state.js')).play.game.id), first[i]);
         await forecast(page, 0);
         await page.click('#go');
         await landed(page);
-        if (i === 0) {
+        assert.equal(await text(page, 'theirSum'), String(++turns * 100));
+        if (i === 5) {
           await page.reload();
           await landed(page);
         }

@@ -1,6 +1,7 @@
 // Replay and gameplay analytics have independent preferences.
 import { arrival, safeNetwork, trimUrls } from './attribution.js';
 import { active } from './account.js';
+import { answered, finished } from './save.js';
 import { play, total } from './state.js';
 import { preferenceKey, blocked, readConsent } from './consent.js';
 
@@ -49,11 +50,14 @@ function tick() {
 }
 
 export function viewGame() {
-  if (!choice?.analytics || play.run.g.length > play.run.i) return;
+  if (!choice?.analytics || play.run.g[play.run.i] != null) return;
   const turn = { game_id: play.game.id, turn: play.run.i + 1 };
   lastResult = submitted = null;
-  reading = { turn, since: document.hidden ? null : performance.now(), ms: 0, watched: false };
-  if (!play.run.i) track('round_started');
+  tick();
+  const visits = play.run.visits ??= [];
+  if (!visits.length && !play.run.g.length) track('round_started');
+  reading = visits[play.run.i] ??= { turn, ms: 0, watched: false };
+  reading.since = document.hidden ? null : performance.now();
   track('game_viewed', { ...turn, has_trailer: Boolean(play.game.video) });
 }
 
@@ -76,7 +80,7 @@ export function guessed() {
     watched_trailer: reading?.watched,
   });
   reading = null;
-  if (play.run.g.length === 6) track('round_completed', { score: total() });
+  if (finished(play.run.g)) track('round_completed', { score: total() });
 }
 
 export function revealed(skipped, reduced) {
@@ -202,7 +206,7 @@ export function initAnalytics() {
     tick();
     track('game_left', {
       screen: play.mode,
-      guesses: play.run?.g.length ?? 0,
+      guesses: answered(play.run?.g ?? []),
       ...(play.mode === 'result' && lastResult),
       ...(play.mode === 'read' &&
         reading && {

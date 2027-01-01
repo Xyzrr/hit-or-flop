@@ -1,9 +1,11 @@
 import { modal } from './navigation.js';
+import { nextGame } from './save.js';
 import { suggestDemo } from './demoHint.js';
 import { viewGame } from './analytics.js';
 import { forecastDigits } from './format.js';
 import { World } from './world/world.js';
-import { outcomes, play, points, setMode } from './state.js';
+import { gameTabs } from './gameTabs.js';
+import { play, setMode } from './state.js';
 import { layout, reset, showTotal } from './layout.js';
 import { SteamPage } from './steam.js';
 import { $, calm, clamp, el } from './dom.js';
@@ -49,12 +51,7 @@ export function readPage() {
   scene.art = venueArt(play.game);
   $('revisit').textContent = 'Revisit game info';
   $('revisit').setAttribute('aria-expanded', 'false');
-  $('tab').textContent = (play.archived && !play.free && !play.rival ? `#${play.day.number} · ` : '') + `${i + 1} of 6`;
-  if (play.rival && i === 5) {
-    const needed = points(outcomes(play.rival.guesses)) - points(outcomes(play.run.g.slice(0, i))) + 1;
-    if (needed > 0 && needed <= 100) $('tab').textContent += ` · ${needed} to win`;
-    if (needed === 101) $('tab').textContent += ' · 100 to tie';
-  }
+  gameTabs(readPage);
   $('commit').className = '';
   $('sign').className = 'ask';
   $('signNum').textContent = 'How many';
@@ -68,17 +65,22 @@ export function readPage() {
   $('range').setAttribute('aria-valuetext', 'Not set');
   showTotal();
   layout();
+  const draft = play.run.drafts[i];
+  if (draft) {
+    if (Number.isInteger(draft.guess)) aim(draft.guess, true);
+    $('folder').scrollTop = draft.scroll;
+  }
   if (!calm) {
-    $('file').animate(
+    $('folder').animate(
       [
-        { transform: 'translateY(60px)', opacity: 0 },
+        { transform: 'translateY(14px)', opacity: 0 },
         { transform: 'none', opacity: 1 },
       ],
-      { duration: 380, easing: 'cubic-bezier(.2,.9,.3,1)' },
+      { duration: 180, easing: 'cubic-bezier(.2,.9,.3,1)' },
     );
     Sound.paper();
   }
-  const nx = play.games[i + 1];
+  const nx = play.games[nextGame(play.run.g, i)];
   if (nx) for (const s of [nx.cover ?? nx.art, nx.video ? nx.poster : nx.shots[0]?.[1]]) if (s) new Image().src = s;
 }
 

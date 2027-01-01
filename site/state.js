@@ -1,8 +1,8 @@
-import { readSave } from './save.js';
+import { readSave, finished, nextGame } from './save.js';
 import { saveKey } from './account.js';
 import { Data } from './data.js';
 import { outcome } from './rules.js';
-import { bodyClass } from './dom.js';
+import { $, bodyClass } from './dom.js';
 
 // What's on screen now. run is the round: { g: guesses, i: which game }. rival is the friend from a dare link.
 // token changes whenever the screen does, so anything still animating knows to stop.
@@ -129,7 +129,7 @@ export function roundGuesses() {
 
 export function beginRound() {
   const g = [...roundGuesses()];
-  play.run = { g, i: g.length };
+  play.run = { g, i: nextGame(g), drafts: [] };
 }
 
 // The tab remembers the screen. Only the durable save can supply submitted guesses.
@@ -137,6 +137,7 @@ const screenKey = 'flopcast.screen';
 export function currentScreen() {
   if (!play.run || !play.day) return null;
   return {
+    drafts: play.run.drafts, scroll: $('folder').scrollTop,
     key: KEY, url: location.href, day: play.day.day, free: play.free,
     apps: play.games.map(g => g.id).join(','), guesses: play.run.g.join(','),
     i: play.run.i, guess: play.guess, mode: play.mode,
@@ -162,14 +163,14 @@ export function reloadScreen() {
 }
 
 // A refresh may race a lineup correction or a newer save in another tab.
-// The index only advances when Next is pressed, even after a guess is saved.
+// The saved slot may be an unanswered draft or a result waiting for Next.
 export function resumeRound(screen) {
   if (!screen || screen.free !== play.free || screen.mode === 'recap') return false;
   const { i } = screen;
   if (!Number.isInteger(i) || !play.games[i] || screen.apps !== play.games.map(g => g.id).join(',')) return false;
   const guesses = roundGuesses();
-  if (screen.guesses !== guesses.join(',') || (guesses.length !== i && guesses.length !== i + 1)) return false;
-  play.run = { g: [...guesses], i };
+  if (screen.guesses !== guesses.join(',')) return false;
+  play.run = { g: [...guesses], i, drafts: screen.drafts ?? [] };
   return true;
 }
 
@@ -179,7 +180,7 @@ export function saveRound() {
     if (!play.challenge) saved.free.g = guesses;
     // Remember completed draws too, so a friend's reply opens a duel even
     // after the sender has moved on to another six.
-    if (play.challenge || guesses.length === 6) {
+    if (play.challenge || finished(guesses)) {
       const key = play.games.map(game => game.id).join('.');
       delete saved.challenges[key];
       saved.challenges[key] = guesses;
@@ -188,20 +189,24 @@ export function saveRound() {
     }
   } else if (play.archived) {
     saved.history[play.day.day] = guesses;
-    if (guesses.length === 6) saved.archived[play.day.day] = true;
+    if (finished(guesses)) saved.archived[play.day.day] = true;
   } else saved.g = guesses;
 }
-export const isDone = () => roundGuesses().length >= 6;
+export const isDone = () => finished(roundGuesses());
 
 export const outcomes = g => g.map((v, i) => outcome(v, play.games[i].count));
 
 export const points = o => o.reduce((a, b) => a + b.pts, 0);
 
 // The score so far. While a launch is running it leaves that one out, so nothing on screen gives the ending away.
-export const total = (less = 0) => {
-  const g = play.run ? play.run.g : roundGuesses();
-  return points(outcomes(less ? g.slice(0, -less) : g));
-};
+function runningScore(guesses, omitCurrent) {
+  return play.run.g.reduce((sum, guess, i) => {
+    if (guess == null || (omitCurrent && i === play.run.i)) return sum;
+    return sum + outcome(guesses[i], play.games[i].count).pts;
+  }, 0);
+}
+export const total = omitCurrent => runningScore(play.run.g, omitCurrent);
+export const rivalTotal = omitCurrent => runningScore(play.rival.guesses, omitCurrent);
 
 // A total misread dims the screen, but the game stays recognizable.
 export const screenLight = o => (o.tier === 0 ? 0.45 : 1);
